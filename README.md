@@ -1,6 +1,6 @@
 # Planner Desk · 기획 데스크
 
-IT 기획자 / PMO용 프로젝트 관리 화면. 혼자 쓰는 웹사이트.
+IT 기획자 / PMO용 프로젝트 관리 화면. 아이디로 들어와 같이 쓰는 웹사이트.
 
 - 주소: https://planner-desk.pairworks.net
 - 화면: React 19 + Vite + Tailwind CSS 4
@@ -41,16 +41,19 @@ node tools/server-test.mjs               # npm run dev 상태에서 서버 저�
 1. 오프라인판에서 **설정 → JSON 내보내기** (또는 저장한 HTML 파일 그대로)
 2. 웹판에서 **설정 → 가져오기** 로 그 파일을 고른다. 서버 데이터가 통째로 바뀐다.
 
-## 비밀번호 (배포 전에 꼭)
+## 로그인 (배포 전에 꼭)
 
-첫 화면에서 비밀번호를 묻는다. 맞으면 30일 동안 다시 안 묻고, 5번 틀리면 1시간 잠긴다.
+첫 화면에서 아이디와 비밀번호를 묻는다. 맞으면 30일 동안 다시 안 묻고, 5번 틀리면 1시간 잠긴다.
 
 ```bash
-npx wrangler secret put PASSWORD        # 비밀번호
-npx wrangler secret put PASSWORD_HINT   # 첫 화면 "비밀번호 찾기"에 보일 힌트
+npx wrangler secret put PASSWORD         # 다 같이 쓰는 비밀번호
+npx wrangler secret put ADMIN_PASSWORD   # 관리자 비밀번호 (이걸로 들어오면 관리자)
+npx wrangler secret put PASSWORD_HINT    # 첫 화면 "비밀번호 찾기"에 보일 힌트
 ```
 
-잊었을 때는 이 폴더에서 `npx wrangler secret put PASSWORD` 로 새로 넣으면 된다 (잠금도 같이 풀림).
+관리자로 들어오면 **설정** 아래에 접속자 목록이 보인다. 아이디별로 접속 중인 창 수·마지막 활동이 나오고, **추방**하면 그 아이디의 창이 바로 끊기고 차단 해제 전까지 다시 못 들어온다.
+
+비밀번호를 바꾸면 모두 다시 로그인해야 한다 (잠금도 같이 풀림).
 
 ---
 

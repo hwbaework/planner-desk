@@ -165,7 +165,10 @@ function open() {
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`);
   ws.onopen = () => { retry = 0; };
   ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } handle(m); };
-  ws.onclose = () => {
+  ws.onclose = (e) => {
+    // 관리자가 내보냈거나 로그인이 풀렸으면 로그인 화면으로
+    if (e.code === 4001) return location.reload();
+    fetch("/api/me", { cache: "no-store" }).then((r) => { if (r.status === 401) location.reload(); }).catch(() => {});
     conn = "offline"; emit();
     setTimeout(open, Math.min(15000, 500 * 2 ** retry++));
   };
@@ -184,6 +187,9 @@ function handle(m) {
       emit(); fireRemote(first ? "snapshot" : "remote");
       return;
     }
+    case "kicked":
+      location.reload();
+      return;
     case "ack":
       pending = pending.filter((p) => p.reqId !== m.reqId); savePending();
       break;
