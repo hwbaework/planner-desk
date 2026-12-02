@@ -47,6 +47,7 @@ const randPw = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; return Array
 
 // 사람 추가·수정 칸: 이름 · 비밀번호 · 볼 수 있는 프로젝트(하나씩 고름. 새 프로젝트는 여기 체크해야 보임)
 function MemberForm({ init, projects, onSave, onCancel }) {
+  const isAdmin = !!init?.admin;   // 관리자는 이름·비밀번호만 (프로젝트는 늘 전부)
   const edit = !!init;
   const [v, setV] = useState(() => ({ name: init?.id || "", pw: "", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
@@ -64,7 +65,7 @@ function MemberForm({ init, projects, onSave, onCancel }) {
             <button type="button" className="btn sm" onClick={() => set("pw", randPw())}>자동</button>
           </div>
         </div>
-        <div className="full"><label>볼 수 있는 프로젝트</label>
+        {!isAdmin && <div className="full"><label>볼 수 있는 프로젝트</label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px" }}>
             <label style={{ ...chk, fontWeight: 600 }}>
               <input type="checkbox" checked={all} onChange={() => set("projects", all ? [] : projects.map((p) => p.id))} />모두
@@ -75,7 +76,7 @@ function MemberForm({ init, projects, onSave, onCancel }) {
               </label>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
       <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", marginTop: 10 }}>
         <button type="button" className="btn sm" onClick={onCancel}>취소</button>
@@ -107,7 +108,9 @@ function UsersModal({ onCount }) {
   const twice = (key, fn) => { if (ask !== key) return setAsk(key); setAsk(null); fn(); };
   const projName = (ids) => (ids == null ? "모두" : ids.map((id) => S.projects.find((p) => p.id === id)?.name).filter(Boolean).join(", ") || "없음");
   const save = async (v, old) => {
-    const body = old
+    const body = old === "#admin"
+      ? { act: "admin", newName: v.name, pw: v.pw || undefined }
+      : old
       ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, projects: v.projects }
       : { act: "add", name: v.name, pw: v.pw, projects: v.projects };
     if (await post(body)) { setForm(null); if (!old) E.toast(`${v.name} 추가됨`); }
@@ -123,7 +126,7 @@ function UsersModal({ onCount }) {
             <tbody>
               {users.map((u) => (
                 form === u.id ? (
-                  <tr key={u.id}><td colSpan={5}><MemberForm init={u} projects={S.projects} onSave={(v) => save(v, u.id)} onCancel={() => setForm(null)} /></td></tr>
+                  <tr key={u.id}><td colSpan={5}><MemberForm init={u} projects={S.projects} onSave={(v) => save(v, u.admin ? "#admin" : u.id)} onCancel={() => setForm(null)} /></td></tr>
                 ) : (
                   <tr key={u.id}>
                     <td>{u.id}{u.admin ? " (관리자)" : ""}{u.me ? " · 나" : ""}</td>
@@ -133,8 +136,8 @@ function UsersModal({ onCount }) {
                       : <span style={{ color: "var(--dim)" }}>{u.seen ? "나감" : "-"}</span>}</td>
                     <td>{u.seen ? ago(u.seen) : ""}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }} onMouseLeave={() => setAsk(null)}>
-                      {!u.admin && <>
-                        <button type="button" className="btn sm" onClick={() => setForm(u.id)}>수정</button>{" "}
+                      <button type="button" className="btn sm" onClick={() => setForm(u.id)}>수정</button>
+                      {!u.admin && <>{" "}
                         {u.active
                           ? <button type="button" className="btn sm danger" onClick={() => twice("off:" + u.id, () => post({ act: "off", name: u.id }))}>{ask === "off:" + u.id ? "정말 추방?" : "추방"}</button>
                           : <button type="button" className="btn sm" onClick={() => post({ act: "on", name: u.id })}>다시 허용</button>}{" "}

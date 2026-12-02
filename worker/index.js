@@ -13,7 +13,9 @@ export const COLS = ["projects", "tasks", "events", "recurring", "datas", "tcs",
 const META = ["v", "updatedAt", "settings", "seq"];
 
 // ── 로그인 (사람별 이름 + 비밀번호) ──────────────────────────────
-//  - 관리자: 이름 칸을 비우고 ADMIN_PASSWORD 만 넣는다  (`npx wrangler secret put ADMIN_PASSWORD`)
+//  - 관리자: 이름 칸을 비우거나 관리자 이름을 쓰고 관리자 비밀번호를 넣는다.
+//    이름·비밀번호는 인원 관리에서 바꿀 수 있다(admin 표). ADMIN_PASSWORD(`npx wrangler secret put ADMIN_PASSWORD`)는
+//    처음 비밀번호이자 잊었을 때 쓰는 예비 비밀번호로 늘 통한다.
 //  - 인원: 관리자가 상단바 "접속 N명" → 인원 관리에서 이름·비밀번호를 만들어 준다 (members 표, 비밀번호는 해시로만 저장)
 //  맞으면 30일짜리 쿠키(세션 번호 + 서명)를 준다. 세션은 서버(sessions 표)에 남아서
 //  관리자가 막거나 지우거나 비밀번호를 바꾸면 그 사람 세션을 지우고 열린 창도 끊는다.
@@ -21,7 +23,7 @@ const META = ["v", "updatedAt", "settings", "seq"];
 //  관리자 비밀번호를 바꾸면 모든 쿠키가 무효가 된다 (서명 키).
 const COOKIE = "pd_auth";
 const SESSION_DAYS = 30;
-const ADMIN_NAME = "관리자";
+const ADMIN_NAME = "관리자";   // 관리자 이름 기본값 (인원 관리에서 바꾸면 admin 표에)
 const enc = new TextEncoder();
 
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" })[c]);
@@ -104,10 +106,11 @@ async function gate(request, env) {
     const form = await request.formData();
     const id = cleanName(form.get("id"));
     const given = String(form.get("pw") || "");
-    const lockKey = id || "#admin";
+    const adminName = await desk.adminName();
+    const asAdmin = !id || id === adminName;   // 이름이 비었거나 관리자 이름이면 관리자
+    const lockKey = asAdmin ? "#admin" : id;
     if (await desk.authLocked(lockKey)) return { res: loginPage("locked", id) };
-    // 이름이 비어 있으면 관리자, 있으면 인원
-    const ok = id ? await desk.memberCheck(id, given) : (await samePw(given, env.ADMIN_PASSWORD)) ? "ok" : "";
+    const ok = asAdmin ? ((await samePw(given, env.ADMIN_PASSWORD)) || (await desk.adminCheck(given)) ? "ok" : "") : await desk.memberCheck(id, given);
     if (!ok) {
       await desk.authFail(lockKey);
       await new Promise((r) => setTimeout(r, 1000));   // 마구 넣어 보기 늦추기
@@ -117,7 +120,7 @@ async function gate(request, env) {
     if (ok === "off") return { res: loginPage("off", id) };
     const exp = Date.now() + SESSION_DAYS * 86400000;
     const sid = crypto.randomUUID().replace(/-/g, "");
-    await desk.sessionStart(sid, id || ADMIN_NAME, !id, exp, request.headers.get("User-Agent") || "");
+    await desk.sessionStart(sid, asAdmin ? adminName : id, asAdmin, exp, request.headers.get("User-Agent") || "");
     const value = `${exp}.${sid}.${await hmac(signKey(env), `session:${exp}:${sid}`)}`;
     return { res: new Response(null, {
       status: 303,
@@ -174,6 +177,7 @@ export class Desk extends DurableObject {
         role TEXT DEFAULT 'edit', projects TEXT);
       CREATE TABLE IF NOT EXISTS fails (key TEXT PRIMARY KEY, n INTEGER DEFAULT 0, until INTEGER DEFAULT 0);
       DROP TABLE IF EXISTS blocked;
+      CREATE TABLE IF NOT EXISTS admin (k INTEGER PRIMARY KEY CHECK (k = 1), name TEXT, salt TEXT, hash TEXT);
     `);
     for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
     // 연결 유지용 ping은 객체를 깨우지 않고 자동 응답
@@ -253,6 +257,14 @@ export class Desk extends DurableObject {
     }
   }
 
+  // ── 관리자 계정 (이름·비밀번호를 화면에서 바꾼 경우) ──
+  adminRow() { return [...this.sql.exec("SELECT name, salt, hash FROM admin WHERE k = 1")][0] || null; }
+  adminName() { return this.adminRow()?.name || ADMIN_NAME; }
+  async adminCheck(pw) {
+    const a = this.adminRow();
+    return !!(a && a.hash && sameText(await pwHash(pw, a.salt), a.hash));
+  }
+
   // ── 인원 ──
   // 로그인 확인: "ok" | "off"(막힘) | ""(없거나 틀림)
   async memberCheck(name, pw) {
@@ -274,11 +286,23 @@ export class Desk extends DurableObject {
     const m = [...this.sql.exec("SELECT name FROM members WHERE name = ?", name)][0];
     const checkName = (n) => {
       if (!n) throw new Error("이름을 넣어 주세요");
-      if (n === ADMIN_NAME) throw new Error("'관리자'는 쓸 수 없는 이름입니다");
+      if (n === this.adminName()) throw new Error("관리자 이름은 쓸 수 없습니다");
     };
     const checkPw = (p) => { if (String(p || "").length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요"); };
     const roleV = role === "view" ? "view" : "edit";
     const projV = Array.isArray(projects) ? JSON.stringify(projects.filter((x) => typeof x === "string")) : null;
+    if (act === "admin") {
+      // 관리자 이름·비밀번호 바꾸기 (비밀번호 칸이 비면 그대로)
+      const nn = cleanName(newName);
+      if (!nn) throw new Error("이름을 넣어 주세요");
+      if ([...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nn)].length) throw new Error("인원 중에 같은 이름이 있습니다");
+      const a = this.adminRow() || {};
+      let salt = a.salt || null, hash = a.hash || null;
+      if (pw) { checkPw(pw); salt = newSalt(); hash = await pwHash(pw, salt); }
+      this.sql.exec("INSERT OR REPLACE INTO admin (k, name, salt, hash) VALUES (1, ?, ?, ?)", nn, salt, hash);
+      this.sql.exec("UPDATE sessions SET uid = ? WHERE admin = 1", nn);
+      return;
+    }
     if (act === "add") {
       checkName(name); checkPw(pw);
       if (m) throw new Error("이미 있는 이름입니다");
@@ -333,7 +357,7 @@ export class Desk extends DurableObject {
     const online = {};
     for (const ws of this.ctx.getWebSockets()) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
     const row = (id, admin, active, role = "edit", projects = null) => ({ id, admin, active, role, projects, windows: 0, seen: 0, me: false });
-    const admin = row(ADMIN_NAME, true, true);
+    const admin = row(this.adminName(), true, true);
     const by = {};
     for (const m of this.sql.exec("SELECT name, active, role, projects FROM members ORDER BY created").toArray()) by[m.name] = row(m.name, false, !!m.active, m.role || "edit", m.projects ? JSON.parse(m.projects) : null);
     for (const r of this.sql.exec("SELECT sid, uid, admin, seen FROM sessions WHERE exp > ?", Date.now()).toArray()) {
