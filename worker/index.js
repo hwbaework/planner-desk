@@ -4,7 +4,7 @@
 //                                       ├ SQLite: items(종류, id, 내용, 순서), meta(설정·번호)
 //                                       └ 바뀐 항목만 받아서 저장 → 열어 둔 다른 창에도 바로 반영
 //
-//  접속 제한은 아래 로그인(이름 + 비밀번호). OWNER_EMAIL을 넣어 두면 Cloudflare Access 그 메일로 로그인한 요청만 받는다.
+//  접속 제한은 아래 로그인(사람별 이름 + 비밀번호, 관리자는 비밀번호만). OWNER_EMAIL을 넣어 두면 Cloudflare Access 그 메일로 로그인한 요청만 받는다.
 
 import { DurableObject } from "cloudflare:workers";
 
@@ -12,22 +12,31 @@ import { DurableObject } from "cloudflare:workers";
 export const COLS = ["projects", "tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"];
 const META = ["v", "updatedAt", "settings", "seq"];
 
-// ── 로그인 (이름 + 비밀번호) ──────────────────────────────────
-//  첫 화면에서 이름과 비밀번호를 묻는다.
-//   - PASSWORD       : 다 같이 쓰는 비밀번호  (`npx wrangler secret put PASSWORD`)
-//   - ADMIN_PASSWORD : 관리자 비밀번호. 이걸로 들어오면 상단바 "접속 N명"에서 접속자 보기·추방 가능
+// ── 로그인 (사람별 이름 + 비밀번호) ──────────────────────────────
+//  - 관리자: 이름 칸을 비우고 ADMIN_PASSWORD 만 넣는다  (`npx wrangler secret put ADMIN_PASSWORD`)
+//  - 인원: 관리자가 상단바 "접속 N명" → 인원 관리에서 이름·비밀번호를 만들어 준다 (members 표, 비밀번호는 해시로만 저장)
 //  맞으면 30일짜리 쿠키(세션 번호 + 서명)를 준다. 세션은 서버(sessions 표)에 남아서
-//  관리자가 추방하면 그 이름의 세션을 지우고 열린 창도 끊는다. 추방한 이름은 차단 해제 전까지 다시 못 들어온다.
-//  비밀번호를 바꾸면 기존 쿠키는 전부 무효가 된다.
+//  관리자가 막거나 지우거나 비밀번호를 바꾸면 그 사람 세션을 지우고 열린 창도 끊는다.
+//  같은 이름(관리자는 관리자 칸)으로 5번 틀리면 1시간 잠긴다.
+//  관리자 비밀번호를 바꾸면 모든 쿠키가 무효가 된다 (서명 키).
 const COOKIE = "pd_auth";
 const SESSION_DAYS = 30;
+const ADMIN_NAME = "관리자";
 const enc = new TextEncoder();
+
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" })[c]);
 
 async function hmac(secret, text) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(text));
-  return btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" })[c]);
+  return b64(await crypto.subtle.sign("HMAC", key, enc.encode(text)));
 }
+
+// 인원 비밀번호 해시 (PBKDF2-SHA256)
+async function pwHash(pw, salt) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return b64(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100000 }, key, 256));
+}
+export const newSalt = () => b64(crypto.getRandomValues(new Uint8Array(16)));
 
 function sameText(a, b) {
   if (a.length !== b.length) return false;
@@ -36,6 +45,8 @@ function sameText(a, b) {
   return d === 0;
 }
 const samePw = async (given, pw) => !!pw && sameText(await hmac("pw", given), await hmac("pw", pw));
+export const cleanName = (t) => String(t || "").replace(/[<>&"'\s]+/g, " ").trim().slice(0, 20);
+const signKey = (env) => env.SESSION_SECRET || env.ADMIN_PASSWORD;
 
 function readCookie(request, name) {
   const all = request.headers.get("Cookie") || "";
@@ -50,14 +61,14 @@ function readCookie(request, name) {
 async function readSession(request, env, desk) {
   const [exp, sid, sig] = readCookie(request, COOKIE).split(".");
   if (!exp || !sid || !sig || Number(exp) < Date.now()) return null;
-  if (!sameText(sig, await hmac(env.PASSWORD, `session:${exp}:${sid}`))) return null;
+  if (!sameText(sig, await hmac(signKey(env), `session:${exp}:${sid}`))) return null;
   return desk.session(sid);
 }
 
 const esc = (t) => String(t || "").replace(/[<>&"]/g, "");
 
 function loginPage(wrong, id = "") {
-  const msg = { locked: "여러 번 틀려서 잠겼습니다. 1시간 뒤에 다시 해 주세요", blocked: "관리자가 내보낸 이름입니다", noid: "이름을 넣어 주세요", taken: "다른 이름을 써 주세요", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "비밀번호가 맞지 않습니다" : "");
+  const msg = { locked: "여러 번 틀려서 잠겼습니다. 1시간 뒤에 다시 해 주세요", off: "관리자가 막은 이름입니다", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "이름이나 비밀번호가 맞지 않습니다" : "");
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>기획 데스크</title><style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f5f6f8;font-family:'Pretendard','Malgun Gothic',sans-serif;color:#1f2937}
@@ -80,39 +91,34 @@ p{color:#dc2626;font-size:13px;margin:10px 0 0}
 // 통과하면 { session }, 막히면 { res }
 async function gate(request, env) {
   const url = new URL(request.url);
-  const pw = env.PASSWORD || "";
   const desk = env.DESK.get(env.DESK.idFromName("main"));
-  if (!pw) {
-    // 내 PC에서 npm run dev 할 때만 비밀번호 없이 열림 (관리자로). 배포본은 비밀번호가 없으면 닫아 둔다.
+  if (!env.ADMIN_PASSWORD) {
+    // 내 PC에서 npm run dev 할 때만 비밀번호 없이 열림 (관리자로). 배포본은 관리자 비밀번호가 없으면 닫아 둔다.
     if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
       if (url.pathname === "/__logout") return { res: new Response(null, { status: 303, headers: { Location: "/" } }) };
-      return { session: { sid: "local", uid: "로컬", admin: true } };
+      return { session: { sid: "local", uid: ADMIN_NAME, admin: true } };
     }
-    return { res: new Response("비밀번호가 설정되지 않았습니다 (wrangler secret put PASSWORD)", { status: 503 }) };
+    return { res: new Response("관리자 비밀번호가 설정되지 않았습니다 (wrangler secret put ADMIN_PASSWORD)", { status: 503 }) };
   }
   if (url.pathname === "/__login" && request.method === "POST") {
-    // 5번 틀리면 1시간 잠금 (비밀번호를 바꾸면 잠금도 풀린다)
-    const tag = await hmac(pw, "lock");
     const form = await request.formData();
-    let id = String(form.get("id") || "").replace(/[<>&"'\s]+/g, " ").trim().slice(0, 20);
-    if (await desk.authLocked(tag)) return { res: loginPage("locked", id) };
+    const id = cleanName(form.get("id"));
     const given = String(form.get("pw") || "");
-    // 관리자는 이름 없이 관리자 비밀번호만으로 들어옴 (이름은 "관리자")
-    const admin = await samePw(given, env.ADMIN_PASSWORD);
-    if (admin) id = "관리자";
-    else if (!id) return { res: loginPage("noid") };
-    else if (id === "관리자") return { res: loginPage("taken", id) };
-    if (!admin && !(await samePw(given, pw))) {
-      await desk.authFail(tag);
+    const lockKey = id || "#admin";
+    if (await desk.authLocked(lockKey)) return { res: loginPage("locked", id) };
+    // 이름이 비어 있으면 관리자, 있으면 인원
+    const ok = id ? await desk.memberCheck(id, given) : (await samePw(given, env.ADMIN_PASSWORD)) ? "ok" : "";
+    if (!ok) {
+      await desk.authFail(lockKey);
       await new Promise((r) => setTimeout(r, 1000));   // 마구 넣어 보기 늦추기
       return { res: loginPage(true, id) };
     }
-    await desk.authOk(tag);
-    if (!admin && (await desk.isBlocked(id))) return { res: loginPage("blocked", id) };
+    await desk.authOk(lockKey);
+    if (ok === "off") return { res: loginPage("off", id) };
     const exp = Date.now() + SESSION_DAYS * 86400000;
     const sid = crypto.randomUUID().replace(/-/g, "");
-    await desk.sessionStart(sid, id, admin, exp, request.headers.get("User-Agent") || "");
-    const value = `${exp}.${sid}.${await hmac(pw, `session:${exp}:${sid}`)}`;
+    await desk.sessionStart(sid, id || ADMIN_NAME, !id, exp, request.headers.get("User-Agent") || "");
+    const value = `${exp}.${sid}.${await hmac(signKey(env), `session:${exp}:${sid}`)}`;
     return { res: new Response(null, {
       status: 303,
       headers: {
@@ -123,7 +129,7 @@ async function gate(request, env) {
   }
   const session = await readSession(request, env, desk);
   if (url.pathname === "/__logout") {
-    // 로그아웃: 이 브라우저의 세션을 지우고 쿠키도 비움 → 이름 넣는 첫 화면으로
+    // 로그아웃: 이 브라우저의 세션을 지우고 쿠키도 비움 → 첫 화면으로
     if (session) await desk.sessionEnd(session.sid);
     return { res: new Response(null, { status: 303, headers: { Location: "/", "Set-Cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` } }) };
   }
@@ -164,33 +170,140 @@ export class Desk extends DurableObject {
       );
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, uid TEXT NOT NULL, admin INTEGER DEFAULT 0, exp INTEGER, created INTEGER, seen INTEGER, ua TEXT);
-      CREATE TABLE IF NOT EXISTS blocked (uid TEXT PRIMARY KEY, at INTEGER);
+      CREATE TABLE IF NOT EXISTS members (name TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL, active INTEGER DEFAULT 1, created INTEGER,
+        role TEXT DEFAULT 'edit', projects TEXT);
+      CREATE TABLE IF NOT EXISTS fails (key TEXT PRIMARY KEY, n INTEGER DEFAULT 0, until INTEGER DEFAULT 0);
+      DROP TABLE IF EXISTS blocked;
     `);
+    for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
     // 연결 유지용 ping은 객체를 깨우지 않고 자동 응답
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
-  // ── 비밀번호 잠금 기록 (틀린 횟수) ──
-  authRead(tag) {
-    const row = [...this.sql.exec("SELECT data FROM meta WHERE key = 'auth'")][0];
-    const a = row ? JSON.parse(row.data) : {};
-    return a.tag === tag ? a : { tag, fails: 0, until: 0 };
+  // ── 틀린 횟수 (이름별, 관리자는 "#admin") ──
+  authRead(key) {
+    return [...this.sql.exec("SELECT n, until FROM fails WHERE key = ?", key)][0] || { n: 0, until: 0 };
   }
-  authWrite(a) {
-    this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('auth', ?)", JSON.stringify(a));
+  authLocked(key) {
+    return this.authRead(key).until > Date.now();
   }
-  authLocked(tag) {
-    return this.authRead(tag).until > Date.now();
+  authFail(key) {
+    const a = this.authRead(key);
+    if (a.until && a.until <= Date.now()) { a.n = 0; a.until = 0; }
+    a.n += 1;
+    if (a.n >= 5) a.until = Date.now() + 3600000;
+    this.sql.exec("INSERT OR REPLACE INTO fails (key, n, until) VALUES (?, ?, ?)", key, a.n, a.until);
   }
-  authFail(tag) {
-    const a = this.authRead(tag);
-    if (a.until && a.until <= Date.now()) { a.fails = 0; a.until = 0; }
-    a.fails += 1;
-    if (a.fails >= 5) a.until = Date.now() + 3600000;
-    this.authWrite(a);
+  authOk(key) {
+    this.sql.exec("DELETE FROM fails WHERE key = ?", key);
   }
-  authOk(tag) {
-    this.authWrite({ tag, fails: 0, until: 0 });
+
+  // ── 권한 ──
+  //  관리자: 전부. 인원: role = "edit"(고치기) | "view"(보기만), projects = null(전체) | [프로젝트 id…]
+  //  프로젝트를 고른 사람에게는 그 프로젝트와 거기 속한 항목만 보내고(프로젝트 없는 항목은 안 보냄), 그 안에서만 고칠 수 있다.
+  access(me) {
+    if (!me || me.admin) return { key: "*", admin: true, all: true, edit: true };
+    const m = [...this.sql.exec("SELECT role, projects, active FROM members WHERE name = ?", me.uid)][0];
+    if (!m || !m.active) return { key: "x", all: false, edit: false, set: new Set() };
+    const list = m.projects ? JSON.parse(m.projects) : null;
+    return { key: m.role + ":" + (m.projects || "*"), all: !list, edit: m.role !== "view", set: new Set(list || []) };
+  }
+  accessOfWs(ws) {
+    const sid = this.ctx.getTags(ws)[0];
+    if (sid === "local") return this.access(null);
+    return this.access(sid ? this.session(sid) : { uid: "" });
+  }
+  sees(acc, col, item) {
+    if (acc.all) return true;
+    if (!item) return false;
+    return acc.set.has(col === "projects" ? item.id : item.projectId);
+  }
+  itemOf(col, id) {
+    const r = [...this.sql.exec("SELECT data FROM items WHERE col = ? AND id = ?", col, id)][0];
+    return r ? JSON.parse(r.data) : null;
+  }
+  // 보낸 변경이 이 사람 권한 안인지 (아니면 오류를 던져서 통째로 취소)
+  checkWrite(acc, m) {
+    if (acc.admin) return;
+    if (!acc.edit) throw new Error("보기 전용이라 고칠 수 없습니다");
+    if (m.type === "replace") throw new Error("가져오기는 관리자만 할 수 있습니다");
+    for (const op of m.ops || []) {
+      if (op.t === "meta") {
+        if (op.key === "settings") throw new Error("설정은 관리자만 바꿀 수 있습니다");
+        continue;
+      }
+      if (acc.all) continue;
+      const old = this.itemOf(op.col, op.id);
+      if (old && !this.sees(acc, op.col, old)) throw new Error("권한이 없는 프로젝트입니다");
+      if (op.t === "put" && !this.sees(acc, op.col, op.data)) throw new Error(op.col === "projects" ? "프로젝트는 관리자만 만들 수 있습니다" : "권한이 없는 프로젝트입니다");
+    }
+  }
+  // 그 사람 창들에 권한에 맞는 전체 상태를 다시 보냄 (권한을 바꿨을 때)
+  resendTo(uid) {
+    const sids = new Set(this.sql.exec("SELECT sid FROM sessions WHERE uid = ? AND admin = 0", uid).toArray().map((r) => r.sid));
+    for (const ws of this.ctx.getWebSockets()) {
+      if (!this.ctx.getTags(ws).some((t) => sids.has(t))) continue;
+      try { ws.send(JSON.stringify({ type: "snapshot", state: this.state(this.accessOfWs(ws)) })); } catch {}
+    }
+  }
+
+  // ── 인원 ──
+  // 로그인 확인: "ok" | "off"(막힘) | ""(없거나 틀림)
+  async memberCheck(name, pw) {
+    const m = [...this.sql.exec("SELECT salt, hash, active FROM members WHERE name = ?", name)][0];
+    if (!m || !sameText(await pwHash(pw, m.salt), m.hash)) return "";
+    return m.active ? "ok" : "off";
+  }
+  endSessionsOf(uid, kicked) {
+    const sids = new Set(this.sql.exec("SELECT sid FROM sessions WHERE uid = ? AND admin = 0", uid).toArray().map((r) => r.sid));
+    this.sql.exec("DELETE FROM sessions WHERE uid = ? AND admin = 0", uid);
+    for (const ws of this.ctx.getWebSockets()) {
+      if (!this.ctx.getTags(ws).some((t) => sids.has(t))) continue;
+      try { if (kicked) ws.send(JSON.stringify({ type: "kicked" })); ws.close(4001, "kicked"); } catch {}
+    }
+  }
+  // 관리자 화면에서 바꾸기. 틀리면 오류 문구를 던짐
+  async memberEdit({ act, name, newName, pw, role, projects }) {
+    name = cleanName(name);
+    const m = [...this.sql.exec("SELECT name FROM members WHERE name = ?", name)][0];
+    const checkName = (n) => {
+      if (!n) throw new Error("이름을 넣어 주세요");
+      if (n === ADMIN_NAME) throw new Error("'관리자'는 쓸 수 없는 이름입니다");
+    };
+    const checkPw = (p) => { if (String(p || "").length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요"); };
+    const roleV = role === "view" ? "view" : "edit";
+    const projV = Array.isArray(projects) ? JSON.stringify(projects.filter((x) => typeof x === "string")) : null;
+    if (act === "add") {
+      checkName(name); checkPw(pw);
+      if (m) throw new Error("이미 있는 이름입니다");
+      const salt = newSalt();
+      this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects) VALUES (?, ?, ?, 1, ?, ?, ?)", name, salt, await pwHash(pw, salt), Date.now(), roleV, projV);
+      return;
+    }
+    if (!m) throw new Error("없는 이름입니다");
+    if (act === "edit") {
+      const nn = cleanName(newName ?? name);
+      checkName(nn);
+      if (nn !== name && [...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nn)].length) throw new Error("이미 있는 이름입니다");
+      if (role !== undefined || projects !== undefined) this.sql.exec("UPDATE members SET role = ?, projects = ? WHERE name = ?", roleV, projV, name);
+      if (pw) {
+        checkPw(pw);
+        const salt = newSalt();
+        this.sql.exec("UPDATE members SET salt = ?, hash = ? WHERE name = ?", salt, await pwHash(pw, salt), name);
+        this.endSessionsOf(name, false);   // 예전 비밀번호로 열린 창은 끊음
+      }
+      if (nn !== name) {
+        this.sql.exec("UPDATE members SET name = ? WHERE name = ?", nn, name);
+        this.sql.exec("UPDATE sessions SET uid = ? WHERE uid = ? AND admin = 0", nn, name);
+        this.sql.exec("DELETE FROM fails WHERE key = ?", name);
+      }
+      this.resendTo(nn);
+      return;
+    }
+    if (act === "off") { this.sql.exec("UPDATE members SET active = 0 WHERE name = ?", name); this.endSessionsOf(name, true); return; }
+    if (act === "on") { this.sql.exec("UPDATE members SET active = 1 WHERE name = ?", name); return; }
+    if (act === "del") { this.sql.exec("DELETE FROM members WHERE name = ?", name); this.sql.exec("DELETE FROM fails WHERE key = ?", name); this.endSessionsOf(name, true); return; }
+    throw new Error("알 수 없는 요청");
   }
 
   // ── 세션 (누가 들어와 있는지) ──
@@ -209,33 +322,22 @@ export class Desk extends DurableObject {
     this.sql.exec("DELETE FROM sessions WHERE sid = ?", sid);
     for (const ws of this.ctx.getWebSockets()) if (this.ctx.getTags(ws).includes(sid)) try { ws.close(4001, "logout"); } catch {}
   }
-  isBlocked(uid) {
-    return [...this.sql.exec("SELECT 1 FROM blocked WHERE uid = ?", uid)].length > 0;
-  }
-  // 이름별로 묶은 접속자 목록 (windows = 지금 열려 있는 창 수)
+  // 인원 목록 + 접속 상태 (windows = 지금 열려 있는 창 수). 맨 위는 관리자
   users(me) {
     const online = {};
     for (const ws of this.ctx.getWebSockets()) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
+    const row = (id, admin, active, role = "edit", projects = null) => ({ id, admin, active, role, projects, windows: 0, seen: 0, me: false });
+    const admin = row(ADMIN_NAME, true, true);
     const by = {};
-    for (const r of this.sql.exec("SELECT sid, uid, admin, created, seen FROM sessions WHERE exp > ?", Date.now()).toArray()) {
-      const u = (by[r.uid] ||= { id: r.uid, admin: false, devices: 0, windows: 0, seen: 0, me: false });
-      u.admin ||= !!r.admin; u.devices += 1; u.windows += online[r.sid] || 0;
-      u.seen = Math.max(u.seen, r.seen);
+    for (const m of this.sql.exec("SELECT name, active, role, projects FROM members ORDER BY created").toArray()) by[m.name] = row(m.name, false, !!m.active, m.role || "edit", m.projects ? JSON.parse(m.projects) : null);
+    for (const r of this.sql.exec("SELECT sid, uid, admin, seen FROM sessions WHERE exp > ?", Date.now()).toArray()) {
+      const u = r.admin ? admin : by[r.uid];
+      if (!u) continue;
+      u.windows += online[r.sid] || 0; u.seen = Math.max(u.seen, r.seen);
       if (r.sid === me.sid) u.me = true;
     }
-    if (me.sid === "local") by[me.uid] = { id: me.uid, admin: true, devices: 1, windows: online.local || 0, seen: Date.now(), me: true };
-    const blocked = this.sql.exec("SELECT uid FROM blocked ORDER BY at DESC").toArray().map((r) => r.uid);
-    return { users: Object.values(by).sort((a, b) => b.windows - a.windows || b.seen - a.seen), blocked };
-  }
-  // 추방: 그 이름의 세션을 지우고 열린 창을 끊고, 다시 못 들어오게 막음
-  kick(uid) {
-    const sids = new Set(this.sql.exec("SELECT sid FROM sessions WHERE uid = ?", uid).toArray().map((r) => r.sid));
-    this.sql.exec("DELETE FROM sessions WHERE uid = ?", uid);
-    this.sql.exec("INSERT OR REPLACE INTO blocked (uid, at) VALUES (?, ?)", uid, Date.now());
-    for (const ws of this.ctx.getWebSockets()) {
-      if (!this.ctx.getTags(ws).some((t) => sids.has(t))) continue;
-      try { ws.send(JSON.stringify({ type: "kicked" })); ws.close(4001, "kicked"); } catch {}
-    }
+    if (me.sid === "local") { admin.windows += online.local || 0; admin.seen = Date.now(); admin.me = true; }
+    return { users: [admin, ...Object.values(by)] };
   }
 
   async fetch(request) {
@@ -246,17 +348,13 @@ export class Desk extends DurableObject {
 
     if (url.pathname === "/api/me") return json({ id: me.uid || "", admin: !!me.admin });
 
-    // 관리자만: 접속자 보기 · 추방 · 차단 해제
-    if (url.pathname === "/api/users" || url.pathname === "/api/kick" || url.pathname === "/api/unblock") {
+    // 관리자만: 인원 목록 · 추가 · 수정 · 막기/풀기 · 삭제
+    if (url.pathname === "/api/users") {
       if (!me.admin) return json({ error: "관리자만 할 수 있습니다" }, 403);
-      if (url.pathname === "/api/users") return json(this.users(me));
-      if (request.method !== "POST") return new Response("POST only", { status: 405 });
-      const { id } = await request.json().catch(() => ({}));
-      if (!id || typeof id !== "string") return json({ error: "이름 없음" }, 400);
-      if (url.pathname === "/api/kick") {
-        if (id === me.uid) return json({ error: "나는 내보낼 수 없습니다" }, 400);
-        this.kick(id);
-      } else this.sql.exec("DELETE FROM blocked WHERE uid = ?", id);
+      if (request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        try { await this.memberEdit(body); } catch (e) { return json({ error: e.message }, 400); }
+      }
       return json(this.users(me));
     }
 
@@ -265,12 +363,12 @@ export class Desk extends DurableObject {
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
       this.ctx.acceptWebSocket(server, me.sid ? [me.sid] : []);   // Hibernation: 쉬는 동안은 사용량 없음 · 태그 = 세션 번호
-      server.send(JSON.stringify({ type: "snapshot", state: this.state() }));
+      server.send(JSON.stringify({ type: "snapshot", state: this.state(this.access(me.sid === "local" ? null : me)) }));
       return new Response(null, { status: 101, webSocket: client });
     }
 
     if (url.pathname === "/api/export") {
-      const body = JSON.stringify({ exportedAt: now(), ...this.state() });
+      const body = JSON.stringify({ exportedAt: now(), ...this.state(this.access(me.sid === "local" ? null : me)) });
       return new Response(body, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
     }
 
@@ -278,11 +376,16 @@ export class Desk extends DurableObject {
   }
 
   // 전체 상태: 화면에서 쓰는 모양 그대로 (배열 + 설정)
-  state() {
+  state(acc = { all: true }) {
     const s = {}, ords = {};
     for (const r of this.sql.exec("SELECT key, data FROM meta WHERE key != 'auth'").toArray()) s[r.key] = JSON.parse(r.data);
     for (const c of COLS) { s[c] = []; ords[c] = []; }
-    for (const r of this.sql.exec("SELECT col, ord, data FROM items ORDER BY col, ord").toArray()) if (s[r.col]) { s[r.col].push(JSON.parse(r.data)); ords[r.col].push(r.ord); }
+    for (const r of this.sql.exec("SELECT col, ord, data FROM items ORDER BY col, ord").toArray()) {
+      if (!s[r.col]) continue;
+      const x = JSON.parse(r.data);
+      if (!this.sees(acc, r.col, x)) continue;   // 권한 밖 프로젝트 항목은 안 보냄
+      s[r.col].push(x); ords[r.col].push(r.ord);
+    }
     return { ...s, _ords: ords };   // 순서 값: 화면이 다음 변경의 순서를 정할 때 씀
   }
 
@@ -290,7 +393,9 @@ export class Desk extends DurableObject {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (m.type !== "ops" && m.type !== "replace") return;
+    const acc = this.accessOfWs(ws);
     try {
+      this.checkWrite(acc, m);
       // 한 번에 온 변경은 전부 저장되거나 전부 안 되거나
       this.ctx.storage.transactionSync(() => {
         if (m.type === "replace") this.replace(m.state || {});
@@ -298,11 +403,11 @@ export class Desk extends DurableObject {
       });
       ws.send(JSON.stringify({ type: "ack", reqId: m.reqId }));
       // 다른 창에는 바뀐 것만 (통째로 바꾼 경우는 전체)
-      if (m.type === "replace") this.broadcast({ type: "snapshot", state: this.state() }, ws);
+      if (m.type === "replace") this.broadcast({ type: "snapshot" }, ws);
       else this.broadcast({ type: "ops", ops: m.ops }, ws);
     } catch (e) {
       ws.send(JSON.stringify({ type: "error", reqId: m.reqId, message: e.message }));
-      ws.send(JSON.stringify({ type: "snapshot", state: this.state() }));
+      ws.send(JSON.stringify({ type: "snapshot", state: this.state(acc) }));
     }
   }
 
@@ -333,11 +438,19 @@ export class Desk extends DurableObject {
     for (const c of COLS) (Array.isArray(s[c]) ? s[c] : []).forEach((x, i) => { if (x && x.id) this.apply({ t: "put", col: c, id: String(x.id), ord: i, data: x }); });
   }
 
+  // 다른 창에 알림: 권한마다 걸러서 (snapshot은 그 사람 몫 전체, ops는 못 보는 항목을 삭제로 바꿔서)
   broadcast(msg, except) {
-    const s = JSON.stringify(msg);
+    const cache = {};
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except) continue;
-      try { ws.send(s); } catch {}
+      const acc = this.accessOfWs(ws);
+      if (!(acc.key in cache)) {
+        let out = msg;
+        if (msg.type === "snapshot") out = { type: "snapshot", state: this.state(acc) };
+        else if (msg.type === "ops" && !acc.all) out = { type: "ops", ops: msg.ops.map((op) => (op.t === "put" && !this.sees(acc, op.col, op.data) ? { t: "del", col: op.col, id: op.id } : op)) };
+        cache[acc.key] = JSON.stringify(out);
+      }
+      try { ws.send(cache[acc.key]); } catch {}
     }
   }
 

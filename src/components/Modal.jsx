@@ -12,12 +12,12 @@ export function ModalHost() {
 
 // 창 틀: 오프라인판 openModal 과 같은 마크업·동작
 //  - buttons: [{ l: "이름", cls: "primary" | "danger" | "left …", fn }]  ("left"가 붙은 버튼은 왼쪽, 나머지는 오른쪽)
-//  - Esc · × · 바깥 클릭 · 취소: 입력값이 열 때와 다르면 물어보고 닫음
+//  - Esc · × · 바깥 클릭 · 취소: 입력값이 열 때와 다르면 물어보고 닫음 (data-nosnap 안의 칸은 빼고)
 //  - Ctrl+Enter: primary 버튼
 export function Modal({ title, wide = false, buttons = [], children, bodyRef }) {
   const body = useRef(null), snap = useRef(null);
   const ref = bodyRef || body;
-  const values = () => [...(ref.current?.querySelectorAll("input, textarea, select") || [])].map((el) => (el.type === "checkbox" ? el.checked : el.value)).join("");
+  const values = () => [...(ref.current?.querySelectorAll("input, textarea, select") || [])].filter((el) => !el.closest("[data-nosnap]")).map((el) => (el.type === "checkbox" ? el.checked : el.value)).join("");
   const tryClose = () => {
     if (snap.current != null && values() !== snap.current && !confirm("작성 중인 내용이 있어. 저장하지 않고 닫을까?")) return;
     E.closeModal();   // 오프라인판 closeModal: React 창도 닫고, 이 창을 연 앞 창(예: WBS)이 있으면 다시 엶
