@@ -43,16 +43,16 @@ function UsersButton() {
   );
 }
 
-const ROLES = [["edit", "고치기"], ["view", "보기만"]];
 const randPw = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; return Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => c[b % c.length]).join(""); };
 
-// 사람 추가·수정 칸: 이름 · 비밀번호 · 권한 · 볼 수 있는 프로젝트
+// 사람 추가·수정 칸: 이름 · 비밀번호 · 볼 수 있는 프로젝트(하나씩 고름. 새 프로젝트는 여기 체크해야 보임)
 function MemberForm({ init, projects, onSave, onCancel }) {
   const edit = !!init;
-  const [v, setV] = useState(() => ({ name: init?.id || "", pw: "", role: init?.role || "edit", projects: init?.projects ?? null }));
+  const [v, setV] = useState(() => ({ name: init?.id || "", pw: "", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
-  const all = v.projects == null;
+  const all = projects.length > 0 && projects.every((p) => v.projects.includes(p.id));
   const toggle = (id) => set("projects", v.projects.includes(id) ? v.projects.filter((x) => x !== id) : [...v.projects, id]);
+  const chk = { display: "inline-flex", gap: 5, alignItems: "center", fontWeight: 400, color: "var(--text)", margin: 0 };
   return (
     <div className="note-box" style={{ marginBottom: 12 }} data-nosnap>
       <div className="form">
@@ -64,16 +64,13 @@ function MemberForm({ init, projects, onSave, onCancel }) {
             <button type="button" className="btn sm" onClick={() => set("pw", randPw())}>자동</button>
           </div>
         </div>
-        <div><label>권한</label>
-          <select value={v.role} onChange={(e) => set("role", e.target.value)}>{ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        </div>
         <div className="full"><label>볼 수 있는 프로젝트</label>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px" }}>
-            <label style={{ display: "inline-flex", gap: 5, alignItems: "center", fontWeight: 400, color: "var(--text)", margin: 0 }}>
-              <input type="checkbox" checked={all} onChange={() => set("projects", all ? [] : null)} />전체
+            <label style={{ ...chk, fontWeight: 600 }}>
+              <input type="checkbox" checked={all} onChange={() => set("projects", all ? [] : projects.map((p) => p.id))} />모두
             </label>
-            {!all && projects.map((p) => (
-              <label key={p.id} style={{ display: "inline-flex", gap: 5, alignItems: "center", fontWeight: 400, color: "var(--text)", margin: 0 }}>
+            {projects.map((p) => (
+              <label key={p.id} style={chk}>
                 <input type="checkbox" checked={v.projects.includes(p.id)} onChange={() => toggle(p.id)} />{p.name}
               </label>
             ))}
@@ -88,7 +85,7 @@ function MemberForm({ init, projects, onSave, onCancel }) {
   );
 }
 
-// 인원 관리 (관리자만): 사람 추가 · 수정(이름·비밀번호·권한·프로젝트) · 막기/풀기 · 삭제, 접속 상태
+// 인원 관리 (관리자만): 사람 추가 · 수정(이름·비밀번호·볼 수 있는 프로젝트) · 추방/다시 허용 · 삭제, 접속 상태
 function UsersModal({ onCount }) {
   const { S } = useStore();
   const [d, setD] = useState(null);
@@ -108,11 +105,11 @@ function UsersModal({ onCount }) {
     show(j); return true;
   };
   const twice = (key, fn) => { if (ask !== key) return setAsk(key); setAsk(null); fn(); };
-  const projName = (ids) => (ids == null ? "전체" : ids.map((id) => S.projects.find((p) => p.id === id)?.name).filter(Boolean).join(", ") || "없음");
+  const projName = (ids) => (ids == null ? "모두" : ids.map((id) => S.projects.find((p) => p.id === id)?.name).filter(Boolean).join(", ") || "없음");
   const save = async (v, old) => {
     const body = old
-      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, projects: v.projects }
-      : { act: "add", name: v.name, pw: v.pw, role: v.role, projects: v.projects };
+      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, projects: v.projects }
+      : { act: "add", name: v.name, pw: v.pw, projects: v.projects };
     if (await post(body)) { setForm(null); if (!old) E.toast(`${v.name} 추가됨`); }
   };
   const users = d?.users || [];
@@ -122,16 +119,15 @@ function UsersModal({ onCount }) {
       {d && (
         <div className="tbl-wrap">
           <table className="t">
-            <thead><tr><th>이름</th><th>권한</th><th>프로젝트</th><th>상태</th><th>마지막 활동</th><th></th></tr></thead>
+            <thead><tr><th>이름</th><th>볼 수 있는 프로젝트</th><th>상태</th><th>마지막 활동</th><th></th></tr></thead>
             <tbody>
               {users.map((u) => (
                 form === u.id ? (
-                  <tr key={u.id}><td colSpan={6}><MemberForm init={u} projects={S.projects} onSave={(v) => save(v, u.id)} onCancel={() => setForm(null)} /></td></tr>
+                  <tr key={u.id}><td colSpan={5}><MemberForm init={u} projects={S.projects} onSave={(v) => save(v, u.id)} onCancel={() => setForm(null)} /></td></tr>
                 ) : (
                   <tr key={u.id}>
-                    <td>{u.id}{u.me ? " · 나" : ""}</td>
-                    <td>{u.admin ? "관리자" : u.role === "view" ? "보기만" : "고치기"}</td>
-                    <td>{u.admin ? "전체" : projName(u.projects)}</td>
+                    <td>{u.id}{u.admin ? " (관리자)" : ""}{u.me ? " · 나" : ""}</td>
+                    <td>{u.admin ? "모두" : projName(u.projects)}</td>
                     <td>{!u.active ? <span style={{ color: "var(--danger)" }}>막힘</span>
                       : u.windows ? <b style={{ color: "var(--accent)" }}>접속 중{u.windows > 1 ? ` · 창 ${u.windows}개` : ""}</b>
                       : <span style={{ color: "var(--dim)" }}>{u.seen ? "나감" : "-"}</span>}</td>

@@ -199,8 +199,9 @@ export class Desk extends DurableObject {
   }
 
   // ── 권한 ──
-  //  관리자: 전부. 인원: role = "edit"(고치기) | "view"(보기만), projects = null(전체) | [프로젝트 id…]
-  //  프로젝트를 고른 사람에게는 그 프로젝트와 거기 속한 항목만 보내고(프로젝트 없는 항목은 안 보냄), 그 안에서만 고칠 수 있다.
+  //  관리자: 전부. 인원: 관리자가 하나씩 고른 프로젝트(projects = [id…])만 보고 고친다.
+  //  그 프로젝트와 거기 속한 항목만 보내고(프로젝트 없는 항목은 안 보냄), 새 프로젝트는 관리자가 체크해 줘야 보인다.
+  //  (role "view" = 보기만, projects null = 전부: 지금 화면에선 안 쓰지만 서버는 지원)
   access(me) {
     if (!me || me.admin) return { key: "*", admin: true, all: true, edit: true };
     const m = [...this.sql.exec("SELECT role, projects, active FROM members WHERE name = ?", me.uid)][0];
