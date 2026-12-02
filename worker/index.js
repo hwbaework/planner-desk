@@ -199,15 +199,17 @@ export class Desk extends DurableObject {
   }
 
   // ── 권한 ──
-  //  관리자: 전부. 인원: 관리자가 하나씩 고른 프로젝트(projects = [id…])만 보고 고친다.
-  //  그 프로젝트와 거기 속한 항목만 보내고(프로젝트 없는 항목은 안 보냄), 새 프로젝트는 관리자가 체크해 줘야 보인다.
+  //  관리자: 전부. 인원: 기능은 다 쓰되, 보이는 프로젝트만 관리자가 고른 것(projects = [id…])으로 제한.
+  //  그 프로젝트와 거기 속한 항목, 프로젝트 없는 항목(공통 메모·일정)을 보내고 그 안에서 고친다.
+  //  인원이 새 프로젝트를 만들면 그 사람 목록에 자동으로 들어간다. 다른 사람은 관리자가 체크해 줘야 보인다.
+  //  가져오기(전체 바꾸기)만 관리자 또는 전체를 보는 사람만 — 못 보는 프로젝트까지 지워지기 때문.
   //  (role "view" = 보기만, projects null = 전부: 지금 화면에선 안 쓰지만 서버는 지원)
   access(me) {
     if (!me || me.admin) return { key: "*", admin: true, all: true, edit: true };
     const m = [...this.sql.exec("SELECT role, projects, active FROM members WHERE name = ?", me.uid)][0];
     if (!m || !m.active) return { key: "x", all: false, edit: false, set: new Set() };
     const list = m.projects ? JSON.parse(m.projects) : null;
-    return { key: m.role + ":" + (m.projects || "*"), all: !list, edit: m.role !== "view", set: new Set(list || []) };
+    return { key: m.role + ":" + (m.projects || "*"), uid: me.uid, all: !list, edit: m.role !== "view", set: new Set(list || []) };
   }
   accessOfWs(ws) {
     const sid = this.ctx.getTags(ws)[0];
@@ -217,6 +219,7 @@ export class Desk extends DurableObject {
   sees(acc, col, item) {
     if (acc.all) return true;
     if (!item) return false;
+    if (col !== "projects" && !item.projectId) return true;   // 프로젝트 없는 항목은 모두에게
     return acc.set.has(col === "projects" ? item.id : item.projectId);
   }
   itemOf(col, id) {
@@ -224,20 +227,22 @@ export class Desk extends DurableObject {
     return r ? JSON.parse(r.data) : null;
   }
   // 보낸 변경이 이 사람 권한 안인지 (아니면 오류를 던져서 통째로 취소)
+  //  돌려주는 값: 이번에 이 사람이 새로 만든 프로젝트 id들 (그 사람 목록에 넣음)
   checkWrite(acc, m) {
-    if (acc.admin) return;
+    if (acc.admin) return [];
     if (!acc.edit) throw new Error("보기 전용이라 고칠 수 없습니다");
-    if (m.type === "replace") throw new Error("가져오기는 관리자만 할 수 있습니다");
-    for (const op of m.ops || []) {
-      if (op.t === "meta") {
-        if (op.key === "settings") throw new Error("설정은 관리자만 바꿀 수 있습니다");
-        continue;
-      }
-      if (acc.all) continue;
+    if (m.type === "replace") { if (!acc.all) throw new Error("가져오기는 모든 프로젝트를 보는 사람만 할 수 있습니다"); return []; }
+    if (acc.all) return [];
+    const ops = (m.ops || []).filter((op) => op.t !== "meta");
+    // 새 프로젝트 (서버에 아직 없는 것) 는 만든 사람 몫
+    const made = ops.filter((op) => op.col === "projects" && op.t === "put" && !this.itemOf("projects", op.id)).map((op) => op.id);
+    const mine = { ...acc, set: new Set([...acc.set, ...made]) };
+    for (const op of ops) {
       const old = this.itemOf(op.col, op.id);
-      if (old && !this.sees(acc, op.col, old)) throw new Error("권한이 없는 프로젝트입니다");
-      if (op.t === "put" && !this.sees(acc, op.col, op.data)) throw new Error(op.col === "projects" ? "프로젝트는 관리자만 만들 수 있습니다" : "권한이 없는 프로젝트입니다");
+      if (old && !this.sees(mine, op.col, old)) throw new Error("권한이 없는 프로젝트입니다");
+      if (op.t === "put" && !this.sees(mine, op.col, op.data)) throw new Error("권한이 없는 프로젝트입니다");
     }
+    return made;
   }
   // 그 사람 창들에 권한에 맞는 전체 상태를 다시 보냄 (권한을 바꿨을 때)
   resendTo(uid) {
@@ -396,11 +401,12 @@ export class Desk extends DurableObject {
     if (m.type !== "ops" && m.type !== "replace") return;
     const acc = this.accessOfWs(ws);
     try {
-      this.checkWrite(acc, m);
+      const made = this.checkWrite(acc, m);
       // 한 번에 온 변경은 전부 저장되거나 전부 안 되거나
       this.ctx.storage.transactionSync(() => {
         if (m.type === "replace") this.replace(m.state || {});
         else for (const op of m.ops || []) this.apply(op);
+        if (made.length) this.sql.exec("UPDATE members SET projects = ? WHERE name = ?", JSON.stringify([...acc.set, ...made]), acc.uid);
       });
       ws.send(JSON.stringify({ type: "ack", reqId: m.reqId }));
       // 다른 창에는 바뀐 것만 (통째로 바꾼 경우는 전체)
