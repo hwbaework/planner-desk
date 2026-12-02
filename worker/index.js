@@ -57,7 +57,7 @@ async function readSession(request, env, desk) {
 const esc = (t) => String(t || "").replace(/[<>&"]/g, "");
 
 function loginPage(wrong, id = "") {
-  const msg = { locked: "여러 번 틀려서 잠겼습니다. 1시간 뒤에 다시 해 주세요", blocked: "관리자가 내보낸 이름입니다", noid: "이름을 넣어 주세요", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "비밀번호가 맞지 않습니다" : "");
+  const msg = { locked: "여러 번 틀려서 잠겼습니다. 1시간 뒤에 다시 해 주세요", blocked: "관리자가 내보낸 이름입니다", noid: "이름을 넣어 주세요", taken: "다른 이름을 써 주세요", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "비밀번호가 맞지 않습니다" : "");
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>기획 데스크</title><style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f5f6f8;font-family:'Pretendard','Malgun Gothic',sans-serif;color:#1f2937}
@@ -84,18 +84,24 @@ async function gate(request, env) {
   const desk = env.DESK.get(env.DESK.idFromName("main"));
   if (!pw) {
     // 내 PC에서 npm run dev 할 때만 비밀번호 없이 열림 (관리자로). 배포본은 비밀번호가 없으면 닫아 둔다.
-    if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return { session: { sid: "local", uid: "로컬", admin: true } };
+    if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
+      if (url.pathname === "/__logout") return { res: new Response(null, { status: 303, headers: { Location: "/" } }) };
+      return { session: { sid: "local", uid: "로컬", admin: true } };
+    }
     return { res: new Response("비밀번호가 설정되지 않았습니다 (wrangler secret put PASSWORD)", { status: 503 }) };
   }
   if (url.pathname === "/__login" && request.method === "POST") {
     // 5번 틀리면 1시간 잠금 (비밀번호를 바꾸면 잠금도 풀린다)
     const tag = await hmac(pw, "lock");
     const form = await request.formData();
-    const id = String(form.get("id") || "").replace(/[<>&"'\s]+/g, " ").trim().slice(0, 20);
+    let id = String(form.get("id") || "").replace(/[<>&"'\s]+/g, " ").trim().slice(0, 20);
     if (await desk.authLocked(tag)) return { res: loginPage("locked", id) };
-    if (!id) return { res: loginPage("noid") };
     const given = String(form.get("pw") || "");
+    // 관리자는 이름 없이 관리자 비밀번호만으로 들어옴 (이름은 "관리자")
     const admin = await samePw(given, env.ADMIN_PASSWORD);
+    if (admin) id = "관리자";
+    else if (!id) return { res: loginPage("noid") };
+    else if (id === "관리자") return { res: loginPage("taken", id) };
     if (!admin && !(await samePw(given, pw))) {
       await desk.authFail(tag);
       await new Promise((r) => setTimeout(r, 1000));   // 마구 넣어 보기 늦추기
@@ -116,9 +122,14 @@ async function gate(request, env) {
     }) };
   }
   const session = await readSession(request, env, desk);
+  if (url.pathname === "/__logout") {
+    // 로그아웃: 이 브라우저의 세션을 지우고 쿠키도 비움 → 이름 넣는 첫 화면으로
+    if (session) await desk.sessionEnd(session.sid);
+    return { res: new Response(null, { status: 303, headers: { Location: "/", "Set-Cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` } }) };
+  }
   if (session) return { session };
   if (url.pathname.startsWith("/api/")) return { res: new Response("Unauthorized", { status: 401 }) };
-  return { res: loginPage(readCookie(request, COOKIE) ? "kicked" : false) };
+  return { res: loginPage(readCookie(request, COOKIE).split(".").length === 3 ? "kicked" : false) };
 }
 
 export default {
@@ -193,6 +204,10 @@ export class Desk extends DurableObject {
     if (!r || r.exp < Date.now()) return null;
     if (Date.now() - r.seen > 60000) this.sql.exec("UPDATE sessions SET seen = ? WHERE sid = ?", Date.now(), sid);
     return { sid: r.sid, uid: r.uid, admin: !!r.admin };
+  }
+  sessionEnd(sid) {
+    this.sql.exec("DELETE FROM sessions WHERE sid = ?", sid);
+    for (const ws of this.ctx.getWebSockets()) if (this.ctx.getTags(ws).includes(sid)) try { ws.close(4001, "logout"); } catch {}
   }
   isBlocked(uid) {
     return [...this.sql.exec("SELECT 1 FROM blocked WHERE uid = ?", uid)].length > 0;

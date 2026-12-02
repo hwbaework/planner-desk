@@ -2,7 +2,7 @@ import { useStore } from "../lib/store.js";
 import { today, wd } from "../lib/date.js";
 import * as E from "../legacy/engine.js";
 import Search from "./Search.jsx";
-import { UsersButton } from "./Users.jsx";
+import { Account } from "./Users.jsx";
 
 
 // 상단바: 오프라인판과 같은 자리·모양 (id는 오프라인판 코드가 찾는 이름 그대로)
@@ -22,7 +22,6 @@ export default function TopBar() {
       <Search />
       <div className="spacer"></div>
       {lost && <span className="save-ind dirty">연결 끊김{pending ? ` · ${pending}건 저장 대기` : ""}</span>}
-      <UsersButton />
       <button className="btn primary" onClick={() => E.quickCreate()} title="어디서든 바로 만들기 (C)">
         <svg className="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg><span>만들기</span>
       </button>
@@ -39,6 +38,7 @@ export default function TopBar() {
       <button className="btn ghost icon" onClick={() => E.openSettings()} title="설정 · 불러오기 · 내보내기">
         <svg className="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
       </button>
+      <Account />
     </header>
   );
 }

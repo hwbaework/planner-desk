@@ -3,17 +3,34 @@ import * as E from "../legacy/engine.js";
 import { openModal } from "../lib/modal.js";
 import { Modal } from "./Modal.jsx";
 
-// 접속자 (관리자 비밀번호로 들어왔을 때만): 상단바 "접속 N명" → 이름별 열린 창 수 · 마지막 활동 · 추방 / 차단 해제
+// 내 이름 · 로그아웃, 접속자 (관리자 비밀번호로 들어왔을 때만): 상단바 "접속 N명" → 이름별 열린 창 수 · 마지막 활동 · 추방 / 차단 해제
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "방금" : m < 60 ? m + "분 전" : m < 1440 ? Math.floor(m / 60) + "시간 전" : Math.floor(m / 1440) + "일 전"; };
 const getUsers = () => fetch("/api/users", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
-// 상단바 버튼: 관리자에게만 보임, 15초마다 접속 인원 갱신
-export function UsersButton() {
+// 상단바 오른쪽: (관리자만) 접속 N명 · 내 이름 · 로그아웃
+export function Account() {
+  const [me, setMe] = useState(null);
+  useEffect(() => { fetch("/api/me", { cache: "no-store" }).then((r) => r.json()).then(setMe).catch(() => {}); }, []);
+  if (!me || !me.id) return null;
+  return (
+    <>
+      {me.admin && <UsersButton />}
+      <span className="me-name" style={{ fontSize: 13, color: "var(--dim)", whiteSpace: "nowrap" }}>{me.id}{me.admin ? " (관리자)" : ""}</span>
+      <button className="btn ghost icon" title="로그아웃" onClick={() => { if (confirm("로그아웃할까?")) location.href = "/__logout"; }}>
+        <svg className="ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg>
+      </button>
+    </>
+  );
+}
+
+// 접속 인원 버튼: 15초마다 갱신
+function UsersButton() {
   const [n, setN] = useState(null);
   useEffect(() => {
-    let t, live = true;
+    let live = true;
     const load = () => getUsers().then((d) => live && d && setN(d.users.filter((u) => u.windows).length));
-    fetch("/api/me", { cache: "no-store" }).then((r) => r.json()).then((me) => { if (me.admin && live) { load(); t = setInterval(load, 15000); } }).catch(() => {});
+    load();
+    const t = setInterval(load, 15000);
     return () => { live = false; clearInterval(t); };
   }, []);
   if (n == null) return null;

@@ -47,7 +47,7 @@ node tools/server-test.mjs               # npm run dev 상태에서 서버 저�
 
 ```bash
 npx wrangler secret put PASSWORD         # 다 같이 쓰는 비밀번호
-npx wrangler secret put ADMIN_PASSWORD   # 관리자 비밀번호 (이걸로 들어오면 관리자)
+npx wrangler secret put ADMIN_PASSWORD   # 관리자 비밀번호 (이름 없이 이것만 넣으면 관리자)
 ```
 
 관리자로 들어오면 상단바에 **접속 N명** 버튼이 생긴다. 누르면 이름별로 접속 중인 창 수·마지막 활동이 나오고, **추방**하면 그 이름의 창이 바로 끊기고 차단 해제 전까지 다시 못 들어온다.
