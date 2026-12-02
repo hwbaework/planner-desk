@@ -105,8 +105,10 @@ export default function ProjectModal({ args: [id] }) {
     E.commit();
   });
 
-  const extraBtns = id ? [{ l: "삭제", cls: "danger left", fn: () => {
-    if (!confirm(`「${p.name}」와 관련 데이터(업무·일정·산출물·전달·화면·WBS·메모)를 모두 삭제할까? 되돌릴 수 없어. (보관 처리를 추천)`)) return;
+  // 브라우저 확인 창(confirm)은 앱 안 창에서 자동으로 '취소'가 돼서, 버튼을 두 번 누르게 함
+  const [ask, setAsk] = useState(false);
+  const extraBtns = id ? [{ l: ask ? "정말 삭제? (관련 데이터 모두)" : "삭제", cls: "danger left", fn: () => {
+    if (!ask) { setAsk(true); E.toast(`「${p.name}」와 업무·일정·산출물·WBS·메모까지 모두 지워져. 되돌릴 수 없으니 한 번 더 누르면 삭제`); return; }
     ["tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"].forEach((k) => (S[k] = S[k].filter((x) => x.projectId !== id)));
     S.projects = S.projects.filter((x) => x.id !== id); E.commit(); closeModal();
   } }] : [];
