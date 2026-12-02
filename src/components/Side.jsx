@@ -1,4 +1,5 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
+import { deleteProject } from "../modals/Project.jsx";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
 
@@ -11,10 +12,23 @@ export default function Side() {
   const all = E.computeAlerts(null);
   const danger = (pid) => all.filter((a) => (pid ? a.pid === pid : true) && a.level === "danger").length;
   const archived = S.projects.filter((p) => p.archived);
+  // 프로젝트 옆 삭제: 한 번 누르면 "삭제?"로 바뀌고 한 번 더 누르면 지움 (관련 데이터 모두)
+  const [ask, setAsk] = useState(null);
+  const Del = ({ id, name }) => fold ? null : (
+    <button className={`proj-del ${ask === id ? "ask" : ""}`} title="프로젝트 삭제"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (ask !== id) { setAsk(id); E.toast(`「${name}」와 업무·일정·산출물·WBS·메모까지 모두 지워져. 한 번 더 누르면 삭제`); return; }
+        setAsk(null); deleteProject(id);
+      }}>
+      {ask === id ? "삭제?" : <span dangerouslySetInnerHTML={{ __html: E.ICO_DEL }} />}
+    </button>
+  );
 
   const Proj = ({ id, name, color, n }) => (
-    <div className={`proj ${S.ui.pid === id ? "active" : ""}`} title={name} onClick={() => E.selProject(id)}>
+    <div className={`proj ${S.ui.pid === id ? "active" : ""}`} title={name} onClick={() => E.selProject(id)} onMouseLeave={() => ask === id && setAsk(null)}>
       <span className="dot" style={color ? { background: color } : undefined}></span><span className="nm">{name}</span>{n ? <span className="cnt">{n}</span> : null}
+      {id !== "all" && <Del id={id} name={name} />}
     </div>
   );
 
@@ -35,7 +49,7 @@ export default function Side() {
         <div className="archived">
           <h3>보관됨</h3>
           {archived.map((p) => (
-            <div key={p.id} className="proj" onClick={() => E.editProject(p.id)}><span className="dot"></span><span className="nm">{p.name}</span></div>
+            <div key={p.id} className="proj" onClick={() => E.editProject(p.id)} onMouseLeave={() => ask === p.id && setAsk(null)}><span className="dot"></span><span className="nm">{p.name}</span><Del id={p.id} name={p.name} /></div>
           ))}
         </div>
       )}

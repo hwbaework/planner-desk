@@ -73,7 +73,7 @@ function WorkStSel({ w }) {
     const cur = x.status === "hold" ? "보류" : E.flowSteps()[E.hoFlow(x)];
     return (
       <select className="inline" value={cur} onChange={(e) => { E.setHOStep(E.S.handoffs.find((h) => h.id === x.id), e.target.value); E.commit(); }}>
-        {[...E.flowSteps().slice(E.flowIdx("개발")), "보류"].map((n) => <option key={n}>{n}</option>)}
+        {[...E.flowSteps(), "보류"].map((n) => <option key={n}>{n}</option>)}
       </select>
     );
   }

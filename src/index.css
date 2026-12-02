@@ -63,3 +63,10 @@
   a { @apply text-accent; }
   button { font-family: inherit; line-height: normal; cursor: pointer; }
 }
+
+/* 왼쪽 메뉴 프로젝트 옆 삭제 버튼: 마우스를 올리면 보임, 한 번 누르면 "삭제?" */
+.proj-del { display: none; align-items: center; justify-content: center; flex: none; margin-left: 4px; padding: 0 4px; height: 20px; border: 0; border-radius: 4px; background: transparent; color: var(--faint); cursor: pointer; font-size: 12px; font-family: inherit; }
+.proj-del svg { width: 14px; height: 14px; }
+.proj:hover .proj-del, .proj-del.ask { display: inline-flex; }
+.proj-del:hover { color: var(--danger); background: var(--dangerw); }
+.proj-del.ask { color: #fff; background: var(--danger); font-weight: 700; }

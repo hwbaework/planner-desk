@@ -7,6 +7,16 @@ import { useForm, FormBody, isWide, formButtons } from "./kit/form.jsx";
 
 // 프로젝트 추가·정보 (오프라인판 editProject + 차년도 줄 pyRow/pyAdd/pyAuto/pyRenum, 시스템 접속 줄 lnRow)
 export const opens = ["editProject"];
+
+// 프로젝트와 거기 속한 데이터(업무·일정·산출물·전달·화면·WBS·메모…)를 모두 지움 — 프로젝트 정보 창·왼쪽 메뉴 삭제 버튼
+export function deleteProject(id) {
+  const { S } = E;
+  const p = S.projects.find((x) => x.id === id); if (!p) return;
+  ["tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"].forEach((k) => (S[k] = S[k].filter((x) => x.projectId !== id)));
+  S.projects = S.projects.filter((x) => x.id !== id);
+  if (S.ui.pid === id) S.ui.pid = "all";
+  E.commit(); E.toast(`「${p.name}」 삭제했어`);
+}
 export const samples = (S) => [
   ["editProject", S.projects[0]?.id],
   ["editProject", S.projects.find((p) => (p.years || []).length || (p.links || []).length)?.id],
@@ -109,8 +119,7 @@ export default function ProjectModal({ args: [id] }) {
   const [ask, setAsk] = useState(false);
   const extraBtns = id ? [{ l: ask ? "정말 삭제? (관련 데이터 모두)" : "삭제", cls: "danger left", fn: () => {
     if (!ask) { setAsk(true); E.toast(`「${p.name}」와 업무·일정·산출물·WBS·메모까지 모두 지워져. 되돌릴 수 없으니 한 번 더 누르면 삭제`); return; }
-    ["tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"].forEach((k) => (S[k] = S[k].filter((x) => x.projectId !== id)));
-    S.projects = S.projects.filter((x) => x.id !== id); E.commit(); closeModal();
+    closeModal(); deleteProject(id);
   } }] : [];
 
   return (

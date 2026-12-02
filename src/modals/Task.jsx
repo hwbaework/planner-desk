@@ -103,7 +103,7 @@ function TaskForm({ id, preset }) {
     { k: "title", l: "업무", t: "text", full: true, req: true, ph: "예: 협력사 자료 회신 확인" },
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
     { k: "status", l: "상태", t: "select", opts: E.TASK_ST },
-    ...(devHO ? [{ k: "_hoSt", l: `단계 · ${devHO.code}`, t: "select", opts: [...E.flowSteps().slice(E.flowIdx("개발")).map((n) => [n, n]), ["보류", "보류"]] }] : []),
+    ...(devHO ? [{ k: "_hoSt", l: `단계 · ${devHO.code}`, t: "select", opts: [...E.flowSteps().map((n) => [n, n]), ["보류", "보류"]] }] : []),
     ...(devHO ? [] : [{ k: "stage", l: "단계", t: "select", opts: [...E.flowSteps().slice(0, E.flowIdx("개발") + 1).map((n) => [n, n]), ["", "업무"]] }]),
     { k: "priority", l: "우선순위", t: "select", opts: E.PRI },
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: [["", "-"], ...E.wbsSelectOpts(x.projectId)] },
