@@ -2,6 +2,7 @@ import { useStore } from "../lib/store.js";
 import { today, wd } from "../lib/date.js";
 import * as E from "../legacy/engine.js";
 import Search from "./Search.jsx";
+import { UsersButton } from "./Users.jsx";
 
 
 // 상단바: 오프라인판과 같은 자리·모양 (id는 오프라인판 코드가 찾는 이름 그대로)
@@ -21,6 +22,7 @@ export default function TopBar() {
       <Search />
       <div className="spacer"></div>
       {lost && <span className="save-ind dirty">연결 끊김{pending ? ` · ${pending}건 저장 대기` : ""}</span>}
+      <UsersButton />
       <button className="btn primary" onClick={() => E.quickCreate()} title="어디서든 바로 만들기 (C)">
         <svg className="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg><span>만들기</span>
       </button>

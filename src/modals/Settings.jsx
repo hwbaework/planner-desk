@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
@@ -18,54 +17,6 @@ function DataInfo({ S }) {
     <div className="note-box" style={{ marginTop: 14 }}>
       데이터 {n.toLocaleString()}건 · 약 {kb.toLocaleString()}KB (브라우저 저장 한도는 보통 5MB)
       {" "}· 마지막 파일 저장 {S.fileSavedAt ? S.fileSavedAt.slice(0, 16).replace("T", " ") : "없음"}
-    </div>
-  );
-}
-
-// 접속자 (관리자 비밀번호로 들어왔을 때만 보임): 아이디별 열린 창 수 · 마지막 활동 · 추방 / 차단 해제
-const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "방금" : m < 60 ? m + "분 전" : m < 1440 ? Math.floor(m / 60) + "시간 전" : Math.floor(m / 1440) + "일 전"; };
-function Users() {
-  const [d, setD] = useState(null);
-  const load = () => fetch("/api/users", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(setD).catch(() => {});
-  useEffect(() => {
-    let t;
-    fetch("/api/me", { cache: "no-store" }).then((r) => r.json()).then((me) => { if (me.admin) { load(); t = setInterval(load, 5000); } }).catch(() => {});
-    return () => clearInterval(t);
-  }, []);
-  if (!d) return null;
-  const post = async (path, id) => {
-    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) return E.toast(j.error || "실패");
-    setD(j);
-  };
-  const kick = (id) => { if (confirm(`'${id}' 접속을 끊고 다시 못 들어오게 할까?`)) post("/api/kick", id); };
-  return (
-    <div style={{ marginTop: 14 }}>
-      <div style={{ fontWeight: 700, marginBottom: 6 }}>접속자 {d.users.filter((u) => u.windows).length}명</div>
-      <div className="tbl-wrap">
-        <table className="t">
-          <thead><tr><th>아이디</th><th>상태</th><th>마지막 활동</th><th></th></tr></thead>
-          <tbody>
-            {d.users.map((u) => (
-              <tr key={u.id}>
-                <td>{u.id}{u.admin ? " (관리자)" : ""}{u.me ? " · 나" : ""}</td>
-                <td>{u.windows ? `접속 중 · 창 ${u.windows}개` : "꺼짐"}</td>
-                <td>{ago(u.seen)}</td>
-                <td style={{ textAlign: "right" }}>{!u.me && <button type="button" className="btn sm danger" onClick={() => kick(u.id)}>추방</button>}</td>
-              </tr>
-            ))}
-            {d.blocked.map((id) => (
-              <tr key={"b:" + id}>
-                <td>{id}</td>
-                <td style={{ color: "var(--danger)" }}>추방됨</td>
-                <td></td>
-                <td style={{ textAlign: "right" }}><button type="button" className="btn sm" onClick={() => post("/api/unblock", id)}>차단 해제</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }
@@ -106,7 +57,7 @@ export default function SettingsModal() {
   ];
   return (
     <Modal title="설정" wide={isWide(fields)} buttons={formButtons(extraBtns, form.save)}>
-      <FormBody form={form} fields={fields} extra={<><DataInfo S={S} /><Users /></>} />
+      <FormBody form={form} fields={fields} extra={<DataInfo S={S} />} />
     </Modal>
   );
 }

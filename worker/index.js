@@ -4,7 +4,7 @@
 //                                       ├ SQLite: items(종류, id, 내용, 순서), meta(설정·번호)
 //                                       └ 바뀐 항목만 받아서 저장 → 열어 둔 다른 창에도 바로 반영
 //
-//  접속 제한은 아래 로그인(아이디 + 비밀번호). OWNER_EMAIL을 넣어 두면 Cloudflare Access 그 메일로 로그인한 요청만 받는다.
+//  접속 제한은 아래 로그인(이름 + 비밀번호). OWNER_EMAIL을 넣어 두면 Cloudflare Access 그 메일로 로그인한 요청만 받는다.
 
 import { DurableObject } from "cloudflare:workers";
 
@@ -12,13 +12,12 @@ import { DurableObject } from "cloudflare:workers";
 export const COLS = ["projects", "tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"];
 const META = ["v", "updatedAt", "settings", "seq"];
 
-// ── 로그인 (아이디 + 비밀번호) ──────────────────────────────────
-//  첫 화면에서 아이디와 비밀번호를 묻는다.
+// ── 로그인 (이름 + 비밀번호) ──────────────────────────────────
+//  첫 화면에서 이름과 비밀번호를 묻는다.
 //   - PASSWORD       : 다 같이 쓰는 비밀번호  (`npx wrangler secret put PASSWORD`)
-//   - ADMIN_PASSWORD : 관리자 비밀번호. 이걸로 들어오면 설정에서 접속자 보기·추방 가능
-//   - PASSWORD_HINT  : 첫 화면 "비밀번호 찾기"에 보일 힌트
+//   - ADMIN_PASSWORD : 관리자 비밀번호. 이걸로 들어오면 상단바 "접속 N명"에서 접속자 보기·추방 가능
 //  맞으면 30일짜리 쿠키(세션 번호 + 서명)를 준다. 세션은 서버(sessions 표)에 남아서
-//  관리자가 추방하면 그 아이디의 세션을 지우고 열린 창도 끊는다. 추방한 아이디는 차단 해제 전까지 다시 못 들어온다.
+//  관리자가 추방하면 그 이름의 세션을 지우고 열린 창도 끊는다. 추방한 이름은 차단 해제 전까지 다시 못 들어온다.
 //  비밀번호를 바꾸면 기존 쿠키는 전부 무효가 된다.
 const COOKIE = "pd_auth";
 const SESSION_DAYS = 30;
@@ -57,8 +56,8 @@ async function readSession(request, env, desk) {
 
 const esc = (t) => String(t || "").replace(/[<>&"]/g, "");
 
-function loginPage(wrong, hint, id = "") {
-  const msg = { locked: "여러 번 틀려서 잠겼습니다. 1시간 뒤에 다시 해 주세요", blocked: "관리자가 내보낸 아이디입니다", noid: "아이디를 넣어 주세요", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "비밀번호가 맞지 않습니다" : "");
+function loginPage(wrong, id = "") {
+  const msg = { locked: "여러 번 틀려서 잠겼습니다. 1시간 뒤에 다시 해 주세요", blocked: "관리자가 내보낸 이름입니다", noid: "이름을 넣어 주세요", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "비밀번호가 맞지 않습니다" : "");
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>기획 데스크</title><style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f5f6f8;font-family:'Pretendard','Malgun Gothic',sans-serif;color:#1f2937}
@@ -69,12 +68,11 @@ input+input{margin-top:8px}
 input:focus{outline:none;border-color:#2563eb}
 button{margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-size:15px;cursor:pointer}
 p{color:#dc2626;font-size:13px;margin:10px 0 0}
-details{margin-top:14px;font-size:13px;color:#6b7280}summary{cursor:pointer}
 </style></head><body><form method="post" action="/__login">
 <h1>기획 데스크</h1>
-<input name="id" placeholder="아이디" maxlength="20" value="${esc(id)}" ${id ? "" : "autofocus"} autocomplete="username" aria-label="아이디">
+<input name="id" placeholder="이름" maxlength="20" value="${esc(id)}" ${id ? "" : "autofocus"} autocomplete="username" aria-label="이름">
 <input type="password" name="pw" placeholder="비밀번호" ${id ? "autofocus" : ""} autocomplete="current-password" aria-label="비밀번호">
-<button>들어가기</button>${msg ? `<p>${msg}</p>` : ""}${hint ? `<details><summary>비밀번호 찾기</summary>힌트: ${esc(hint)}</details>` : ""}
+<button>들어가기</button>${msg ? `<p>${msg}</p>` : ""}
 </form></body></html>`;
   return new Response(html, { status: wrong && wrong !== "kicked" ? 401 : 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
@@ -94,17 +92,17 @@ async function gate(request, env) {
     const tag = await hmac(pw, "lock");
     const form = await request.formData();
     const id = String(form.get("id") || "").replace(/[<>&"'\s]+/g, " ").trim().slice(0, 20);
-    if (await desk.authLocked(tag)) return { res: loginPage("locked", env.PASSWORD_HINT, id) };
-    if (!id) return { res: loginPage("noid", env.PASSWORD_HINT) };
+    if (await desk.authLocked(tag)) return { res: loginPage("locked", id) };
+    if (!id) return { res: loginPage("noid") };
     const given = String(form.get("pw") || "");
     const admin = await samePw(given, env.ADMIN_PASSWORD);
     if (!admin && !(await samePw(given, pw))) {
       await desk.authFail(tag);
       await new Promise((r) => setTimeout(r, 1000));   // 마구 넣어 보기 늦추기
-      return { res: loginPage(true, env.PASSWORD_HINT, id) };
+      return { res: loginPage(true, id) };
     }
     await desk.authOk(tag);
-    if (!admin && (await desk.isBlocked(id))) return { res: loginPage("blocked", env.PASSWORD_HINT, id) };
+    if (!admin && (await desk.isBlocked(id))) return { res: loginPage("blocked", id) };
     const exp = Date.now() + SESSION_DAYS * 86400000;
     const sid = crypto.randomUUID().replace(/-/g, "");
     await desk.sessionStart(sid, id, admin, exp, request.headers.get("User-Agent") || "");
@@ -120,7 +118,7 @@ async function gate(request, env) {
   const session = await readSession(request, env, desk);
   if (session) return { session };
   if (url.pathname.startsWith("/api/")) return { res: new Response("Unauthorized", { status: 401 }) };
-  return { res: loginPage(readCookie(request, COOKIE) ? "kicked" : false, env.PASSWORD_HINT) };
+  return { res: loginPage(readCookie(request, COOKIE) ? "kicked" : false) };
 }
 
 export default {
@@ -199,7 +197,7 @@ export class Desk extends DurableObject {
   isBlocked(uid) {
     return [...this.sql.exec("SELECT 1 FROM blocked WHERE uid = ?", uid)].length > 0;
   }
-  // 아이디별로 묶은 접속자 목록 (windows = 지금 열려 있는 창 수)
+  // 이름별로 묶은 접속자 목록 (windows = 지금 열려 있는 창 수)
   users(me) {
     const online = {};
     for (const ws of this.ctx.getWebSockets()) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
@@ -214,7 +212,7 @@ export class Desk extends DurableObject {
     const blocked = this.sql.exec("SELECT uid FROM blocked ORDER BY at DESC").toArray().map((r) => r.uid);
     return { users: Object.values(by).sort((a, b) => b.windows - a.windows || b.seen - a.seen), blocked };
   }
-  // 추방: 그 아이디의 세션을 지우고 열린 창을 끊고, 다시 못 들어오게 막음
+  // 추방: 그 이름의 세션을 지우고 열린 창을 끊고, 다시 못 들어오게 막음
   kick(uid) {
     const sids = new Set(this.sql.exec("SELECT sid FROM sessions WHERE uid = ?", uid).toArray().map((r) => r.sid));
     this.sql.exec("DELETE FROM sessions WHERE uid = ?", uid);
@@ -239,9 +237,9 @@ export class Desk extends DurableObject {
       if (url.pathname === "/api/users") return json(this.users(me));
       if (request.method !== "POST") return new Response("POST only", { status: 405 });
       const { id } = await request.json().catch(() => ({}));
-      if (!id || typeof id !== "string") return json({ error: "아이디 없음" }, 400);
+      if (!id || typeof id !== "string") return json({ error: "이름 없음" }, 400);
       if (url.pathname === "/api/kick") {
-        if (id === me.uid) return json({ error: "내 아이디는 내보낼 수 없습니다" }, 400);
+        if (id === me.uid) return json({ error: "나는 내보낼 수 없습니다" }, 400);
         this.kick(id);
       } else this.sql.exec("DELETE FROM blocked WHERE uid = ?", id);
       return json(this.users(me));
