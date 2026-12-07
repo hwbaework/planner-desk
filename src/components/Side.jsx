@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { deleteProject } from "../modals/Project.jsx";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
@@ -14,23 +14,16 @@ export default function Side() {
   const all = E.computeAlerts(null);
   const danger = (pid) => all.filter((a) => (pid ? a.pid === pid : true) && a.level === "danger").length;
   const archived = S.projects.filter((p) => p.archived);
-  // 프로젝트 옆 삭제: 한 번 누르면 "삭제?"로 바뀌고 한 번 더 누르면 지움 (관련 데이터 모두)
-  const [ask, setAsk] = useState(null);
-  const Del = ({ id, name }) => fold ? null : (
-    <button className={`proj-del ${ask === id ? "ask" : ""}`} title="프로젝트 삭제"
-      onClick={(e) => {
-        e.stopPropagation();
-        if (ask !== id) { setAsk(id); E.toast(`「${name}」와 업무·일정·산출물·WBS·메모까지 모두 지워져. 한 번 더 누르면 삭제`); return; }
-        setAsk(null); deleteProject(id);
-      }}>
-      {ask === id ? "삭제?" : <span dangerouslySetInnerHTML={{ __html: E.ICO_DEL }} />}
-    </button>
-  );
+  // 프로젝트 메뉴 = shadcn Sidebar 의 SidebarMenuAction(…) + DropdownMenu. "…" 를 누르거나 오른쪽 버튼으로 열림, 두 번 누르면 프로젝트 정보
+  const [menu, setMenu] = useState(null);   // { id, x, y }
+  const openMenu = (e, id) => { e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu(menu?.id === id && e.type === "click" ? null : { id, x: e.type === "contextmenu" ? e.clientX : r.right + 4, y: e.type === "contextmenu" ? e.clientY : r.top }); };
+  const More = ({ id }) => fold ? null : <button className="proj-more" title="메뉴" onClick={(e) => openMenu(e, id)}><Icon n="more" /></button>;
 
   const Proj = ({ id, name, color, n }) => (
-    <div className={`proj ${id === "all" ? "proj-all " : ""}${S.ui.pid === id ? "active" : ""}`} title={name} onClick={() => E.selProject(id)} onMouseLeave={() => ask === id && setAsk(null)}>
+    <div className={`proj ${id === "all" ? "proj-all " : ""}${S.ui.pid === id ? "active" : ""}${menu?.id === id ? " menu-on" : ""}`} title={name} onClick={() => E.selProject(id)}
+      onDoubleClick={id !== "all" ? () => E.editProject(id) : undefined} onContextMenu={id !== "all" ? (e) => openMenu(e, id) : undefined}>
       <span className="dot" style={color ? { background: color } : undefined}></span><span className="nm">{name}</span>{n ? <span className="cnt">{n}</span> : null}
-      {id !== "all" && <Del id={id} name={name} />}
+      {id !== "all" && <More id={id} />}
     </div>
   );
 
@@ -51,13 +44,37 @@ export default function Side() {
         <div className="archived">
           <h3>보관됨</h3>
           {archived.map((p) => (
-            <div key={p.id} className="proj" onClick={() => E.editProject(p.id)} onMouseLeave={() => ask === p.id && setAsk(null)}><span className="dot"></span><span className="nm">{p.name}</span><Del id={p.id} name={p.name} /></div>
+            <div key={p.id} className={`proj${menu?.id === p.id ? " menu-on" : ""}`} onClick={() => E.editProject(p.id)} onContextMenu={(e) => openMenu(e, p.id)}><span className="dot"></span><span className="nm">{p.name}</span><More id={p.id} /></div>
           ))}
         </div>
       )}
       <Nav />
       <AdminNav />
+      {menu ? <ProjMenu {...menu} close={() => setMenu(null)} /> : null}
     </aside>
+  );
+}
+
+// 프로젝트 메뉴 (shadcn DropdownMenu 모양 = 셀렉트 목록과 같은 .sel-pop). 삭제는 두 번 눌러야 지워짐
+function ProjMenu({ id, x, y, close }) {
+  const p = E.proj(id);
+  const [ask, setAsk] = useState(false);
+  useEffect(() => {
+    const off = (e) => { if (!e.target.closest?.(".proj-menu") && !e.target.closest?.(".proj-more")) close(); };
+    const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    document.addEventListener("mousedown", off, true); document.addEventListener("keydown", key, true); window.addEventListener("resize", close);
+    return () => { document.removeEventListener("mousedown", off, true); document.removeEventListener("keydown", key, true); window.removeEventListener("resize", close); };
+  }, [close]);
+  if (!p) return null;
+  const go = (fn) => () => { close(); fn(); };
+  const archive = () => { p.archived = !p.archived; if (p.archived && E.S.ui.pid === id) E.selProject("all"); E.commit(); E.toast(p.archived ? "보관함으로 옮김" : "보관 풀림"); };
+  return (
+    <div className="sel-pop proj-menu" role="menu" style={{ left: Math.min(x, window.innerWidth - 200), top: Math.min(y, window.innerHeight - 140) }}>
+      <div className="sel-it" role="menuitem" onClick={go(() => E.editProject(id))}><Icon n="edit" />프로젝트 정보</div>
+      <div className="sel-it" role="menuitem" onClick={go(archive)}><Icon n="archive" />{p.archived ? "보관 풀기" : "보관"}</div>
+      <div className="sel-sep"></div>
+      <div className="sel-it danger" role="menuitem" onClick={() => { if (!ask) { setAsk(true); E.toast(`「${p.name}」와 업무·일정·산출물·WBS까지 모두 지워져. 한 번 더 누르면 삭제`); return; } close(); deleteProject(id); }}><Icon n="del" />{ask ? "한 번 더 누르면 삭제" : "삭제"}</div>
+    </div>
   );
 }
 

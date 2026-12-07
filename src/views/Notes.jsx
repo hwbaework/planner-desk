@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
-import { PageHead, Badge, TypeIcon, IconBtn, stLabel } from "../components/ui.jsx";
+import { PageHead, Badge, TypeIcon, IconBtn, stLabel, Icon } from "../components/ui.jsx";
 
 export const tabs = ["notes"];
 
@@ -88,7 +88,7 @@ export default function Notes() {
   const cur = S.notes.find((n) => n.id === S.ui.noteId && list.includes(n)) || list[0];
   return (
     <>
-      <PageHead title="메모 · 회의록" actions={<button className="btn primary" onClick={() => E.newNote()}>＋ 새 메모</button>} />
+      <PageHead title="메모 · 회의록" actions={<button className="btn primary" onClick={() => E.newNote()}><Icon n="add" />메모 추가</button>} />
       <div className="notes-wrap">
         <div className="card max-h-[72vh] overflow-y-auto">
           {list.length ? list.map((n) => (

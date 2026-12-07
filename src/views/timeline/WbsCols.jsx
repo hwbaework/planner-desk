@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as E from "../../legacy/engine.js";
-import { IconBtn } from "../../components/ui.jsx";
+import { IconBtn, Icon } from "../../components/ui.jsx";
 
 // WBS에 직접 만드는 컬럼 (프로젝트마다): 이름을 누르면 고치고, 지우기는 두 번 눌러야 지워진다.
 // 값은 간트 왼쪽 표의 그 칸을 두 번 눌러 적는다.
@@ -36,7 +36,7 @@ export default function WbsCols({ p }) {
           <IconBtn icon="del" title={del === c.id ? "한 번 더 누르면 삭제" : "컬럼 삭제"} className={del === c.id ? "danger" : ""} onClick={() => remove(c)} />
         </span>
       ))}
-      {cols.length < E.WBS_MAX_COLS ? <button className="chip" onClick={add}>＋ 컬럼</button> : null}
+      {cols.length < E.WBS_MAX_COLS ? <button className="chip" onClick={add}><Icon n="add" />컬럼 추가</button> : null}
     </>
   );
 }

@@ -202,7 +202,7 @@ function TaskForm({ id, preset }) {
             {risk ? <div className="small mt-3">출처 이슈: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); E.editRisk(risk.id); }}>{risk.code} {risk.title}</a> <Raw html={E.devImpactBadge(risk)} /></div> : null}
             {fromNote ? <div className="small mt-3">출처 회의록: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); S.ui.pid = fromNote.projectId; S.ui.noteId = fromNote.id; E.selTab("notes"); }}>{fromNote.title || fromNote.date}</a></div> : null}
             <div className="sec-t log-h">진행 기록{id ? <>
-              <button className="btn sm" onClick={addTaskLog} title="적은 내용을 기록에 추가">+ 추가</button>
+              <button className="btn sm" onClick={addTaskLog} title="적은 내용을 기록에 추가"><Icon n="add" />추가</button>
             </> : null}</div>
             <div className="evform tlform">
               <input type="date" id="tlAt" value={tlAt} onChange={(e) => setTlAt(e.target.value)} />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as E from "../legacy/engine.js";
 import { Modal } from "../components/Modal.jsx";
+import { Icon } from "../components/ui.jsx";
 
 // 오프라인판 openForm(title, fields, obj, onSave, extraBtns, extraHtml, extraPos="below") 과 같은 창
 //  - fields: 오프라인판 칸 정의 그대로. t:"html" 칸의 html 은 JSX(없으면 "-")
@@ -40,7 +41,7 @@ export function OpenForm({ title, fields, obj, onSave, extraBtns = [], extra = n
   useEffect(() => { const t = setTimeout(() => formRef.current?.querySelector("[data-k]")?.focus(), 30); return () => clearTimeout(t); }, []);
 
   const cell = (f, i) => {
-    if (f.fold && !val(f) && !opened[f.k]) return <div key={i} className="full"><button type="button" className="btn sm ghost" onClick={() => setOpened((o) => ({ ...o, [f.k]: 1 }))}>＋ {f.l}</button></div>;
+    if (f.fold && !val(f) && !opened[f.k]) return <div key={i} className="full"><button type="button" className="btn sm ghost" onClick={() => setOpened((o) => ({ ...o, [f.k]: 1 }))}><Icon n="add" />{f.l}</button></div>;
     let input;
     if (f.t === "textarea") input = <textarea data-k={f.k} placeholder={f.ph || ""} value={val(f)} onChange={(e) => set(f.k, e.target.value)} />;
     else if (f.t === "select") input = (

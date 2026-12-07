@@ -21,8 +21,8 @@ export default function TopBar() {
       <Search />
       <div className="spacer"></div>
       {lost && <span className="save-ind dirty">연결 끊김{pending ? ` · ${pending}건 저장 대기` : ""}</span>}
-      <button className="btn primary" onClick={() => E.quickCreate()} title="어디서든 바로 만들기 (C)">
-        <Icon n="add" /><span>만들기</span>
+      <button className="btn primary" onClick={() => E.quickCreate()} title="업무·일정, 이슈, 요구사항, 메모, 프로젝트 추가 (C)">
+        <Icon n="add" /><span>추가</span>
       </button>
       <button className="btn" onClick={() => E.openReport()} title="주간보고 초안">
         <Icon n="report" /><span>주간보고</span>

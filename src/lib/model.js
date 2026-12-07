@@ -7,7 +7,9 @@ export const TABS = [["dash", "대시보드"], ["cal", "캘린더"], ["timeline"
 export const NAV_SHORT = { dash: "대시", cal: "일정", timeline: "타임", tasks: "업무", risks: "이슈", docs: "산출", wbs: "WBS", funcs: "기능", screens: "화면", tc: "테스트", notes: "메모" };
 export const NAV_GROUPS = [["dash", "cal", "timeline"], ["tasks", "risks", "docs"], ["funcs", "screens", "tc"], ["notes"]];
 export const NAV_SUB = [];
-export const PROJ_COLORS = ["#2563eb", "#d9473f", "#18864b", "#d47414", "#6d4fd8", "#0e8a9a", "#b5487a", "#5b6474"];
+// 프로젝트 색 = Tailwind 500 (shadcn/ui 차트·배지와 같은 색 계열). 예전 색은 불러올 때 같은 자리 새 색으로 (OLD_PROJ_COLORS)
+export const PROJ_COLORS = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899", "#71717a"];
+const OLD_PROJ_COLORS = ["#2563eb", "#d9473f", "#18864b", "#d47414", "#6d4fd8", "#0e8a9a", "#b5487a", "#5b6474"];
 
 export function emptyState() {
   return {
@@ -27,7 +29,7 @@ export function normalize(d) {
   delete s.settings.mail;
   s.seq = { ...e.seq, ...(d?.seq || {}) };
   for (const k of COLS) s[k] = Array.isArray(d?.[k]) ? d[k].filter((x) => x && typeof x === "object") : [];
-  s.projects.forEach((p, i) => { if (!p.color) p.color = PROJ_COLORS[i % PROJ_COLORS.length]; });
+  s.projects.forEach((p, i) => { const oi = OLD_PROJ_COLORS.indexOf(p.color); if (oi >= 0) p.color = PROJ_COLORS[oi]; if (!p.color) p.color = PROJ_COLORS[i % PROJ_COLORS.length]; });
   s.handoffs.forEach((h) => { h.events = h.events || []; h.docIds = h.docIds || []; h.screenIds = h.screenIds || []; });
   s.screens.forEach((x) => { x.history = x.history || []; });
   s.docs.forEach((x) => { x.history = x.history || []; });

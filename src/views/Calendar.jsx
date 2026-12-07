@@ -1,6 +1,6 @@
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, TypeIcon, Raw, MonthJump } from "../components/ui.jsx";
+import { PageHead, TypeIcon, Raw, MonthJump, Icon } from "../components/ui.jsx";
 
 export const tabs = ["cal"];
 
@@ -96,7 +96,7 @@ export default function Calendar() {
 
   return (
     <>
-      <PageHead title="캘린더" actions={<button className="btn primary" onClick={() => addOn(t)}>+ 일정 추가</button>} />
+      <PageHead title="캘린더" actions={<button className="btn primary" onClick={() => addOn(t)}><Icon n="add" />일정 추가</button>} />
       <div className="cal-bar">
         <button className="btn sm icon-btn" onClick={() => E.calMove(-1)} title="이전 달" aria-label="이전 달"><Raw html={E.ICO_PREV} style={{ display: "contents" }} /></button>
         <MonthJump value={ym} onPick={(v) => { S.ui.calMonth = v; rerender(); }}><b className="cal-title">{y}년 {m}월</b></MonthJump>
@@ -141,7 +141,7 @@ export default function Calendar() {
         <div className="card">
           <div className="card-h"><h3>{sel} ({E.wd(sel)})</h3><span className="sub">{selItems.length}건</span>
             {" "}<div className="actions">
-              <button className="btn sm" onClick={() => addOn(sel)}>+ 일정</button>
+              <button className="btn sm" onClick={() => addOn(sel)}><Icon n="add" />일정 추가</button>
             </div>
           </div>
           <ItemList items={selItems} showDate={false} />

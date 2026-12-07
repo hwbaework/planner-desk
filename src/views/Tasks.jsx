@@ -1,7 +1,7 @@
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { stepOf, stepOpts, setStep } from "../lib/step.js";
-import { PageHead, TypeIcon, Raw, IconBtn, stLabel, stageLabel, Avatar } from "../components/ui.jsx";
+import { PageHead, TypeIcon, Raw, IconBtn, stLabel, stageLabel, Avatar, Icon } from "../components/ui.jsx";
 
 // 오프라인판 renderTasks (업무 · 정기 업무). 업무 창·정기 업무 창·CSV 가져오기는 오프라인판 창 그대로
 export const tabs = ["tasks", "ho"];
@@ -151,8 +151,8 @@ function FlowBoard({ list, pid }) {
                 </div>
               );
             })}
-            {i === -2 ? <button className="add" onClick={() => E.editTask(null, { kind: "recur" })}>+ 추가</button> : null}
-            {i === -1 || (i >= 0 && i < FL.indexOf("개발") + 1) ? <button className="add" onClick={() => E.editTask(null, { stage: i === -1 ? "" : FL[i] })}>+ 추가</button> : null}
+            {i === -2 ? <button className="add" onClick={() => E.editTask(null, { kind: "recur" })}><Icon n="add" />추가</button> : null}
+            {i === -1 || (i >= 0 && i < FL.indexOf("개발") + 1) ? <button className="add" onClick={() => E.editTask(null, { stage: i === -1 ? "" : FL[i] })}><Icon n="add" />추가</button> : null}
           </div>
         );
       })}
@@ -215,7 +215,7 @@ export default function Tasks() {
     <PageHead title="업무 관리" actions={<>
       {memoN ? <button className="btn" onClick={() => E.splitAllMemos()} title="메모의 '6월 9일 기준 …' 줄을 날짜별 진행 기록으로">메모 → 진행 기록 ({memoN}건)</button> : null}
       {S.reqs.some(E.inScope) ? <button className="btn" onClick={() => E.selTab("reqs")}>요구사항 추적표</button> : null}
-      <button className="btn primary" onClick={() => E.editTask()}>+ 업무 추가</button>
+      <button className="btn primary" onClick={() => E.editTask()}><Icon n="add" />업무 추가</button>
     </>} />
   );
   const filters = (
@@ -251,7 +251,7 @@ export default function Tasks() {
       <div className="card">
         <div className="card-h">
           <h3>정기 업무</h3><span className="sub">{recs.length}건</span>
-          <div className="actions"><button className="btn sm" onClick={() => E.editTask(null, { kind: "recur" })}>+ 정기 업무</button></div>
+          <div className="actions"><button className="btn sm" onClick={() => E.editTask(null, { kind: "recur" })}><Icon n="add" />정기 업무 추가</button></div>
           {" "}
         </div>
         <div className="tbl-wrap"><table className="t tcards">

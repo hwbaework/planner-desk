@@ -1,6 +1,6 @@
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
-import { PageHead } from "../components/ui.jsx";
+import { PageHead, Icon } from "../components/ui.jsx";
 import { NeedProject } from "./Screens.jsx";
 
 // 요구사항 추적표: 구분이 요구사항인 업무 → 화면 → 테스트 (오프라인판 renderReqs)
@@ -25,7 +25,7 @@ export default function Reqs() {
       <PageHead title="요구사항 추적표" actions={<>
         <button className="btn" onClick={() => E.selTab("tasks")}>← 업무</button>
         <button className="btn" onClick={() => E.exportReqCsv()}>CSV</button>
-        <button className="btn primary" onClick={() => E.editTask(null, { kind: "req" })}>+ 요구사항</button>
+        <button className="btn primary" onClick={() => E.editTask(null, { kind: "req" })}><Icon n="add" />요구사항 추가</button>
       </>} />
       <div className="filters">
         <input className="search" placeholder="요구사항 검색" defaultValue={S.ui.reqQ || ""}

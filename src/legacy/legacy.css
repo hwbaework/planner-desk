@@ -232,11 +232,6 @@
   .doc-t select.inline { max-width: 100%; }
   .doc-path { white-space: nowrap; }
   .doc-path > span, .doc-path > a { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; font-size: 12.5px; }
-  .acc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px; border-top: 1px solid var(--line); }
-  .acc-row:first-of-type { border-top: 0; }
-  .acc-n { min-width: 110px; }
-  .acc-url { color: var(--accent); font-weight: 600; word-break: break-all; }
-  .acc-k { font-size: 12px; color: var(--dim); margin-left: 6px; }
   .cc-h { font-weight: 700; margin: 10px 0 4px; padding-left: 8px; border-left: 3px solid var(--accent); }
   .cc-h:first-child { margin-top: 0; }
   .cc-li { padding-left: 20px; position: relative; }

@@ -1,7 +1,7 @@
 import { useState, lazy, Suspense } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, Badge, TypeIcon, IconBtn } from "../components/ui.jsx";
+import { PageHead, Badge, TypeIcon, IconBtn, Icon } from "../components/ui.jsx";
 
 export const tabs = ["dash"];
 
@@ -43,7 +43,7 @@ export default function Dashboard() {
     return (
       <>
         <PageHead title={p.name}
-          actions={<>{p.memo ? <MemoBtn pid={pid} /> : null}<button className="btn" onClick={() => E.editProject(pid)}>프로젝트 정보</button><button className="btn primary" onClick={() => E.editTask()}>＋ 업무 추가</button></>} />
+          actions={<>{p.memo ? <MemoBtn pid={pid} /> : null}<button className="btn" onClick={() => E.editProject(pid)}>프로젝트 정보</button><button className="btn primary" onClick={() => E.editTask()}><Icon n="add" />업무 추가</button></>} />
         {(p.links || []).length ? <AccessCard p={p} pid={pid} /> : null}
         <ConceptCard p={p} pid={pid} />
         <TodayCard pid={pid} alerts={alerts} />
@@ -67,7 +67,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHead title="전체 프로젝트 현황"
-        actions={<button className="btn primary" onClick={() => E.editProject()}>＋ 프로젝트</button>} />
+        actions={<button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />프로젝트 추가</button>} />
       <TodayCard pid={pid} alerts={alerts} />
       <div className="stats">
         {stats.map(([v, c, on, l]) => <div key={l} className={`stat ${c}`} onClick={on}><div className="stat-l">{l}</div><div className="stat-v">{v}</div></div>)}
@@ -92,13 +92,16 @@ function AccessCard({ p, pid }) {
   return (
     <div className="card access">
       <div className="card-h"><h3>시스템 접속</h3><div className="actions"><IconBtn icon="edit" title="편집" onClick={() => E.editProject(pid)} /></div></div>
-      {p.links.map((l, i) => (
-        <div key={i} className="acc-row"><b className="acc-n">{l.name || "시스템"}</b>
-          {" "}{l.url ? <a className="acc-url" href={l.url} target="_blank" rel="noopener">{l.url}</a> : null}
-          {" "}{l.user ? <><span className="acc-k">아이디</span><span className="mono">{l.user}</span><IconBtn icon="copy" title="아이디 복사" onClick={() => E.copyText(l.user, "아이디 복사됨")} /></> : null}
-          {" "}{l.pass ? <><span className="acc-k">비밀번호</span><span className="mono" id={`accp${i}`}>{shown[i] ? l.pass : "••••••"}</span><IconBtn icon={shown[i] ? "eyeOff" : "eye"} title={shown[i] ? "가리기" : "보기"} onClick={() => setShown({ ...shown, [i]: !shown[i] })} /><IconBtn icon="copy" title="비밀번호 복사" onClick={() => E.copyText(l.pass, "비밀번호 복사됨")} /></> : null}
-          {" "}{l.memo ? <span className="small muted">{l.memo}</span> : null}</div>
-      ))}
+      <div className="tbl-wrap"><table className="t acc-t"><thead><tr><th>이름</th><th>주소</th><th>아이디</th><th>비밀번호</th></tr></thead><tbody>
+        {p.links.map((l, i) => (
+          <tr key={i}>
+            <td className="nowrap"><b>{l.name || "시스템"}</b>{l.memo ? <div className="small muted">{l.memo}</div> : null}</td>
+            <td className="acc-url">{l.url ? <a href={l.url} target="_blank" rel="noopener" title={l.url}>{l.url}</a> : null}</td>
+            <td className="nowrap">{l.user ? <span className="acc-v"><span className="mono">{l.user}</span><IconBtn icon="copy" title="아이디 복사" onClick={() => E.copyText(l.user, "아이디 복사됨")} /></span> : null}</td>
+            <td className="nowrap">{l.pass ? <span className="acc-v"><span className="mono">{shown[i] ? l.pass : "••••••"}</span><IconBtn icon={shown[i] ? "eyeOff" : "eye"} title={shown[i] ? "가리기" : "보기"} onClick={() => setShown({ ...shown, [i]: !shown[i] })} /><IconBtn icon="copy" title="비밀번호 복사" onClick={() => E.copyText(l.pass, "비밀번호 복사됨")} /></span> : null}</td>
+          </tr>
+        ))}
+      </tbody></table></div>
     </div>
   );
 }

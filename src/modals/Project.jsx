@@ -4,6 +4,7 @@ import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { useForm, FormBody, isWide, formButtons } from "./kit/form.jsx";
+import { Icon } from "../components/ui.jsx";
 
 // 프로젝트 추가·정보 (오프라인판 editProject + 차년도 줄 pyRow/pyAdd/pyAuto/pyRenum, 시스템 접속 줄 lnRow)
 export const opens = ["editProject"];
@@ -64,10 +65,10 @@ export default function ProjectModal({ args: [id] }) {
     { k: "devLead", l: "개발업체", t: "text" },
     { k: "idPrefix", l: "ID 키", t: "text", ph: "KAN" },
     { k: ["start", "end"], l: "기간", t: "period" },
-    { k: "color", l: "색상", t: "select", opts: E.PROJ_COLORS.map((c, i) => [c, COLOR_NAMES[i]]), v: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] },
+    { k: "color", l: "색상", t: "select", swatch: true, opts: E.PROJ_COLORS.map((c, i) => [c, COLOR_NAMES[i]]), v: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] },
     ...(id ? [{ k: "archived", l: "보관 (종료된 프로젝트)", t: "check" }] : []),
     // 차년도: 쓰는 사람만. 비어 있으면 버튼 하나 (사업 기간이 있으면 그 기간을 해마다 나눠 채움)
-    !years.length ? { k: "_py", l: "", t: "raw", full: true, html: <button type="button" className="btn sm ghost" onClick={() => (form.vals.start && form.vals.end ? pyAuto() : pyAdd())}>＋ 차년도로 나누기</button> } :
+    !id ? null : !years.length ? { k: "_py", l: "", t: "raw", full: true, html: <button type="button" className="btn sm ghost" onClick={() => (form.vals.start && form.vals.end ? pyAuto() : pyAdd())}><Icon n="add" />차년도로 나누기</button> } :
     { k: "_py", l: "차년도 기간", t: "raw", full: true,
       html: (
         <div id="pyList">
@@ -82,10 +83,10 @@ export default function ProjectModal({ args: [id] }) {
           ))}
         </div>
       ),
-      btn: <span className="raw-btns"><button className="btn sm ghost" onClick={pyAdd}>＋ 추가</button><button className="btn sm ghost" onClick={pyAuto}>기간으로 채우기</button></span> },
-    { k: "memo", l: "메모", t: "textarea", full: true, fold: true },
+      btn: <span className="raw-btns"><button className="btn sm ghost" onClick={pyAdd}><Icon n="add" />추가</button><button className="btn sm ghost" onClick={pyAuto}>기간으로 채우기</button></span> },
+    p.memo ? { k: "memo", l: "메모", t: "textarea", full: true } : null,
     // 시스템 접속: 쓰는 사람만. 비어 있으면 버튼 하나, 한 줄에 이름·주소·아이디·비밀번호
-    !links.length ? { k: "_ln", l: "", t: "raw", full: true, html: <button type="button" className="btn sm ghost" onClick={() => setLinks((ls) => [...ls, row({ name: "", url: "", user: "", pass: "", memo: "" })])}>＋ 시스템 접속</button> } :
+    !id ? null : !links.length ? { k: "_ln", l: "", t: "raw", full: true, html: <button type="button" className="btn sm ghost" onClick={() => setLinks((ls) => [...ls, row({ name: "", url: "", user: "", pass: "", memo: "" })])}><Icon n="add" />시스템 접속</button> } :
     { k: "_ln", l: "시스템 접속", t: "raw", full: true,
       html: (
         <div id="lnList">
@@ -101,8 +102,8 @@ export default function ProjectModal({ args: [id] }) {
           ))}
         </div>
       ),
-      btn: <span className="raw-btns"><button className="btn sm ghost" onClick={() => setLinks((ls) => [...ls, row({ name: "", url: "", user: "", pass: "", memo: "" })])}>＋ 추가</button></span> },
-  ];
+      btn: <span className="raw-btns"><button className="btn sm ghost" onClick={() => setLinks((ls) => [...ls, row({ name: "", url: "", user: "", pass: "", memo: "" })])}><Icon n="add" />추가</button></span> },
+  ].filter(Boolean);
 
   const form = useForm(fields, p, (v) => {
     const ys = years.map((y) => ({ start: y.start, end: y.end })).filter((y) => y.start && y.end);

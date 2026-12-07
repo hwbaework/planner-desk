@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as E from "../../legacy/engine.js";
 import { closeModal } from "../../lib/modal.js";
+import { Icon } from "../../components/ui.jsx";
 
 // 오프라인판 openForm 을 JSX로: 칸 정의(fields)를 그대로 받아 같은 마크업으로 그린다.
 // (src/modals 바로 아래 .jsx 는 창 파일로 읽히므로 도우미는 이 폴더에 둔다)
@@ -45,9 +46,15 @@ export function useForm(fields, obj, onSave) {
     const v = vals[f.k];
     if (f.inLabel) return null;   // 다른 칸 이름 줄에 붙는 체크 (aside 로 그림)
     // fold: 비어 있으면 "＋ 이름" 버튼만, 누르거나 내용이 있으면 칸이 보임
-    if (f.fold && !v && !opened[f.k]) return <div key={f.k} className="full"><button type="button" className="btn sm ghost" onClick={() => setOpened((o) => ({ ...o, [f.k]: 1 }))}>＋ {f.l}</button></div>;
+    if (f.fold && !v && !opened[f.k]) return <div key={f.k} className="full"><button type="button" className="btn sm ghost" onClick={() => setOpened((o) => ({ ...o, [f.k]: 1 }))}><Icon n="add" />{f.l}</button></div>;
     let input;
     if (f.t === "textarea") input = <textarea data-k={f.k} placeholder={f.ph || ""} value={v} onChange={(e) => set(f.k, e.target.value)} />;
+    // swatch: 색 고르기를 색 동그라미로 (프로젝트 색). 값·저장은 select 와 같음
+    else if (f.t === "select" && f.swatch) input = (
+      <div className="swatches" role="radiogroup">
+        {f.opts.map((o) => { const [ov, ol] = optPair(o); return <button type="button" key={ov} role="radio" aria-checked={v === ov} title={ol} className={v === ov ? "on" : ""} style={{ background: ov }} onClick={() => set(f.k, ov)}>{v === ov ? <Icon n="check" /> : null}</button>; })}
+      </div>
+    );
     else if (f.t === "select") input = (
       <select data-k={f.k} value={v} onChange={(e) => set(f.k, e.target.value)}>
         {f.opts.map((o) => { const [ov, ol] = optPair(o); return <option key={ov} value={ov}>{ol}</option>; })}

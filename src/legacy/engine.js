@@ -81,7 +81,9 @@ const SCREEN_ST = ["작성중", "검토중", "확정", "변경중"];
 const SCREEN_ROW = { 작성중: "sc-draft", 검토중: "sc-review", 확정: "sc-done", 변경중: "sc-change" };
 const SCREEN_CLS = { "작성중": "blue", "검토중": "violet", "확정": "green", "변경중": "amber" };
 const TABS = [["dash", "대시보드"], ["board", "보드"], ["cal", "캘린더"], ["timeline", "타임라인 (WBS)"], ["tasks", "업무"], ["data", "데이터 협의"], ["ho", "개발 전달·노티"], ["docs", "산출물"], ["reqs", "요구사항"], ["risks", "이슈·리스크"], ["screens", "화면설계서"], ["wbs", "WBS"], ["funcs", "기능정의서"], ["tc", "테스트 케이스"], ["notes", "메모·회의록"]];
-const PROJ_COLORS = ["#2563eb", "#d9473f", "#18864b", "#d47414", "#6d4fd8", "#0e8a9a", "#b5487a", "#5b6474"];
+// 프로젝트 색 = Tailwind 500 (shadcn/ui 차트·배지와 같은 색 계열). 예전 색은 불러올 때 같은 자리 새 색으로 (OLD_PROJ_COLORS)
+const PROJ_COLORS = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899", "#71717a"];
+const OLD_PROJ_COLORS = ["#2563eb", "#d9473f", "#18864b", "#d47414", "#6d4fd8", "#0e8a9a", "#b5487a", "#5b6474"];
 // 참고: 내 업무는 아니지만 알고 있어야 하는 것 (할 일 개수·마감 경고에서 빠짐)
 const TASK_ST = ["진행중", "대기", "완료"];   // 대기 = 회신·자료 기다리는 중. 시작 전은 시작일로 '예정' 표시
 const isOpenTask = (x) => x.status !== "완료";
@@ -261,7 +263,7 @@ function normalize(d) {
   ["tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "notes"].forEach((k) => s[k].forEach((x) => { if (x.createdAt === undefined) x.createdAt = ""; }));
   s.ui.calKinds = Object.assign(emptyState().ui.calKinds, d?.ui?.calKinds || {});
   s.ui.tlKinds = Object.assign(emptyState().ui.tlKinds, d?.ui?.tlKinds || {});
-  s.projects.forEach((p, i) => { if (!p.color) p.color = PROJ_COLORS[i % PROJ_COLORS.length]; if (p.idPrefix === "IEM") { p.idPrefix = "KAN"; p._reid = 1; } });
+  s.projects.forEach((p, i) => { const oi = OLD_PROJ_COLORS.indexOf(p.color); if (oi >= 0) p.color = PROJ_COLORS[oi]; if (!p.color) p.color = PROJ_COLORS[i % PROJ_COLORS.length]; if (p.idPrefix === "IEM") { p.idPrefix = "KAN"; p._reid = 1; } });
   s.handoffs.forEach((h) => { h.events = h.events || []; h.docIds = h.docIds || []; h.screenIds = h.screenIds || []; });
   s.screens.forEach((x) => { if (/^https?:\/\//i.test(x.path || "") && !x.url) { x.url = x.path; x.path = ""; } });
   // 데이터 협의는 업무(구분 '데이터')로 합침: 칸은 그대로, 진행 기록은 업무 기록으로
@@ -1088,7 +1090,7 @@ function renderBoard() {
   let items = B.list().filter(inScope);
   if (q) items = items.filter((x) => (boardTitle(bk, x) + " " + (B.key(x) || "") + " " + (B.who(x) || "")).toLowerCase().includes(q));
   let h = pageHead("보드", `${pid ? esc(projName(pid)) + " · " : "전체 프로젝트 · "}카드를 끌어다 놓거나 "다음 →"으로 다음 단계로 넘겨`,
-    `<button class="btn primary" onclick="boardAdd('${B.cols[0][0]}')">+ 만들기</button>`);
+    `<button class="btn primary" onclick="boardAdd('${B.cols[0][0]}')">+ 추가</button>`);
   h += `<div class="board-bar">${tabs(bk)}
     <input class="search" placeholder="카드 검색" value="${esc(S.ui.boardQ || "")}" oninput="S.ui.boardQ=this.value;clearTimeout(window._q);window._q=setTimeout(()=>{render();const s=document.querySelector('.search');s.focus();s.setSelectionRange(s.value.length,s.value.length)},250)">
     <span class="small muted" style="margin-left:auto">그룹</span><div class="seg">${[["none", "없음"], ...(pid ? [] : [["project", "프로젝트"]]), ...(bk === "tasks" ? [["epic", "분류"]] : [])].map(([k, l]) => `<button class="${(S.ui.boardGroup || "none") === k ? "on" : ""}" onclick="S.ui.boardGroup='${k}';persistUI();render()">${l}</button>`).join("")}</div></div>`;
@@ -1117,7 +1119,7 @@ function renderBoard() {
               ${bk === "tc" && ck === "미수행" ? `<button class="next" onclick="boardMove('${x.id}','Pass')">Pass</button><button class="next" style="color:var(--danger)" onclick="boardMove('${x.id}','Fail')">Fail</button>` : next ? `<button class="next" onclick="boardMove('${x.id}','${esc(next[0])}')" title="${esc(next[1])}(으)로 넘기기">다음 →</button>` : ""}${avatar(B.who(x))}${B.who(x) ? `<span class="kwho">${esc(String(B.who(x)).replace(/<.*?>/g, "").trim())}</span>` : ""}</div></div>`;
         }).join("") +
         (all.length > cards.length ? `<button class="add" onclick="S.ui.boardAllDone=1;render()">최근 ${cards.length}개만 표시 · ${all.length - cards.length}개 더 보기</button>` : isDoneCol && S.ui.boardAllDone && all.length > 8 ? `<button class="add" onclick="S.ui.boardAllDone=0;render()">접기</button>` : "") +
-        `<button class="add" onclick="boardAdd('${esc(ck)}')">+ 만들기</button></div>`;
+        `<button class="add" onclick="boardAdd('${esc(ck)}')">+ 추가</button></div>`;
     }).join("") + `</div>`;
   });
   return h;
@@ -1162,7 +1164,7 @@ const QUICK = [
 function quickCreate() { if (window.__reactModals?.quickCreate) return window.__reactModals.quickCreate(...arguments);
   if (!activeProjects().length) { editProject(); return; }
   const icon = { ms: "event", risk: "bug", req: "doc", note: "doc" };
-  openModal("만들기", `<div class="small muted" style="margin-bottom:8px">${S.ui.pid !== "all" ? esc(projName(S.ui.pid)) + "에" : "첫 프로젝트에 (창에서 바꿀 수 있어)"} 만들어. 단축키: 화면 어디서든 <b>C</b></div>` +
+  openModal("추가", `<div class="small muted" style="margin-bottom:8px">${S.ui.pid !== "all" ? esc(projName(S.ui.pid)) + "에" : "첫 프로젝트에 (창에서 바꿀 수 있어)"} 만들어. 단축키: 화면 어디서든 <b>C</b></div>` +
     QUICK.map(([k, l, d], i) => `<div class="mrow" style="cursor:pointer" onclick="closeModal();QUICK[${i}][3]()">${typeIcon(icon[k] || k)}<span class="nm"><b>${l}</b></span><span class="small muted">${d}</span><span class="small muted mono">${i + 1}</span></div>`).join(""),
     [{ l: "취소", fn: closeModal }]);
   quickOpen = true;
@@ -4330,7 +4332,7 @@ document.addEventListener("keydown", (e) => {
   if (!inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const open = $("modalBg").classList.contains("open") || !!window.__reactModalOpen;
     if (!open && (e.code === "KeyC" || e.key.toLowerCase() === "c" || e.key === "ㅊ")) { e.preventDefault(); quickCreate(); return; }
-    if (open && quickOpen && $("modalTitle").textContent === "만들기" && /^[1-8]$/.test(e.key)) { e.preventDefault(); closeModal(); QUICK[Number(e.key) - 1][3](); return; }
+    if (open && quickOpen && $("modalTitle").textContent === "추가" && /^[1-8]$/.test(e.key)) { e.preventDefault(); closeModal(); QUICK[Number(e.key) - 1][3](); return; }
   }
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.code === "KeyZ" || e.key.toLowerCase() === "z") && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "")) { e.preventDefault(); undo(); }
 });

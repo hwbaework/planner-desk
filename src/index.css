@@ -65,11 +65,12 @@
 }
 
 /* 왼쪽 메뉴 프로젝트 옆 삭제 버튼: 마우스를 올리면 보임, 한 번 누르면 "삭제?" */
-.proj-del { display: none; align-items: center; justify-content: center; flex: none; margin-left: 4px; padding: 0 4px; height: 20px; border: 0; border-radius: 4px; background: transparent; color: var(--faint); cursor: pointer; font-size: 12px; font-family: inherit; }
-.proj-del svg { width: 14px; height: 14px; }
-.proj:hover .proj-del, .proj-del.ask { display: inline-flex; }
-.proj-del:hover { color: var(--danger); background: var(--dangerw); }
-.proj-del.ask { color: #fff; background: var(--danger); font-weight: 700; }
+/* 프로젝트 옆 "…" (shadcn SidebarMenuAction): 마우스를 올리거나 메뉴가 열려 있을 때만 */
+.proj-more { display: none; align-items: center; justify-content: center; flex: none; margin-left: auto; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--dim); cursor: pointer; }
+.proj-more .ico { width: 16px; height: 16px; margin: 0; }
+.proj:hover .proj-more, .proj.menu-on .proj-more { display: inline-flex; }
+.proj-more:hover { background: var(--line); color: var(--text); }
+.proj .cnt + .proj-more { margin-left: 4px; }
 
 /* 제목을 누르면 달 고르는 창 (MonthJump) */
 .month-jump { position: relative; display: inline-flex; align-items: center; cursor: pointer; border-radius: 6px; padding: 2px 6px; }
@@ -330,3 +331,25 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 .stat-v { font-size: 28px; font-weight: 600; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .stat.danger .stat-v { color: var(--danger); }
 .badge.cnt-b { background: var(--sub); color: var(--text); margin-left: 6px; }
+
+/* 시스템 접속 = shadcn 표: 이름 · 주소 · 아이디 · 비밀번호, 값 옆에 복사·보기 아이콘 */
+.acc-t .acc-url { max-width: 0; width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-t .acc-url a { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.acc-t .acc-v { display: inline-flex; align-items: center; gap: 2px; }
+.acc-t .acc-v .mono { margin-right: 4px; }
+
+/* 프로젝트 색 고르기: 색 동그라미, 고른 것은 체크 + 테두리 고리 */
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 36px; }
+.swatches button { width: 24px; height: 24px; border-radius: 9999px; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: #fff; }
+.swatches button .ico { width: 14px; height: 14px; stroke-width: 3; }
+.swatches button.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--text); }
+.swatches button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ring-c); }
+
+/* 프로젝트 메뉴 = shadcn DropdownMenu: 아이콘 + 글, 나눔줄, 삭제는 빨강 */
+.proj-menu { min-width: 180px; }
+.proj-menu .sel-it { padding-right: 8px; cursor: pointer; }
+.proj-menu .sel-it:hover { background: var(--accentw); }
+.proj-menu .sel-it .ico { width: 16px; height: 16px; color: var(--dim); margin: 0; }
+.proj-menu .sel-it.danger, .proj-menu .sel-it.danger .ico { color: var(--danger); }
+.proj-menu .sel-it.danger:hover { background: var(--dangerw); }
+.sel-sep { height: 1px; margin: 4px -4px; background: var(--line); }

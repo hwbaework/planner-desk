@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, Badge, TypeIcon } from "../components/ui.jsx";
+import { PageHead, Badge, TypeIcon, Icon } from "../components/ui.jsx";
 
 export const tabs = ["risks"];
 
@@ -95,7 +95,7 @@ function RiskBoard({ list, pid }) {
                 </div>
               );
             })}
-            {st === "오픈" ? <button className="add" onClick={() => E.editRisk()}>+ 추가</button> : null}
+            {st === "오픈" ? <button className="add" onClick={() => E.editRisk()}><Icon n="add" />추가</button> : null}
           </div>
         );
       })}
@@ -115,7 +115,7 @@ export default function Risks() {
   const view = S.ui.riskView || "list";
   return (
     <>
-      <PageHead title="이슈 · 리스크" actions={<button className="btn primary" onClick={() => E.editRisk()}>+ 이슈 추가</button>} />
+      <PageHead title="이슈 · 리스크" actions={<button className="btn primary" onClick={() => E.editRisk()}><Icon n="add" />이슈 추가</button>} />
       <div className="filters">
         <div className="seg">{[["list", "목록"], ["board", "보드"]].map(([k, l]) => <button key={k} className={view === k ? "on" : ""} onClick={() => { S.ui.riskView = k; E.persistUI(); E.render(); }}>{l}</button>)}</div>
         <input className="search" placeholder="이슈 검색" defaultValue={S.ui.riskQ || ""}

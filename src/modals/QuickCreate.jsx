@@ -25,7 +25,7 @@ function QuickCreate() {
     return () => removeEventListener("keydown", onKey);
   }, []);
   return (
-    <Modal title="만들기" buttons={[{ l: "취소", close: true }]}>
+    <Modal title="추가" buttons={[{ l: "취소", close: true }]}>
       {E.QUICK.map(([k, l, d], i) => (
         <div key={k} className="mrow" style={{ cursor: "pointer" }} onClick={() => pickQuick(i)}>
           <TypeIcon kind={ICON[k] || k} /><span className="nm"><b>{l}</b></span><span className="small muted">{d}</span><span className="small muted mono">{i + 1}</span>

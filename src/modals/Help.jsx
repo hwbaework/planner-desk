@@ -23,7 +23,7 @@ export default function Help() {
       <Row k="화면 고칠 때" v="화면 목록 '개정' → 변경분 전달" />
       <Row k="주말 전" v="상단 주간보고 → 복사" />
       <div className="sec-t">단축키</div>
-      <Row k="C" v="만들기 (업무·일정 · 이슈 · 요구사항 · 메모 · 프로젝트)" />
+      <Row k="C" v="추가 (업무·일정 · 이슈 · 요구사항 · 메모 · 프로젝트)" />
       <Row k="Ctrl+K" v="통합 검색" />
       <Row k="Esc" v="창 닫기" />
       <div className="sec-t">데이터</div>

@@ -4,6 +4,7 @@ import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { useForm, isWide, formButtons, Run } from "./kit/form.jsx";
+import { Icon } from "../components/ui.jsx";
 
 // 이슈 (오프라인판 editRisk — 진행 기록 칸은 taskLogHtml/addTaskLog/editTaskLog/saveTaskLog/delTaskLog/toggleLogPane 를 React 상태로)
 export const opens = ["editRisk"];
@@ -118,7 +119,7 @@ function RiskForm({ id, preset }) {
         <div className="fs-main">
           <div className="form">{fields.filter((f) => !f.side).map(form.cell)}</div>
           <div className="log-in">
-            <div className="sec-t log-h">진행 기록{id ? <><button className="btn sm" onClick={toggleLogPane}>{fold ? "기록 펴기" : "기록 접기"}</button><button className="btn sm" onClick={addLog}>+ 추가</button></> : null}</div>
+            <div className="sec-t log-h">진행 기록{id ? <><button className="btn sm" onClick={toggleLogPane}>{fold ? "기록 펴기" : "기록 접기"}</button><button className="btn sm" onClick={addLog}><Icon n="add" />추가</button></> : null}</div>
             <div className="evform tlform">
               <input type="date" id="tlAt" value={tl.at} onChange={setT("at")} />
               <input type="text" id="tlTo" placeholder="누구에게" value={tl.to} onChange={setT("to")} />
