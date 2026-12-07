@@ -395,5 +395,7 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 .proj-menu .sel-it:hover { background: var(--accentw); }
 .proj-menu .sel-it .ico { width: 16px; height: 16px; color: var(--dim); margin: 0; }
 .proj-menu .sel-it.danger, .proj-menu .sel-it.danger .ico { color: var(--danger); }
+.col-menu .sel-it { padding-right: 32px; }   /* 간트 칸 켜기·끄기: 오른쪽에 체크 */
+.col-menu .sel-it .ico.sel-ck { position: absolute; right: 8px; color: currentColor; }
 .proj-menu .sel-it.danger:hover { background: var(--dangerw); }
 .sel-sep { height: 1px; margin: 4px -4px; background: var(--line); }

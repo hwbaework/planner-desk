@@ -146,7 +146,10 @@ const EndCell = ({ row }) => { const r = ROWS[row.id]; return r ? <span classNam
 // 담당·직접 만든 컬럼은 WBS 줄에서만 칸을 두 번 눌러 바로 고친다 (간트의 칸 편집기)
 const wbsEditor = (row) => (wbsOf(ROWS[row?.id]) ? "text" : null);
 const CF_W = 90;
-const columnsOf = (cols) => [
+// 숨길 수 있는 칸: 직접 만든 컬럼 · 담당 · 시작 · 종료 · 진척 (항목·"추가" 칸은 늘 보임). 숨긴 것은 S.ui.tlHide (이 브라우저에 기억)
+const FIXED_W = { owner: 90, from: 54, to: 54, state: 130 };
+const hideable = (cols) => [...cols.map((c) => [cfKey(c.id), c.name]), ["owner", "담당"], ["from", "시작"], ["to", "종료"], ["state", "진척"]];
+const columnsOf = (cols, hid) => [
   { id: "text", header: "항목", flexgrow: 1, cell: NameCell },
   ...cols.map((c) => ({ id: cfKey(c.id), header: c.name, width: CF_W, editor: wbsEditor })),
   { id: "owner", header: "담당", width: 90, editor: wbsEditor, cell: ({ row }) => <Avatar name={row.owner} withName size={20} /> },
@@ -154,8 +157,27 @@ const columnsOf = (cols) => [
   { id: "to", header: "종료", width: 54, cell: EndCell },
   { id: "state", header: "진척", width: 130, cell: StateCell },
   { id: "add", header: "", width: 40, cell: AddCell },   // "+" 칸: 프로젝트·WBS 줄에만 (업무 등은 업무 관리에서 추가)
-];
-const gridW = (cols) => 300 + cols.length * CF_W + 90 + 54 + 54 + 130 + 40;
+].filter((c) => !hid.has(c.id));
+const gridW = (cols, hid) => 300 + 40 + hideable(cols).filter(([k]) => !hid.has(k)).reduce((w, [k]) => w + (FIXED_W[k] || CF_W), 0);
+
+// 표 머리에서 오른쪽 버튼: 칸 켜기·끄기 메뉴 (shadcn DropdownMenu 모양 = .sel-pop, 고른 칸은 체크)
+function ColMenu({ x, y, items, hid, toggle, close }) {
+  useEffect(() => {
+    const off = (e) => { if (!e.target.closest?.(".col-menu")) close(); };
+    const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    document.addEventListener("mousedown", off, true); document.addEventListener("keydown", key, true); window.addEventListener("resize", close);
+    return () => { document.removeEventListener("mousedown", off, true); document.removeEventListener("keydown", key, true); window.removeEventListener("resize", close); };
+  }, [close]);
+  return (
+    <div className="sel-pop proj-menu col-menu" role="menu" style={{ left: Math.min(x, window.innerWidth - 180), top: Math.min(y, window.innerHeight - 40 - items.length * 32) }}>
+      {items.map(([k, l]) => (
+        <div key={k} className="sel-it" role="menuitemcheckbox" aria-checked={!hid.has(k)} onClick={() => toggle(k)}>
+          {l}{hid.has(k) ? null : <Icon n="check" className="sel-ck" />}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // 간트가 알려 준 새 날짜를 원래 항목(업무·WBS·개발 전달…)에 쓰고 저장
 function saveDates(r, task) {
@@ -208,8 +230,13 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [] }) {
     return () => ro.disconnect();
   }, []);
   const colSig = cols.map((c) => c.id + ":" + c.name).join("|");
-  const columns = useMemo(() => columnsOf(cols), [colSig]);
-  const GRID_W = Math.min(gridW(cols), Math.round(boxW * 0.62));
+  const [hideV, setHideV] = useState(0);
+  const hid = useMemo(() => new Set(E.S.ui.tlHide || []), [hideV]);
+  const [menu, setMenu] = useState(null);
+  const toggleCol = (k) => { const h = new Set(hid); if (h.has(k)) h.delete(k); else h.add(k); E.S.ui.tlHide = [...h]; E.persistUI(); setHideV((v) => v + 1); };
+  const onMenu = (e) => { if (!e.target.closest?.(".wx-table-box .wx-header")) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); };
+  const columns = useMemo(() => columnsOf(cols, hid), [colSig, hid]);
+  const GRID_W = Math.min(gridW(cols, hid), Math.round(boxW * 0.62));
   ROWS = useMemo(() => Object.fromEntries(rows.map((r, i) => [String(i + 1), r])), [rows]);
   const tasks = useMemo(() => rows.map((r, i) => toTask(r, i, today, cols)), [rows, today, colSig]);
   const { scales, cellWidth } = scalesOf(zoom, r0, r1, boxW - GRID_W);
@@ -255,7 +282,8 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [] }) {
   };
 
   return (
-    <div className="gt-box" ref={box} onDoubleClick={openBar}>
+    <div className="gt-box" ref={box} onDoubleClick={openBar} onContextMenu={onMenu}>
+      {menu ? <ColMenu x={menu.x} y={menu.y} items={hideable(cols)} hid={hid} toggle={toggleCol} close={() => setMenu(null)} /> : null}
       <Willow fonts={false}>
         <Gantt tasks={tasks} links={[]} taskTypes={TASK_TYPES} columns={columns} scales={scales} cellWidth={cellWidth} cellHeight={34} scaleHeight={30} gridWidth={GRID_W}
           start={day(r0)} end={day(E.addDays(r1, 1))} unscheduledTasks highlightTime={mark} taskTemplate={BarText} init={init} />
