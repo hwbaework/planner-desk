@@ -128,7 +128,7 @@ export default function Wbs() {
   const setScale = (k) => { S.ui.wbsScale = k; window._wbsScroll = null; E.persistUI(); E.render(); };
   const scaleBtns = (
     <span className="seg">
-      {[["all", "전체"], ["month", "월"], ["week", "주"], ["day", "일"]].map(([k, l]) => <button key={k} className={scale === k ? "on" : ""} onClick={() => setScale(k)}>{l}</button>)}
+      {[["day", "일"], ["week", "주"], ["month", "월"], ["all", "전체"]].map(([k, l]) => <button key={k} className={scale === k ? "on" : ""} onClick={() => setScale(k)}>{l}</button>)}
     </span>
   );
   const tl = r0 && today >= r0 && today <= r1 ? <div className="todayline" style={{ left: `${pos(today)}%` }}></div> : null;

@@ -41,7 +41,6 @@ function EventForm({ id, date }) {
     { k: "title", l: "일정", t: "text", full: true, req: true, ph: "예: 상황실 플랫폼 시연" },
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
     { k: "status", l: "상태", t: "select", opts: E.TASK_ST.map((x) => [x, stLabel(x)]) },
-    { k: "priority", l: "우선순위", t: "select", opts: E.PRI },
     { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장" },
     { k: "start", l: "시작일", t: "date", req: true },
     { k: "end", l: "마감일", t: "date" },

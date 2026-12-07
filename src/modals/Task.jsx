@@ -104,8 +104,7 @@ function TaskForm({ id, preset }) {
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
     { k: "status", l: "상태", t: "select", opts: E.TASK_ST.map((s) => [s, stLabel(s)]) },
     ...(devHO ? [{ k: "_hoSt", l: `단계 · ${devHO.code}`, t: "select", opts: [...E.flowSteps().map((n) => [n, stageLabel(n)]), ["보류", "보류"]] }] : []),
-    ...(devHO ? [] : [{ k: "stage", l: "단계", t: "select", opts: [...E.flowSteps().slice(0, E.flowIdx("개발") + 1).map((n) => [n, stageLabel(n)]), ["", "업무"]] }]),
-    { k: "priority", l: "우선순위", t: "select", opts: E.PRI },
+    ...(devHO ? [] : [{ k: "stage", l: "단계", t: "select", opts: [["", "업무 (단계 없음)"], ...E.flowSteps().slice(0, E.flowIdx("개발") + 1).map((n) => [n, stageLabel(n)])] }]),
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: [["", "-"], ...E.wbsSelectOpts(x.projectId)] },
     { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장" },
     { k: "start", l: "시작일", t: "date" },
@@ -181,7 +180,9 @@ function TaskForm({ id, preset }) {
   const nextName = id ? E.flowNextName("task", x) : "";
   const nextLabel = !nextName ? "완료됨" : nextName === "개발" ? "다음 단계: 개발로 전달 →" : nextName === "완료" ? "완료(제출) 처리 →" : `다음 단계: ${stageLabel(nextName)} →`;
   const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("업무를 삭제할까?")) { S.tasks = S.tasks.filter((t) => t.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
-    .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }]);
+    .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }])
+    // 저장 옆: 저장하고 다음 단계로 (진행 기록 칸에는 "+ 추가"만 둠)
+    .concat(id && nextName ? [{ l: nextLabel, fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
 
   return (
     <Modal title={id ? "업무·일정" : "업무·일정 추가"} wide buttons={buttons} bodyRef={bodyRef}>
@@ -192,9 +193,8 @@ function TaskForm({ id, preset }) {
             {risk ? <div className="small mt-3">출처 이슈: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); E.editRisk(risk.id); }}>{risk.code} {risk.title}</a> <Raw html={E.devImpactBadge(risk)} /></div> : null}
             {fromNote ? <div className="small mt-3">출처 회의록: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); S.ui.pid = fromNote.projectId; S.ui.noteId = fromNote.id; E.selTab("notes"); }}>{fromNote.title || fromNote.date}</a></div> : null}
             <div className="sec-t log-h">진행 기록{id ? <>
-              {S.ui.logFold ? <button className="btn sm" onClick={toggleLogPane} title="오른쪽 기록 다시 보기">기록 펴기</button> : null}
               <button className="btn sm" onClick={addTaskLog} title="적은 내용을 기록에 추가">+ 추가</button>
-              <button className="btn primary sm" onClick={() => saveThen(() => E.flowNext(x.id))} title="저장하고 다음 단계로 넘김">{nextLabel}</button>
+              <FoldIcon folded={!!S.ui.logFold} onClick={toggleLogPane} />
             </> : null}</div>
             <div className="evform tlform">
               <input type="date" id="tlAt" value={tlAt} onChange={(e) => setTlAt(e.target.value)} />
@@ -207,13 +207,20 @@ function TaskForm({ id, preset }) {
         </div>
         <div className="fs-mid">{side.map((f) => form.cell(f, true))}</div>
         <div className="fs-side log-side">
-          <div className="sec-t log-h">기록{id ? <button className="btn sm" onClick={toggleLogPane} title="기록 칸 접기">접기</button> : null}</div>
+          <div className="sec-t log-h">기록</div>
           {id ? <ul className="tl" id="taskLog"><TaskLog x={x} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></ul> : <div className="muted small">저장하면 여기에 쌓여</div>}
         </div>
       </div>
     </Modal>
   );
 }
+
+// 오른쪽 기록 칸 접기·펴기: 같은 자리의 아이콘 하나 (접혀 있으면 펴기, 펴져 있으면 접기)
+const FoldIcon = ({ folded, onClick }) => (
+  <button className="ico-btn" onClick={onClick} title={folded ? "기록 칸 펴기" : "기록 칸 접기"} aria-label={folded ? "기록 칸 펴기" : "기록 칸 접기"}>
+    <svg className="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /><path d={folded ? "m10 9-3 3 3 3" : "m7 9 3 3-3 3"} /></svg>
+  </button>
+);
 
 // 기록 글자: 자동으로 남은 줄(상태·단계 변경)은 화면 이름으로 — 완료 → 완료(제출), 협의 → 협의(회의). 직접 쓴 기록은 그대로
 const AUTO_LOG = /\(으\)로( 되돌림.*)?$|^협의 결정 → 기획으로$/;

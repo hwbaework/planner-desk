@@ -88,8 +88,8 @@ export default function Calendar() {
   const byDay = {};
   E.calItems(start, E.addDays(start, rows * 7 - 1), pid).forEach((i) => (byDay[i.date] = byDay[i.date] || []).push(i));
   const t = E.today(), sel = S.ui.calSel || t;
-  // 캘린더에서 추가 = 업무 추가 (업무 창 그대로). 위쪽 버튼은 오늘, 날짜 칸 더블클릭·그 날 카드의 버튼은 그 날짜가 시작일·마감일로
-  const addOn = (d) => E.editTask(null, { start: d, due: d });
+  // 캘린더에서 추가 = 업무 추가 (업무 창 그대로). 시작일은 항상 오늘, 누른 날짜는 마감일로 (지난 날짜를 누르면 그 날이 시작일)
+  const addOn = (d) => E.editTask(null, { start: d < t ? d : t, due: d });
   const monthItems = E.calUniq(E.calItems(`${ym}-01`, E.fmtD(new Date(y, m, 0)), pid));
   const selItems = E.calItems(sel, sel, pid);
   const days = Array.from({ length: rows * 7 }, (_, n) => E.addDays(start, n));

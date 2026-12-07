@@ -29,7 +29,7 @@ export default function SettingsModal() {
     { k: "approvalDays", l: "산출물 승인 회신 기준 (영업일)", t: "number" },
     { k: "quietDays", l: "진행 공유 없음 기준 (영업일)", t: "number" },
     { k: "verifyDays", l: "테스트 대기 알림 (개발 완료 후 일)", t: "number" },
-    { k: "reportWeek", l: "주간보고 기간", t: "select", opts: [["rolling", "오늘 기준 최근 7일"], ["mon", "월요일~일요일 (이번 주)"]] },
+    { k: "reportWeek", l: "한 주의 기준 (주간보고)", t: "select", opts: E.REPORT_WEEKS },
     { k: "saveDir", l: "저장 폴더", t: "text", full: true },
     { k: "fontScale", l: "글자 크기", t: "select", opts: [["1", "보통"], ["1.1", "크게"], ["1.2", "아주 크게"]] },
     { k: "theme", l: "화면 테마", t: "select", opts: [["light", "화이트"], ["dark", "다크"]] },

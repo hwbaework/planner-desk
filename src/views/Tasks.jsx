@@ -1,6 +1,6 @@
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, TypeIcon, PriIcon, Raw, IconBtn, stLabel, stageLabel } from "../components/ui.jsx";
+import { PageHead, TypeIcon, Raw, IconBtn, stLabel, stageLabel } from "../components/ui.jsx";
 
 // 오프라인판 renderTasks (업무 · 정기 업무). 업무 창·정기 업무 창·CSV 가져오기는 오프라인판 창 그대로
 export const tabs = ["tasks", "ho"];
@@ -182,7 +182,6 @@ function WorkRow({ w, pid, alerts, t }) {
         {wb ? <>{" "}<span className="chip-ref cursor-pointer" onClick={() => E.editWBS(wb.id)} title="관련 WBS">{wb.code} {wb.title}</span></> : null}
       </td>
       <td>{" "}<WorkStSel w={w} /></td>
-      <td className="nowrap small tc-opt">{" "}{w.pri ? <PriIcon p={w.pri} /> : null}{w.pri ? ({ high: "높음", mid: "보통", low: "낮음" }[w.pri] || "") : ""}</td>
       <td className="nowrap tc-opt">{" "}{w.start ? <>{E.shortD(w.start)}{w.open ? <>{" "}<span className="muted small">{E.calDays(w.start)}일째</span></> : null}</> : <span className="muted">-</span>}</td>
       <td className={`nowrap ${late ? "text-[var(--danger)] font-bold" : ""}`}>{" "}{w.due ? <>{E.shortD(w.due)} <span className={`small ${late ? "" : "muted"}`}>{w.open ? E.dday(w.due) : ""}</span></> : <span className="muted">-</span>}</td>
       <td className="small">{" "}{w.who || ""}</td>
@@ -241,7 +240,7 @@ export default function Tasks() {
     <>
       {head}{filters}
       <div className="card"><div className="tbl-wrap"><table className="t tcards">
-        <thead><tr>{pid ? null : <th>프로젝트</th>}<th>업무</th><th>상태</th><th>우선</th><th>시작일</th><th>마감</th><th>담당</th></tr></thead>
+        <thead><tr>{pid ? null : <th>프로젝트</th>}<th>업무</th><th>상태</th><th>시작일</th><th>마감</th><th>담당</th></tr></thead>
         <tbody>
           {list.length ? list.map((w) => <WorkRow key={w.kind + w.x.id} w={w} pid={pid} alerts={alerts} t={t} />)
             : <tr><td colSpan={7} className="empty">해당하는 일이 없어</td></tr>}

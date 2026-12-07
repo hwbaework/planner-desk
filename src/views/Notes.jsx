@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
 import { PageHead, Badge, TypeIcon, IconBtn, stLabel } from "../components/ui.jsx";
@@ -35,6 +35,24 @@ function NoteTasks({ n }) {
   );
 }
 
+// 원본 회의록 링크 (비즈플레이 등): 주소를 붙여넣으면 "열기"로 새 창에서 연다
+function NoteLink({ cur }) {
+  const [link, setLink] = useState(cur.link || "");
+  const save = () => {
+    const v = link.trim();
+    if (v === (cur.link || "")) return;
+    cur.link = v; cur.updatedAt = new Date().toISOString(); E.persist();
+  };
+  const isUrl = /^https?:///i.test(link.trim());
+  return (
+    <div className="full flex gap-1.5 items-center">
+      <input type="url" value={link} placeholder="원본 회의록 링크 (비즈플레이 등)" className="flex-1 min-w-0"
+        onChange={(e) => setLink(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }} />
+      {isUrl ? <a className="btn sm flex-none" href={link.trim()} target="_blank" rel="noopener" onMouseDown={save}>열기</a> : null}
+    </div>
+  );
+}
+
 // 편집칸은 오프라인판 bindNoteEditor가 id로 찾아 자동 저장을 건다 → 값은 React가 관리하지 않음(defaultValue).
 // 메모가 바뀌면 key로 새 칸을 만들고 다시 건다.
 function NoteEditor({ cur }) {
@@ -50,7 +68,8 @@ function NoteEditor({ cur }) {
       <div className="form mb-[10px]">{" "}
         <div className="full"><input type="text" id="noteTitle" defaultValue={cur.title} placeholder="제목 (예: 1015 화면설계 리뷰 회의)" className="text-[15px] font-semibold" /></div>{" "}
         <div><select id="noteProj" defaultValue={cur.projectId}>{S.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>{" "}
-        <div><input type="date" id="noteDate" defaultValue={cur.date || ""} /></div>
+        <div><input type="date" id="noteDate" defaultValue={cur.date || ""} /></div>{" "}
+        <NoteLink cur={cur} />
       </div>{" "}
       <textarea id="noteContent" placeholder="회의 내용, 결정사항, 액션아이템…" defaultValue={cur.content || ""}></textarea>{" "}
       <div className="flex gap-1.5 mt-2 items-center"><span className="muted small" id="noteSaved">자동 저장됨</span>{" "}
