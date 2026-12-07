@@ -288,7 +288,8 @@ table.t tr:last-child td { border-bottom: 0; }
 .navi, .proj { height: 32px; padding: 0 8px !important; gap: 8px; border-radius: var(--r-md); color: var(--text); font-size: 14px; font-weight: 400; box-shadow: none; }
 .navi .ico { width: 16px; height: 16px; flex: none; }
 .navi:hover, .proj:hover { background: var(--accentw); color: var(--text); }
-.navi.active, .proj.active { background: var(--accentw); color: var(--text); font-weight: 500; box-shadow: none; border-radius: var(--r-md); }
+/* 고른 줄은 마우스 올린 줄(accent)보다 한 단계 진하게(border 색) — accent 만으로는 사이드바 바탕과 거의 같아 안 보임 */
+.navi.active, .proj.active, .navi.active:hover, .proj.active:hover { background: var(--line); color: var(--text); font-weight: 600; box-shadow: none; border-radius: var(--r-md); }
 .navi.none { color: var(--dim); }
 .navi.none .nm { color: inherit; }
 .nav-sep { margin: 8px; background: var(--line); }
