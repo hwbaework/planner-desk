@@ -7,6 +7,7 @@ import Side, { Crumbs } from "./components/Side.jsx";
 import { ModalHost } from "./components/Modal.jsx";
 import Toast from "./components/Toast.jsx";
 import "./modals/index.js";
+import { Icon } from "./components/ui.jsx";
 
 // React로 옮긴 화면: 오프라인판 render()가 #view를 비워 두면 여기서 그림
 function ReactView() {
@@ -39,7 +40,7 @@ export default function App() {
           <div className="modal-h">
             <h2 id="modalTitle"></h2>
             <button className="btn ghost icon" onClick={() => E.tryCloseModal()} title="닫기 (Esc)">
-              <svg className="ico" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+              <Icon n="close" />
             </button>
           </div>
           <div className="modal-b" id="modalBody"></div>

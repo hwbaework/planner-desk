@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useModal } from "../lib/modal.js";
 import * as E from "../legacy/engine.js";
+import { Icon } from "./ui.jsx";
 
 // 지금 열린 React 창
 export function ModalHost() {
@@ -47,7 +48,7 @@ export function Modal({ title, wide = false, side = false, buttons = [], childre
         <div className="modal-h">
           <h2>{title}</h2>
           <button className="btn ghost icon" onClick={tryClose} title="닫기 (Esc)">
-            <svg className="ico" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+            <Icon n="close" />
           </button>
         </div>
         <div className="modal-b" ref={ref}>{children}</div>

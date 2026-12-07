@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, Badge, TypeIcon, ChangeInput, IconBtn } from "../components/ui.jsx";
+import { PageHead, Badge, TypeIcon, ChangeInput, IconBtn, Icon } from "../components/ui.jsx";
 
 export const tabs = ["docs"];
 
@@ -67,7 +67,7 @@ function DocDel({ d }) {
     if (!ask) { setAsk(true); setTimeout(() => setAsk(false), 3000); return; }
     E.S.docs = E.S.docs.filter((x) => x.id !== d.id); E.commit(); E.toast("삭제했어", true);
   };
-  return <button className={`btn sm ghost doc-del${ask ? " danger" : ""}`} onClick={del} title="삭제">{ask ? "한 번 더" : <svg className="ico" viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg>}</button>;
+  return <button className={`btn sm ghost doc-del${ask ? " danger" : ""}`} onClick={del} title="삭제">{ask ? "한 번 더" : <Icon n="del" />}</button>;
 }
 
 // 방법론 산출물 목록 넣기: 빠진 것만 (같은 단계·같은 이름이 이미 있으면 건너뜀)

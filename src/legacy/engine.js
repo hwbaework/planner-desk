@@ -2,6 +2,7 @@
 // 자동 생성: node tools/make-engine.cjs  (원본 offline/index.html, 직접 고쳐도 됨 — 다시 생성하면 덮어씀)
 // 오프라인판 화면 코드. React로 옮긴 화면은 src/views/ 에 있고, 나머지는 여기 함수가 HTML을 그린다.
 import * as desk from "../lib/store.js";
+import { MI, ico } from "../lib/icons.js";
 
 // 왼쪽 메뉴바는 상단바 바로 아래에 붙어 따라옴: 상단바 높이(줄바꿈되면 달라짐)를 CSS로 넘김
 const setTopH = () => document.documentElement.style.setProperty("--top-h", document.querySelector(".top").getBoundingClientRect().height + "px");
@@ -132,25 +133,25 @@ let modalOnClose = null;
 
 // ───────────── utils ─────────────
 // Jira 이슈 유형처럼 색 사각 아이콘으로 항목 종류를 구분한다.
-// 종류 아이콘: 색 네모 안에 Lucide 아이콘(shadcn/ui 기본 아이콘, ISC) 하나. 색은 간트 막대(gantt.css)와 같음
-//  [색, 이름, Lucide 24px 모양]
+// 종류 아이콘: 색 네모 안에 흰 Material 아이콘(src/lib/icons.js). 색은 간트 막대(gantt.css)와 같음
+//  [색, 이름, 아이콘 이름]
 const TYPE_ICON = {
-  task: ["#3b82f6", "업무", '<path d="M20 6 9 17l-5-5"/>'],
-  ho: ["#10b981", "개발 전달", '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>'],
-  bug: ["#ef4444", "결함", '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'],
-  doc: ["#8b5cf6", "산출물", '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/>'],
-  data: ["#06b6d4", "데이터", '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>'],
-  tc: ["#f97316", "테스트", '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>'],
-  event: ["#64748b", "일정", '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>'],
-  recur: ["#64748b", "정기 업무", '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'],
-  gen: ["#94a3b8", "일반 업무", '<circle cx="12" cy="12" r="4"/>'],
-  done: ["#10b981", "완료", '<path d="M20 6 9 17l-5-5"/>'],
-  wbs: ["#6366f1", "WBS", '<path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>'],
-  proj: ["#6366f1", "프로젝트", '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>'],
+  task: ["#3b82f6", "업무", "check"],
+  ho: ["#10b981", "개발 전달", "send"],
+  bug: ["#ef4444", "결함", "warning"],
+  doc: ["#8b5cf6", "산출물", "report"],
+  data: ["#06b6d4", "데이터", "storage"],
+  tc: ["#f97316", "테스트", "checklist"],
+  event: ["#64748b", "일정", "calendar"],
+  recur: ["#64748b", "정기 업무", "repeat"],
+  gen: ["#94a3b8", "일반 업무", "dot"],
+  done: ["#10b981", "완료", "check"],
+  wbs: ["#6366f1", "WBS", "tree"],
+  proj: ["#6366f1", "프로젝트", "folder"],
 };
 function typeIcon(kind) {
   const t = TYPE_ICON[kind]; if (!t) return "";
-  return `<svg class="ti" viewBox="0 0 16 16" aria-label="${t[1]}"><title>${t[1]}</title><rect width="16" height="16" rx="4" fill="${t[0]}"/><svg x="3" y="3" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${t[2]}</svg></svg>`;
+  return `<svg class="ti" viewBox="0 0 16 16" aria-label="${t[1]}"><title>${t[1]}</title><rect width="16" height="16" rx="4" fill="${t[0]}"/><svg x="2" y="2" width="12" height="12" viewBox="0 0 24 24"><path fill="#fff" d="${MI[t[2]]}"/></svg></svg>`;
 }
 const EPIC_COLORS = [["#5e4db2", "#f3f0ff"], ["#0055cc", "#e9f2ff"], ["#216e4e", "#dcfff1"], ["#206a83", "#e7f9ff"], ["#a54800", "#fff3eb"], ["#943d73", "#ffecf8"]];
 function epicTag(name) {
@@ -175,9 +176,9 @@ function stageIcon(w) {
 }
 function hoKind(h) { return /^\[결함\]/.test(h.title || "") ? "bug" : "ho"; }
 function priIcon(p) {
-  const d = { high: ["#e2483d", "높음", "M3 10.5l5-4.5 5 4.5"], mid: ["#f18d13", "보통", "M3 6.5h10M3 10h10"], low: ["#1d7afc", "낮음", "M3 6l5 4.5 5-4.5"] }[p];
+  const d = { high: ["#e2483d", "높음", "up"], mid: ["#f18d13", "보통", "minus"], low: ["#1d7afc", "낮음", "down"] }[p];
   if (!d) return "";
-  return `<svg class="ti" viewBox="0 0 16 16" aria-label="우선순위 ${d[1]}"><title>우선순위 ${d[1]}</title><path d="${d[2]}" stroke="${d[0]}" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `<svg class="ti" viewBox="0 0 24 24" aria-label="우선순위 ${d[1]}"><title>우선순위 ${d[1]}</title><path fill="${d[0]}" d="${MI[d[2]]}"/></svg>`;
 }
 const $ = (id) => document.getElementById(id);
 const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -231,8 +232,8 @@ function openPath(path) {
   copyText(path, "탐색기로 여는 중 · 경로도 복사됨");
   location.href = "plannerdesk-open:" + encodeURIComponent(path);
 }
-const ICO_LINK = `<svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px;margin:0"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>`;
-const ICO_FOLDER = `<svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px;margin:0"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
+const ICO_LINK = ico("link", "width:14px;height:14px;margin:0");
+const ICO_FOLDER = ico("folder", "width:14px;height:14px;margin:0");
 function download(name, content, type) {
   const url = URL.createObjectURL(new Blob([content], { type: type + ";charset=utf-8" }));
   const a = document.createElement("a"); a.href = url; a.download = name; a.click();
@@ -775,7 +776,7 @@ function renderSide() {
   const cntOf = (pid) => all.filter((a) => a.pid === pid && a.level === "danger").length;
   const item = (id, name, color, n) => `<div class="proj ${S.ui.pid === id ? "active" : ""}" title="${esc(name)}" onclick="selProject('${id}')">
       <span class="dot" style="${color ? "background:" + color : ""}"></span><span class="nm">${esc(name)}</span>${n ? `<span class="cnt">${n}</span>` : ""}</div>`;
-  let h = `<h3 class="side-h"><span class="side-h-t">프로젝트</span><button class="ico-btn side-fold-btn" onclick="toggleSide()" title="${S.ui.sideFold ? "메뉴 펴기" : "메뉴 접기"}"><svg class="ico" viewBox="0 0 24 24" style="width:16px;height:16px;margin:0"><path d="${S.ui.sideFold ? "m9 18 6-6-6-6" : "m15 18-6-6 6-6"}"/></svg></button></h3><div class="proj-list">` + item("all", "전체 보기 (PMO)", "", all.filter((a) => a.level === "danger").length);
+  let h = `<h3 class="side-h"><span class="side-h-t">프로젝트</span><button class="ico-btn side-fold-btn" onclick="toggleSide()" title="${S.ui.sideFold ? "메뉴 펴기" : "메뉴 접기"}">${ico(S.ui.sideFold ? "right" : "left", "width:16px;height:16px;margin:0")}</button></h3><div class="proj-list">` + item("all", "전체 보기 (PMO)", "", all.filter((a) => a.level === "danger").length);
   activeProjects().forEach((p) => {
     h += item(p.id, p.name, p.color, cntOf(p.id));
   });
@@ -862,7 +863,7 @@ function renderDash() {
   // 사업 기본 개념: 매번 잊는 구조·출처·연락처를 프로젝트 첫 화면에
   if (pid) {
     const p = proj(pid), open = !(S.ui.conceptFold || {})[pid];
-    h += `<div class="card concept"><div class="card-h"><button class="tl-fold" onclick="S.ui.conceptFold=S.ui.conceptFold||{};S.ui.conceptFold['${pid}']=${open ? 1 : 0};persistUI();render()" title="${open ? "접기" : "펼치기"}"><svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px;margin:0"><path d="${open ? "m6 9 6 6 6-6" : "m9 18 6-6-6-6"}"/></svg></button><h3>메모</h3><div class="actions"><button class="btn sm" onclick="editProject('${pid}')">편집</button></div></div>` +
+    h += `<div class="card concept"><div class="card-h"><button class="tl-fold" onclick="S.ui.conceptFold=S.ui.conceptFold||{};S.ui.conceptFold['${pid}']=${open ? 1 : 0};persistUI();render()" title="${open ? "접기" : "펼치기"}">${ico(open ? "down" : "right", "width:14px;height:14px;margin:0")}</button><h3>메모</h3><div class="actions"><button class="btn sm" onclick="editProject('${pid}')">편집</button></div></div>` +
       (open ? (p.memo ? `<div class="concept-b">${conceptHtml(p.memo)}</div>` : `<div class="empty">메모 없음 · [편집]</div>`) : "") + `</div>`;
   }
   h += todayCard(pid, alerts);
@@ -1285,7 +1286,7 @@ function tlYearSpan(pids) {
 }
 // 프로젝트·단계 접기/펴기 (접은 상태는 기억)
 function tlFoldBtn(r) {
-  return `<button class="tl-fold" onclick="tlFold('${r.fk}')" title="${r.folded ? "펼치기" : "접기"}"><svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px;margin:0"><path d="${r.folded ? "m9 18 6-6-6-6" : "m6 9 6 6 6-6"}"/></svg></button>`;
+  return `<button class="tl-fold" onclick="tlFold('${r.fk}')" title="${r.folded ? "펼치기" : "접기"}">${ico(r.folded ? "right" : "down", "width:14px;height:14px;margin:0")}</button>`;
 }
 function tlFold(k) { S.ui.tlFold = S.ui.tlFold || {}; if (S.ui.tlFold[k]) delete S.ui.tlFold[k]; else S.ui.tlFold[k] = 1; persistUI(); render(); }
 function tlPids() { const set = projSet("tlProjs"); return set.length ? set : null; }
@@ -1558,7 +1559,7 @@ function projChips(key) {
   return `<button class="chip ${set.length ? "" : "active"}" onclick="toggleProjSet('${key}','all')">전체</button>${activeProjects().map((p) => `<button class="chip ${set.includes(p.id) ? "active" : ""}" onclick="toggleProjSet('${key}','${p.id}')" title="${set.includes(p.id) ? "누르면 빼기" : "누르면 같이 보기"}">${projTag(p.id)}</button>`).join("")}`;
 }
 function calProjSet() { return projSet("calProjs"); }
-const ICO_PREV = '<svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>', ICO_NEXT = '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+const ICO_PREV = ico("back"), ICO_NEXT = ico("forward");
 function renderCal() {
   const set = calProjSet(), pid = set.length ? set : null;
   const ym = S.ui.calMonth || today().slice(0, 7);
@@ -2292,8 +2293,8 @@ function taskLogHtml(x) {
   return l.map((e) => `<li class="${e.type === "status" ? "mine" : "resp"}" data-lid="${e.id}"><div class="h"><b>${e.type === "status" ? "변경" : "기록"}</b> · ${e.at} (${wd(e.at)})${e.to ? ` · → <b>${esc(e.to)}</b>` : ""}
     <span class="log-act"><button class="ico-btn" onclick="editTaskLog('${x.id}','${e.id}')" title="수정" aria-label="수정">${ICO_EDIT}</button><button class="ico-btn del" onclick="delTaskLog('${x.id}','${e.id}')" title="삭제" aria-label="삭제">${ICO_DEL}</button></span></div><div class="x">${esc(e.text)}</div>${e.link ? `<div class="small">${lk(e.link)}</div>` : ""}</li>`).join("") || `<li><div class="x muted">아직 기록이 없어</div></li>`;
 }
-const ICO_EDIT = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
-const ICO_DEL = '<svg class="ico" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+const ICO_EDIT = ico("edit");
+const ICO_DEL = ico("del");
 // 기록 수정: 그 자리에서 날짜·내용을 고침
 // 기록은 업무·요구사항 공통 (id로 둘 중에서 찾음)
 const logObj = (id) => S.tasks.find((t) => t.id === id) || S.reqs.find((r) => r.id === id) || S.risks.find((r) => r.id === id);
@@ -3340,7 +3341,7 @@ function renderWBS() {
       const r = T.roll.get(w.id), lv = T.level(w), ch = T.kids[w.code] || [], fk = wbsFoldKey(pid, w.code), folded = !!fold[fk];
       const isLate = r.end && r.end < today() && r.progress < 100;
       const color = lv === 1 ? "#2f5d8a" : lv === 2 ? "#3a97b0" : "#4688ec";
-      const fb = ch.length ? `<button class="tl-fold" onclick="wbsFold('${fk}')" title="${folded ? "펼치기" : "접기"}"><svg class="ico" viewBox="0 0 24 24" style="width:16px;height:16px;margin:0"><path d="${folded ? "m9 18 6-6-6-6" : "m6 9 6 6 6-6"}"/></svg></button>` : `<span style="display:inline-block;width:24px"></span>`;
+      const fb = ch.length ? `<button class="tl-fold" onclick="wbsFold('${fk}')" title="${folded ? "펼치기" : "접기"}">${ico(folded ? "right" : "down", "width:16px;height:16px;margin:0")}</button>` : `<span style="display:inline-block;width:24px"></span>`;
       h += `<tr class="${ch.length ? "wbs-grp" : ""} ${lv === 1 ? "wbs-menu" : ""} ${!ch.length && lv > 1 ? (r.progress >= 100 ? "wbs-done" : isLate ? "wbs-late" : "") : ""} row-click" onclick="rowClick(event,()=>editWBS('${w.id}'))" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${w.id}');this.classList.add('dragging')" ondragend="this.classList.remove('dragging')" ondragover="event.preventDefault();this.classList.add('drop-to')" ondragleave="this.classList.remove('drop-to')" ondrop="event.preventDefault();this.classList.remove('drop-to');wbsDropBefore(event.dataTransfer.getData('text/plain'),'${w.id}')"><td class="mono small nowrap">${esc(w.code)}</td><td class="mono small nowrap">${esc(w.wid || "")}</td>
         <td style="padding-left:${8 + (lv - 1) * 16}px">${fb}<span class="link" onclick="editWBS('${w.id}')">${esc(w.title)}</span>${w.note ? ` <span class="chip-ref">${esc(w.note)}</span>` : ""}${(() => { const n = wbsTasksOf(w).length; return n ? ` <button class="wbs-tk-btn" onclick="editWBS('${w.id}')">업무 ${n}</button>` : ""; })()}<span class="wbs-act"><button class="ico-btn" onclick="wbsAddChild('${w.id}')" title="하위 추가">+</button><button class="ico-btn" onclick="wbsOutdent('${w.id}')" title="한 단계 올리기">←</button><button class="ico-btn" onclick="wbsIndent('${w.id}')" title="한 단계 내리기">→</button></span></td>
 ` +

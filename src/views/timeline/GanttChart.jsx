@@ -3,7 +3,7 @@ import { Gantt, Willow } from "@svar-ui/react-gantt";
 import "@svar-ui/react-gantt/all.css";
 import "./gantt.css";
 import * as E from "../../legacy/engine.js";
-import { TypeIcon, IconBtn, Avatar } from "../../components/ui.jsx";
+import { TypeIcon, IconBtn, Avatar, Icon } from "../../components/ui.jsx";
 import { addWbs, finishWbs, editingId } from "./wbsAdd.js";
 
 // 타임라인(WBS)의 간트 차트 (SVAR React Gantt).
@@ -60,7 +60,7 @@ function toTask(r, i, today, cols) {
 
 const FoldBtn = ({ r }) => (
   <button className="tl-fold" onClick={() => E.tlFold(r.fk)} title={r.folded ? "펼치기" : "접기"}>
-    <svg className="ico w-3.5 h-3.5 m-0" viewBox="0 0 24 24"><path d={r.folded ? "m9 18 6-6-6-6" : "m6 9 6 6 6-6"} /></svg>
+    <Icon n={r.folded ? "right" : "down"} className="w-3.5 h-3.5 m-0" />
   </button>
 );
 

@@ -3,6 +3,7 @@ import { deleteProject } from "../modals/Project.jsx";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
 import { AdminNav } from "./Users.jsx";
+import { Icon } from "./ui.jsx";
 
 // 왼쪽 메뉴: 프로젝트 목록(빨간 숫자 = 위험 경고) + 화면 메뉴(경고 수·진행 중 수). 오프라인판 renderSide·renderTabs
 const TASK_KINDS = ["마감 지연", "정기 업무 지남", "개발 기한 지남", "테스트 대기"];
@@ -38,7 +39,7 @@ export default function Side() {
       <h3 className="side-h">
         <span className="side-h-t">프로젝트</span>
         <button className="ico-btn side-fold-btn" onClick={() => E.toggleSide()} title={fold ? "메뉴 펴기" : "메뉴 접기"}>
-          <svg className="ico" viewBox="0 0 24 24" style={{ width: 16, height: 16, margin: 0 }}><path d={fold ? "m9 18 6-6-6-6" : "m15 18-6-6 6-6"} /></svg>
+          <Icon n={fold ? "right" : "left"} style={{ width: 16, height: 16, margin: 0 }} />
         </button>
       </h3>
       <div className="proj-list">
@@ -103,7 +104,7 @@ function Nav() {
 }
 
 // 본문 위 경로: 프로젝트 / 전체 보기(또는 프로젝트 이름) / 화면 이름
-const SEP = <svg className="ico sep" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>;
+const SEP = <Icon n="right" className="sep" />;
 export function Crumbs() {
   const { S } = useStore();
   const pid = S.ui.pid === "all" ? null : S.ui.pid;
@@ -111,7 +112,7 @@ export function Crumbs() {
   return (
     <nav className="tabs" id="tabs">
       <span className="crumb home" onClick={E.goHome} title="처음 화면">
-        <svg className="ico" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /></svg>
+        <Icon n="home" />
       </span>{SEP}
       <span className="crumb" onClick={() => E.selTab("dash")}>{pid ? E.projName(pid) : "전체"}</span>{SEP}
       <b>{label[S.ui.tab] || ""}</b>

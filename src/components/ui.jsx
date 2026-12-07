@@ -1,30 +1,18 @@
 import { useRef } from "react";
 import * as E from "../legacy/engine.js";
+import { MI, ico } from "../lib/icons.js";
 
 // 오프라인판 도우미가 만든 작은 HTML 조각(아이콘 SVG 등)을 그대로 넣을 때만. 화면 구조는 JSX로 쓴다
 export function Raw({ html, tag: Tag = "span", ...rest }) {
   return <Tag {...rest} dangerouslySetInnerHTML={{ __html: html || "" }} />;
 }
 // 글자 대신 아이콘만 있는 작은 버튼 (복사·보기·편집·폴더·링크·삭제). 무엇인지는 마우스를 올리면 뜸
-const ICONS = {
-  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
-  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
-  eyeOff: '<path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.4 3.3M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m2 2 20 20"/>',
-  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
-  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
-  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
-  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  outdent: '<path d="M21 6H11M21 12H11M21 18H11"/><path d="m7 8-4 4 4 4"/>',
-  indent: '<path d="M21 6H11M21 12H11M21 18H11"/><path d="m3 8 4 4-4 4"/>',
-  close: '<path d="M18 6 6 18M6 6l12 12"/>',
-  del: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
-};
+// 아이콘 하나 (모양은 src/lib/icons.js 의 Material). n: 이름
+export const Icon = ({ n, className = "", style }) => <svg className={`ico ${className}`} viewBox="0 0 24 24" style={style}><path d={MI[n]} /></svg>;
 export function IconBtn({ icon, title, className = "", ...rest }) {
   return (
     <button type="button" className={`ico-btn ${icon === "del" ? "del " : ""}${className}`} title={title} aria-label={title} {...rest}
-      dangerouslySetInnerHTML={{ __html: `<svg class="ico" viewBox="0 0 24 24">${ICONS[icon]}</svg>` }} />
+      dangerouslySetInnerHTML={{ __html: ico(icon === "plus" ? "add" : icon) }} />
   );
 }
 // 업무 상태 표시 이름: 저장값은 "완료" 그대로, 화면에는 "완료(제출)"

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
-import { TypeIcon } from "./ui.jsx";
+import { TypeIcon, Icon } from "./ui.jsx";
 
 // 통합 검색 (Ctrl+K): 오프라인판 gSearch·gKey·gOpen. 찾는 대상과 순서는 E.gSearchItems
 export default function Search() {
@@ -37,7 +37,7 @@ export default function Search() {
   let last = "";
   return (
     <div className="gsearch">
-      <svg className="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <Icon n="search" />
       <input ref={input} id="gq" type="text" placeholder="검색 (Ctrl+K) — 업무·전달·산출물·데이터·화면·테스트·메모" autoComplete="off"
         value={q} onChange={(e) => show(e.target.value)} onKeyDown={onKey} onFocus={(e) => show(e.target.value)} />
       <div ref={box} id="gres" className={`gres ${open ? "open" : ""}`}>

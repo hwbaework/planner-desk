@@ -3,7 +3,7 @@ import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { DONE, stepOf, stepOpts, stepValues } from "../lib/step.js";
-import { Raw, stLabel, stageLabel } from "../components/ui.jsx";
+import { Raw, stLabel, stageLabel, Icon } from "../components/ui.jsx";
 import * as E from "../legacy/engine.js";
 
 // 업무 창 (오프라인판 editTask: openForm + 진행 기록)
@@ -223,7 +223,7 @@ function TaskForm({ id, preset }) {
 // 오른쪽 기록 칸 접기·펴기: 같은 자리의 아이콘 하나 (접혀 있으면 펴기, 펴져 있으면 접기)
 const FoldIcon = ({ folded, onClick }) => (
   <button className="ico-btn" onClick={onClick} title={folded ? "기록 칸 펴기" : "기록 칸 접기"} aria-label={folded ? "기록 칸 펴기" : "기록 칸 접기"}>
-    <svg className="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /><path d={folded ? "m10 9-3 3 3 3" : "m7 9 3 3-3 3"} /></svg>
+    <Icon n={folded ? "firstPage" : "lastPage"} />
   </button>
 );
 

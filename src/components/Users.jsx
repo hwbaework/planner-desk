@@ -4,7 +4,7 @@ import { openModal } from "../lib/modal.js";
 import { Modal } from "./Modal.jsx";
 import { useStore } from "../lib/store.js";
 import { openTrash } from "./Trash.jsx";
-import { Avatar } from "./ui.jsx";
+import { Avatar, Icon } from "./ui.jsx";
 
 // 계정: 상단바 내 이름·로그아웃, 왼쪽 맨 아래 관리자 메뉴(인원 관리·휴지통), 인원 관리 창
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "방금" : m < 60 ? m + "분 전" : m < 1440 ? Math.floor(m / 60) + "시간 전" : Math.floor(m / 1440) + "일 전"; };
@@ -18,7 +18,7 @@ export function Account() {
     <>
       <span className="me-name"><Avatar name={me.id} size={26} /></span>
       <button className="btn ghost icon" title="로그아웃" onClick={() => (location.href = "/__logout")}>
-        <svg className="ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg>
+        <Icon n="logout" />
       </button>
     </>
   );
