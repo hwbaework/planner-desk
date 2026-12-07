@@ -46,7 +46,7 @@ function DocForm({ id, phaseId, status }) {
     else S.docs.push(Object.assign({ id: E.uid("d"), history: [{ at: E.today(), ts: new Date().toISOString(), text: `추가 (${v.status})` }], order: 99 }, v));
     E.commit();
   });
-  const extraBtns = id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("산출물을 삭제할까?")) { S.docs = S.docs.filter((x) => x.id !== id); E.commit(); closeModal(); E.toast("삭제했어", true); } } }] : [];
+  const extraBtns = id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.docs = S.docs.filter((x) => x.id !== id); E.commit(); closeModal(); E.toast("삭제했어", true); } } }] : [];
   return (
     <Modal title={id ? `산출물 · ${d.name}` : "산출물 추가"} wide={isWide(fields)} buttons={formButtons(extraBtns, form.save)}>
       <FormBody form={form} fields={fields} extra={hist} />

@@ -130,7 +130,6 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
 
   const del = () => {
     const sub = w.code ? S.wbs.filter((x) => x.projectId === w.projectId && x.code && x.code.startsWith(w.code + ".")) : [];
-    if (!confirm(sub.length ? `이 작업과 하위 작업 ${sub.length}개를 함께 삭제할까?` : "작업을 삭제할까?")) return;
     const delIds = new Set([id, ...sub.map((x) => x.id)]);
     const goneSc = new Set(S.wbs.filter((x) => delIds.has(x.id)).flatMap((x) => x.screenIds || []));
     S.wbs = S.wbs.filter((x) => !delIds.has(x.id));
@@ -145,7 +144,7 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
   const nTk = menuWbs && id ? E.wbsTasksOf(w).length : 0;
   return (
     <OpenForm title={id ? "WBS 작업" : parentCode ? "하위 작업 추가" : "WBS 작업 추가"} fields={fields} obj={obj} onSave={onSave} side={!!id}
-      extraBtns={id ? [{ l: "삭제", cls: "danger left", fn: del }] : []}
+      extraBtns={id ? [{ l: "삭제", cls: "danger left", twice: true, fn: del }] : []}
       extra={nTk ? <><div className="sec-t">관련 업무 {nTk}</div><TaskBoard w={w} /></> : null} />
   );
 }

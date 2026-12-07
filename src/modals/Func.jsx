@@ -44,9 +44,9 @@ export default function FuncModal({ args: [id, wid] }) {
     if (o.wbsId) S.ui.funcWbs = o.wbsId;
     E.commit();
   };
-  const del = () => { if (confirm(`「${f.name}」 기능을 지울까?`)) { S.funcs = S.funcs.filter((x) => x.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } };
+  const del = () => { { S.funcs = S.funcs.filter((x) => x.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } };
   return (
     <OpenForm title={id ? "기능" : "기능 추가"} fields={fields} obj={f} onSave={onSave}
-      extraBtns={id ? [{ l: "삭제", cls: "danger left", fn: del }] : []} />
+      extraBtns={id ? [{ l: "삭제", cls: "danger left", twice: true, fn: del }] : []} />
   );
 }

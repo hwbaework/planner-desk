@@ -51,7 +51,7 @@ function EventForm({ id, date }) {
     syncEventTask(S, ev);
     S.ui.calSel = v.start; E.commit();
   });
-  const extraBtns = id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("일정을 삭제할까? (연결된 업무도 같이)")) { S.events = S.events.filter((x) => x.id !== id); S.tasks = S.tasks.filter((t) => !(e.taskId && t.id === e.taskId)); E.commit(); closeModal(); E.toast("삭제했어", true); } } }] : [];
+  const extraBtns = id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.events = S.events.filter((x) => x.id !== id); S.tasks = S.tasks.filter((t) => !(e.taskId && t.id === e.taskId)); E.commit(); closeModal(); E.toast("삭제했어", true); } } }] : [];
   return (
     <Modal title={id ? "일정" : "일정 추가"} wide={isWide(fields)} buttons={formButtons(extraBtns, form.save)}>
       <FormBody form={form} fields={fields} />

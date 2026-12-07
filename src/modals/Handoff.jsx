@@ -47,7 +47,7 @@ function EditHO({ args: [id, preset] }) {
     }
     E.commit();
   };
-  const del = { l: "삭제", cls: "danger left", fn: () => { if (confirm("이 전달 건을 삭제할까?")) { S.handoffs = S.handoffs.filter((h) => h.id !== id); E.relinkScreens(); E.commit(); closeModal(); E.toast("삭제했어", true); } } };
+  const del = { l: "삭제", cls: "danger left", twice: true, fn: () => { { S.handoffs = S.handoffs.filter((h) => h.id !== id); E.relinkScreens(); E.commit(); closeModal(); E.toast("삭제했어", true); } } };
   return <FormModal title={id ? `전달 건 편집 · ${x.code}` : "개발 전달 등록"} fields={E.hoFields(x)} obj={x} onSave={onSave} extraBtns={id ? [del] : []} />;
 }
 
@@ -88,6 +88,7 @@ function OpenHO({ args: [id, presetType] }) {
   // 진행 기록 입력칸 (오프라인판은 기록·상태 변경 뒤 창을 다시 열어 입력칸을 처음 상태로 돌림)
   const blank = (type) => ({ type, at: E.today(), text: "" });
   const [ev, setEv] = useState(() => blank(presetType || defTypeOf(x?.status)));
+  const [askEv, setAskEv] = useState(null);
   const reset = () => setEv(blank(defTypeOf(x.status)));
   const textRef = useRef(null);
   useEffect(() => { if (!x) closeModal(); else if (presetType) { const t = setTimeout(() => textRef.current?.focus(), 30); return () => clearTimeout(t); } }, []);
@@ -104,7 +105,8 @@ function OpenHO({ args: [id, presetType] }) {
     E.pushEvent(x, { type, at, text });
     E.commit(); reset(); E.toast(`${E.evLabel(type)} 기록됨`);
   };
-  const delEvent = (eid) => { if (!confirm("이 기록을 지울까?")) return; x.events = x.events.filter((e) => e.id !== eid); E.recomputeHOStatus(x); E.commit(); reset(); };
+  // 기록 지우기: 두 번 눌러야 (처음엔 빨갛게만)
+  const delEvent = (eid) => { if (askEv !== eid) { setAskEv(eid); return; } setAskEv(null); x.events = x.events.filter((e) => e.id !== eid); E.recomputeHOStatus(x); E.commit(); reset(); };
   const setStatus = (st) => { E.setHOStatus(x.id, st, false); reset(); };
 
   return (
@@ -162,7 +164,7 @@ function OpenHO({ args: [id, presetType] }) {
             {evs.map((e) => (
               <li key={e.id} className={E.RESP_EV.includes(e.type) ? "resp" : e.type === "reject" ? "bad" : "mine"}>
                 <div className="h"><b>{E.evLabel(e.type)}</b> · {e.at} ({E.wd(e.at)}){" "}
-                  <button className="ico-btn del" onClick={() => delEvent(e.id)} title="삭제" aria-label="삭제"><Raw html={E.ICO_DEL} style={{ display: "contents" }} /></button>
+                  <button className={"ico-btn del" + (askEv === e.id ? " on" : "")} onClick={() => delEvent(e.id)} onMouseLeave={() => askEv === e.id && setAskEv(null)} title={askEv === e.id ? "한 번 더 누르면 삭제" : "삭제"} aria-label="삭제"><Raw html={E.ICO_DEL} style={{ display: "contents" }} /></button>
                 </div>
                 {e.text ? <div className="x">{e.text}</div> : null}
               </li>

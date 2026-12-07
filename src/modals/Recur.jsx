@@ -45,7 +45,7 @@ function RecurForm({ id }) {
     if (id) Object.assign(r, v); else S.recurring.push(Object.assign({ id: E.uid("r"), history: [], lastDone: "" }, v));
     E.commit();
   };
-  const buttons = (id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("정기 업무를 삭제할까?")) { S.recurring = S.recurring.filter((x) => x.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
+  const buttons = (id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.recurring = S.recurring.filter((x) => x.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: () => form.submit(onSave) }]);
   return (
     <Modal title={id ? "정기 업무" : "정기 업무 추가"} wide buttons={buttons} bodyRef={bodyRef}>

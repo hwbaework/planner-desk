@@ -50,7 +50,7 @@ function EditData({ args: [id, preset] }) {
     else { const n = Object.assign({ id: E.uid("da"), log: [] }, v); S.datas.push(n); setTimeout(() => E.openData(n.id), 0); }
     E.commit();
   };
-  const del = { l: "삭제", cls: "danger left", fn: () => { if (confirm("데이터 항목을 삭제할까?")) { S.datas = S.datas.filter((d) => d.id !== id); E.commit(); closeModal(); E.toast("삭제했어", true); } } };
+  const del = { l: "삭제", cls: "danger left", twice: true, fn: () => { { S.datas = S.datas.filter((d) => d.id !== id); E.commit(); closeModal(); E.toast("삭제했어", true); } } };
   return <FormModal title={id ? "데이터 항목 편집" : "데이터 항목 추가"} fields={E.dataFields(x)} obj={x} onSave={onSave} extraBtns={id ? [del] : []} />;
 }
 
@@ -61,6 +61,7 @@ function OpenData({ args: [id] }) {
   // 진행 기록 입력칸 (오프라인판은 기록·상태 변경 뒤 창을 다시 열어 처음 상태로 돌림)
   const blank = () => ({ type: E.DATA_LOG[0], at: E.today(), text: "", noteId: "" });
   const [lg, setLg] = useState(blank);
+  const [askLog, setAskLog] = useState(null);
   const reset = () => setLg(blank());
   useEffect(() => { if (!x) closeModal(); }, []);
   if (!x) return null;
@@ -77,7 +78,8 @@ function OpenData({ args: [id] }) {
     if (x.status === "협의 전" && ["회의", "메일", "전화", "공문"].includes(type)) x.status = "협의 중";
     E.commit(); reset(); E.toast("진행 기록 추가");
   };
-  const delLog = (lid) => { if (!confirm("이 기록을 지울까?")) return; x.log = x.log.filter((l) => l.id !== lid); E.commit(); reset(); };
+  // 기록 지우기: 두 번 눌러야 (처음엔 빨갛게만)
+  const delLog = (lid) => { if (askLog !== lid) { setAskLog(lid); return; } setAskLog(null); x.log = x.log.filter((l) => l.id !== lid); E.commit(); reset(); };
   const received = () => {
     x.lastReceivedAt = E.today(); if (["합의", "협의 중", "협의 전"].includes(x.status)) x.status = "수신 중";
     x.log.push({ id: E.uid("l"), at: E.today(), ts: new Date().toISOString(), type: "수신", text: "데이터 수신 확인" }); E.commit(); reset();
@@ -134,7 +136,7 @@ function OpenData({ args: [id] }) {
               return (
                 <li key={e.id} className={e.type === "수신" ? "resp" : e.type === "회의" ? "mine" : ""}>
                   <div className="h"><b>{e.type || "기록"}</b> · {e.at} ({E.wd(e.at)}){" "}
-                    <button className="ico-btn del" onClick={() => delLog(e.id)} title="삭제" aria-label="삭제"><Raw html={E.ICO_DEL} style={{ display: "contents" }} /></button>
+                    <button className={"ico-btn del" + (askLog === e.id ? " on" : "")} onClick={() => delLog(e.id)} onMouseLeave={() => askLog === e.id && setAskLog(null)} title={askLog === e.id ? "한 번 더 누르면 삭제" : "삭제"} aria-label="삭제"><Raw html={E.ICO_DEL} style={{ display: "contents" }} /></button>
                   </div>
                   {e.text ? <div className="x">{e.text}</div> : null}
                   {n ? <div className="small"><a href="#" onClick={(ev) => { ev.preventDefault(); closeModal(); S.ui.noteId = n.id; E.selTab("notes"); }}>회의록: {n.title || n.date}</a></div> : null}

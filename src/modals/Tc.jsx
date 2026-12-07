@@ -51,7 +51,7 @@ function EditTC({ id, preset }) {
     E.commit();
   };
   const extraBtns = id ? [
-    { l: "삭제", cls: "danger left", fn: () => { if (confirm("테스트 케이스를 삭제할까?")) { S.tcs = S.tcs.filter((x) => x.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } },
+    { l: "삭제", cls: "danger left", twice: true, fn: () => { { S.tcs = S.tcs.filter((x) => x.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } },
     ...(["Fail", "Block"].includes(c.result) && !c.hoId ? [{ l: "결함 전달", cls: "left", fn: () => { E.closeModal(); E.tcDefect(c.id); } }] : []),
   ] : [];
   return <OpenForm title={id ? `테스트 케이스 · ${c.code}` : "테스트 케이스 추가"} fields={fields} obj={c} onSave={onSave} extraBtns={extraBtns} />;

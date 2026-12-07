@@ -190,7 +190,7 @@ function TaskForm({ id, preset }) {
   // 다음 단계 버튼: "다음 →" 하나 (어디로 가는지는 마우스를 올리면)
   const nextName = id ? E.flowNextName("task", x) : "";
   const nextLabel = nextName ? "다음 →" : "완료됨";
-  const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("업무를 삭제할까?")) { S.tasks = S.tasks.filter((t) => t.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
+  const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.tasks = S.tasks.filter((t) => t.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }])
     // 저장 옆: 저장하고 다음 단계로 (진행 기록 칸에는 "+ 추가"만 둠)
     .concat(id && nextName ? [{ l: nextLabel, title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);

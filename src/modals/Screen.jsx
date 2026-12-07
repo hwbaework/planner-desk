@@ -40,10 +40,10 @@ function EditScreen({ id }) {
     }
     E.commit();
   };
-  const del = () => { if (confirm("화면을 삭제할까?")) { S.screens = S.screens.filter((x) => x.id !== id); S.wbs.forEach((x) => { if (x.screenIds) x.screenIds = x.screenIds.filter((y) => y !== id); }); E.commit(); E.closeModal(); E.toast("삭제했어", true); } };
+  const del = () => { { S.screens = S.screens.filter((x) => x.id !== id); S.wbs.forEach((x) => { if (x.screenIds) x.screenIds = x.screenIds.filter((y) => y !== id); }); E.commit(); E.closeModal(); E.toast("삭제했어", true); } };
   return (
     <OpenForm title={id ? "화면" : "화면 추가"} fields={fields} obj={s} onSave={onSave}
-      extraBtns={id ? [{ l: "삭제", cls: "danger left", fn: del }] : []} />
+      extraBtns={id ? [{ l: "삭제", cls: "danger left", twice: true, fn: del }] : []} />
   );
 }
 

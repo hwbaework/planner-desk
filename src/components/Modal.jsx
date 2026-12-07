@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useModal } from "../lib/modal.js";
 import * as E from "../legacy/engine.js";
 import { Icon } from "./ui.jsx";
@@ -14,12 +14,15 @@ export function ModalHost() {
 // 창 틀: 오프라인판 openModal 과 같은 마크업·동작
 //  - buttons: [{ l: "이름", cls: "primary" | "danger" | "left …", fn }]  ("left"가 붙은 버튼은 왼쪽, 나머지는 오른쪽)
 //  - Esc · × · 바깥 클릭 · 취소: 입력값이 열 때와 다르면 한 번 알리고, 한 번 더 하면 닫음 (data-nosnap 안의 칸은 빼고)
+//  - twice: 지우기처럼 되돌리기 어려운 버튼. 처음 누르면 글이 "한 번 더 누르면 삭제"(또는 ask)로 바뀌고 한 번 더 눌러야 실행 (confirm 창 대신)
 //  - Ctrl+Enter: primary 버튼
 //  - dirty: 입력칸 말고도 고친 게 있으면 true (예: 업무 창 기록) → 닫을 때 같은 방식으로 한 번 알림
 //  - side: 가운데 팝업 대신 오른쪽 옆 패널로 (이미 있는 업무·이슈를 열어 볼 때. 새로 만들기·설정은 팝업 그대로)
 export function Modal({ title, wide = false, side = false, buttons = [], children, bodyRef, dirty = false }) {
   const body = useRef(null), snap = useRef(null), warned = useRef(false);
   const ref = bodyRef || body;
+  const [armed, setArmed] = useState(-1);
+  const press = (b, i) => { if (b.close) return tryClose(); if (b.twice && armed !== i) { setArmed(i); return; } setArmed(-1); b.fn(); };
   const values = () => [...(ref.current?.querySelectorAll("input, textarea, select") || [])].filter((el) => !el.closest("[data-nosnap]")).map((el) => (el.type === "checkbox" ? el.checked : el.value)).join("");
   const tryClose = () => {
     // 브라우저 확인 창 대신: 고친 내용이 있으면 처음엔 알리기만 하고, 한 번 더 닫으면 닫음
@@ -59,7 +62,7 @@ export function Modal({ title, wide = false, side = false, buttons = [], childre
               <span key={i} style={{ display: "contents" }}>
                 {!isLeft(b) && i > 0 && isLeft(buttons[i - 1]) && <span style={{ flex: 1 }} />}
                 <button className={"btn " + (b.cls || "").replace(/\bleft\b/, "")} title={/primary/.test(b.cls || "") ? "Ctrl+Enter" : undefined}
-                  onClick={b.close ? tryClose : b.fn} title={b.title}>{b.l}</button>
+                  onClick={() => press(b, i)} onMouseLeave={() => armed === i && setArmed(-1)} title={b.title}>{armed === i ? b.ask || "한 번 더 누르면 삭제" : b.l}</button>
               </span>
             ))}
           </div>

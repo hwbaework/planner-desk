@@ -107,7 +107,7 @@ function RiskForm({ id, preset }) {
     E.commit();
   });
   const extraBtns = id ? [
-    { l: "삭제", cls: "danger left", fn: () => { if (confirm("삭제할까?")) { S.risks = S.risks.filter((x) => x.id !== id); E.commit(); closeModal(); E.toast("삭제했어", true); } } },
+    { l: "삭제", cls: "danger left", twice: true, fn: () => { { S.risks = S.risks.filter((x) => x.id !== id); E.commit(); closeModal(); E.toast("삭제했어", true); } } },
     // 오프라인판 formSaveThen: 먼저 저장해서 창이 닫혔을 때만 다음 동작
     ...(E.riskTask(r) ? [] : [{ l: "업무로 넘기기 →", cls: "left", fn: () => { if (form.save()) E.riskToTask(id); } }]),
   ] : [];
