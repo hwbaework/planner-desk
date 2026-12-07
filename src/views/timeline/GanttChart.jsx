@@ -120,6 +120,14 @@ function StateCell({ row }) {
   return <span className="gt-who">{r.x[r.K.e] ? "" : "날짜 없음 · "}{r.K.st(r.x)}</span>;
 }
 
+// "+" 칸: 고르는 창 없이 바로 아래에 새 WBS 줄 (프로젝트 줄이면 그 프로젝트 맨 끝). 업무·전달 등 다른 줄에는 없음
+function AddCell({ row }) {
+  const r = ROWS[row.id], w = wbsOf(r);
+  if (!r?.grp && !w?.code) return null;
+  return <button className="gt-add" title="하위 작업 추가" aria-label="하위 작업 추가"
+    onClick={(e) => { e.stopPropagation(); r.grp ? addWbs(r.p.id) : addWbs(w.projectId, w); }}><Icon n="add" /></button>;
+}
+
 // 시작·종료 날짜 칸 (월/일)
 const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "");
 const datesOf = (r) => (r.grp ? [r.p.start, r.p.end] : r.epic ? [r.s, r.e] : [r.K.s ? r.x[r.K.s] : "", r.x[r.K.e]]);
@@ -136,7 +144,7 @@ const columnsOf = (cols) => [
   { id: "from", header: "시작", width: 54, cell: StartCell },
   { id: "to", header: "종료", width: 54, cell: EndCell },
   { id: "state", header: "진척", width: 130, cell: StateCell },
-  { id: "add-task", header: "", width: 40 },   // 간트의 "＋" 칸: 그 줄 아래에 추가
+  { id: "add", header: "", width: 40, cell: AddCell },   // "+" 칸: 프로젝트·WBS 줄에만 (업무 등은 업무 관리에서 추가)
 ];
 const gridW = (cols) => 300 + cols.length * CF_W + 90 + 54 + 54 + 130 + 40;
 
@@ -204,14 +212,7 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [] }) {
     api.intercept("add-link", () => false);
     api.intercept("show-editor", () => false);
     api.intercept("delete-task", () => false);
-    // "＋" 칸: 고르는 창 없이 바로 아래에 새 WBS 줄 (프로젝트 줄이면 그 프로젝트 맨 끝). 업무 등 다른 줄은 그 종류 새로 만들기
-    api.intercept("add-task", (ev) => {
-      const r = ROWS[ev.target], w = wbsOf(r);
-      if (r?.grp) addWbs(r.p.id);
-      else if (w?.code) addWbs(w.projectId, w);
-      else if (r && !r.epic) ({ task: () => E.editTask(null, { projectId: r.x.projectId }), data: () => E.editData(), doc: () => E.editDoc(null, r.x.phase), ho: () => E.editTask(null, { projectId: r.x.projectId }) })[r.kind]?.();
-      return false;
-    });
+    api.intercept("add-task", () => false);   // 추가는 우리 "+" 칸(AddCell)만
     // 줄 끌어 옮기기: WBS 줄끼리만, 끝났을 때 번호 순서를 바꾸고 화면은 우리 데이터로 다시 그림
     api.intercept("move-task", (ev) => {
       const a = wbsOf(ROWS[ev.id]), b = wbsOf(ROWS[ev.target]);
@@ -234,9 +235,11 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [] }) {
     const r = ROWS[id];
     if (r && !r.grp && !r.epic) OPEN[r.kind](r.x);
   };
-  // 오늘이 든 칸(일 보기는 그 날, 월 보기는 그 주, 년 보기는 그 달)과 주말·공휴일 칸에 색
+  // 오늘이 든 칸(일·주 보기는 그 날, 월 보기는 그 주)과 주말·공휴일 칸에 옅은 회색.
+  // 년·전체 보기(달 칸)는 칠하지 않음 — 달 하나가 화면 대부분이라 전체가 칠해져 보임
   const mark = (d, unit) => {
-    const next = new Date(d); if (unit === "day") next.setDate(d.getDate() + 1); else if (unit === "week") next.setDate(d.getDate() + 7); else next.setMonth(d.getMonth() + 1);
+    if (unit !== "day" && unit !== "week") return "";
+    const next = new Date(d); if (unit === "day") next.setDate(d.getDate() + 1); else next.setDate(d.getDate() + 7);
     const now = day(today);
     if (now >= d && now < next) return "gt-now";
     return unit === "day" && (d.getDay() === 0 || d.getDay() === 6 || E.holidayName(E.fmtD(d))) ? "wx-weekend" : "";

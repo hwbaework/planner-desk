@@ -1,7 +1,11 @@
 /* 타임라인 간트 (SVAR React Gantt) — 색·글자를 앱 테마에 맞춤 */
 .gt-box { height: calc(100vh - 250px); min-height: 380px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
 /* 막대 모양: 모서리와 글자 */
-.gt-box .wx-bar { border-radius: 6px; font-size: 12px; font-weight: 600; }
+.gt-box .wx-bar { border-radius: 6px; font-size: 12px; font-weight: 600; overflow: visible; }
+/* 막대 이름은 막대 오른쪽 바깥에 (짧은 막대에서 "1…"처럼 잘리지 않게). 묶음 막대는 이름 없이(왼쪽 표에 있음) */
+.gt-box .wx-bar:not(.wx-summary) .wx-content { position: absolute; left: 100%; top: 0; margin-left: 6px; width: auto; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; text-align: left; }
+.gt-box .wx-bar.wx-summary .wx-content { display: none; }
+.gt-box .wx-bar .wx-progress-marker { display: none; }
 .gt-box .wx-bar.wx-milestone { border-radius: 2px; }
 .gt-box .wx-willow-theme { height: 100%; --wx-font-family: inherit; --wx-font-size: 13px; }
 
@@ -29,7 +33,9 @@
 
 /* 쓰지 않는 것: 작업 연결 점·선 */
 .gt-box .wx-link { display: none !important; }
-.gt-box .gt-now { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+/* 머리줄 눈금 글자는 한 줄로 (칸이 좁으면 잘림, 줄바꿈 안 함) */
+.gt-box .wx-scale .wx-cell, .gt-box .wx-row > .wx-cell > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gt-box .gt-now { background: color-mix(in oklab, var(--text) 6%, transparent); }   /* 오늘: 옅은 회색 (빨강은 지연에만) */
 
 /* WBS: 사업 기간 설정(누르는 글자), 화면 상태 고르기, 컬럼 이름 칩 */
 .gt-set { cursor: pointer; text-decoration: underline dotted; }
@@ -37,7 +43,7 @@
 .gt-box select.scr-st { height: 24px; padding: 0 4px; font-size: 12px; }
 .gt-col { display: inline-flex; align-items: center; gap: 2px; }
 .gt-col-inp { width: 90px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; font: inherit; }
-/* "＋" 칸: 간트 아이콘 글꼴을 불러오지 않으므로 글자로 그린다 */
-.gt-box .wxi-plus { font-style: normal; cursor: pointer; color: var(--dim); }
-.gt-box .wxi-plus::before { content: "＋"; font-family: inherit; }
-.gt-box .wxi-plus:hover { color: var(--accent); }
+/* "+" 칸 (AddCell): 프로젝트·WBS 줄에만, Lucide plus */
+.gt-box .gt-add { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--dim); cursor: pointer; }
+.gt-box .gt-add:hover { background: var(--sub); color: var(--text); }
+.gt-box .gt-add svg { width: 14px; height: 14px; margin: 0; }
