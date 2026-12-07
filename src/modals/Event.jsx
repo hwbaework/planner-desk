@@ -3,6 +3,7 @@ import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { useForm, FormBody, isWide, formButtons, Run } from "./kit/form.jsx";
+import { stLabel } from "../components/ui.jsx";
 
 // 일정 (오프라인판 editEvent) · 타임라인에 추가 고르기 (오프라인판 tlAdd)
 export const opens = ["editEvent", "tlAdd"];
@@ -25,24 +26,30 @@ export function syncEventTask(S, ev) {
     t = { id: E.uid("t"), status: "진행중", priority: "mid", stage: "", owner: "", memo: [ev.location, ev.memo].filter(Boolean).join("\n") };
     S.tasks.push(t); ev.taskId = t.id; E.logTask(t, "comment", `캘린더 일정(${ev.type || "일정"})에서 추가`);
   }
+  const prev = t.status;
+  if (ev.status) { t.status = ev.status; E.markDone(t, prev); if (prev && prev !== t.status) E.logTask(t, "status", `${prev} → ${t.status}`); }
+  delete ev.status;   // 상태는 업무 쪽에만 둠
   Object.assign(t, { title: ev.title, projectId: ev.projectId, start: ev.start, due, priority: ev.priority || t.priority || "mid", owner: ev.owner ?? t.owner ?? "", eventId: ev.id, updatedAt: at });
 }
 
 function EventForm({ id, date }) {
   const { S } = useStore();
-  const e = id ? S.events.find((x) => x.id === id) : { start: date || E.today(), type: "회의", priority: "mid", projectId: S.ui.pid !== "all" ? S.ui.pid : E.activeProjects()[0]?.id };
+  const linked = id && S.tasks.find((t) => t.eventId === id);
+  const e = id ? S.events.find((x) => x.id === id) : { status: "진행중", start: date || E.today(), type: "회의", priority: "mid", projectId: S.ui.pid !== "all" ? S.ui.pid : E.activeProjects()[0]?.id };
+  // 업무 창과 같은 순서·이름: 제목 → 프로젝트 → 상태 → 우선순위 → 담당 → 시작일 → 마감일. 일정에만 있는 건 종류·장소
   const fields = [
     { k: "title", l: "일정", t: "text", full: true, req: true, ph: "예: 상황실 플랫폼 시연" },
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
-    { k: "type", l: "구분", t: "select", opts: E.EVENT_TYPES },
+    { k: "status", l: "상태", t: "select", opts: E.TASK_ST.map((x) => [x, stLabel(x)]) },
     { k: "priority", l: "우선순위", t: "select", opts: E.PRI },
     { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장" },
     { k: "start", l: "시작일", t: "date", req: true },
-    { k: "end", l: "종료일", t: "date", hint: "하루 일정이면 비워둬" },
-    { k: "location", l: "장소", t: "text", full: true },
+    { k: "end", l: "마감일", t: "date" },
+    { k: "type", l: "일정 종류", t: "select", opts: E.EVENT_TYPES },
+    { k: "location", l: "장소", t: "text" },
     { k: "memo", l: "메모 (시간·참석자·준비사항)", t: "textarea", side: true },
   ];
-  const form = useForm(fields, e, (v) => {
+  const form = useForm(fields, id ? { ...e, status: linked?.status || "진행중" } : e, (v) => {
     const ev = id ? Object.assign(e, v) : Object.assign({ id: E.uid("ev") }, v);
     if (!id) S.events.push(ev);
     syncEventTask(S, ev);
