@@ -38,15 +38,14 @@ export default function ProjectModal({ args: [id] }) {
   const setLink = (key, k, x) => setLinks((ls) => ls.map((l) => (l.key === key ? { ...l, [k]: x } : l)));
 
   const fields = [
+    // 이름 바로 아래 색. 종료는 아래 버튼(왼쪽 메뉴 "…" 와 같은 동작), 메모는 정보 창에서 맨 아래 길게
     { k: "name", l: "프로젝트명", t: "text", full: true, req: true },
+    { k: "color", l: "색상", t: "select", swatch: true, full: true, opts: E.PROJ_COLORS.map((c, i) => [c, COLOR_NAMES[i]]), v: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] },
     { k: "client", l: "주관사", t: "text" },
     { k: "pm", l: "PM", t: "text" },
     { k: "devLead", l: "개발업체", t: "text" },
     { k: "idPrefix", l: "ID 키", t: "text", ph: "KAN" },
     { k: ["start", "end"], l: "기간", t: "period" },
-    { k: "color", l: "색상", t: "select", swatch: true, opts: E.PROJ_COLORS.map((c, i) => [c, COLOR_NAMES[i]]), v: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] },
-    ...(id ? [{ k: "archived", l: "종료된 프로젝트", t: "check" }] : []),
-    p.memo ? { k: "memo", l: "메모", t: "textarea", full: true } : null,
     // 시스템 접속: 쓰는 사람만. 비어 있으면 버튼 하나, 한 줄에 이름·주소·아이디·비밀번호
     !id ? null : !links.length ? { k: "_ln", l: "", t: "raw", full: true, html: <button type="button" className="btn sm ghost" onClick={() => setLinks((ls) => [...ls, row({ name: "", url: "", user: "", pass: "", memo: "" })])}><Icon n="add" />시스템 접속</button> } :
     { k: "_ln", l: "시스템 접속", t: "raw", full: true,
@@ -65,6 +64,7 @@ export default function ProjectModal({ args: [id] }) {
         </div>
       ),
       btn: <span className="raw-btns"><button className="btn sm ghost" onClick={() => setLinks((ls) => [...ls, row({ name: "", url: "", user: "", pass: "", memo: "" })])}><Icon n="add" />추가</button></span> },
+    id ? { k: "memo", l: "메모", t: "textarea", full: true, cls: "memo-long" } : null,
   ].filter(Boolean);
 
   const form = useForm(fields, p, (v) => {
@@ -84,6 +84,9 @@ export default function ProjectModal({ args: [id] }) {
   const extraBtns = id ? [{ l: ask ? "정말 삭제? (관련 데이터 모두)" : "삭제", cls: "danger left", fn: () => {
     if (!ask) { setAsk(true); E.toast(`「${p.name}」와 업무·일정·산출물·WBS·메모까지 모두 지워져. 되돌릴 수 없으니 한 번 더 누르면 삭제`); return; }
     closeModal(); deleteProject(id);
+  } }, { l: p.archived ? "종료 풀기" : "종료", cls: "left", fn: () => {
+    p.archived = !p.archived; if (p.archived && S.ui.pid === id) S.ui.pid = "all";
+    if (form.save()) E.toast(p.archived ? `「${p.name}」 종료` : `「${p.name}」 종료 풀기`);   // 고친 칸도 같이 저장
   } }] : [];
 
   return (

@@ -43,8 +43,8 @@ export function Modal({ title, wide = false, side = false, buttons = [], childre
   });
   const isLeft = (b) => /\bleft\b/.test(b.cls || "");
   return (
-    <div className={"modal-bg open" + (side ? " side" : "")} onMouseDown={(e) => { if (e.target === e.currentTarget) tryClose(); }}>
-      <div className={"modal" + (side ? " side" : wide ? " wide" : "")}>
+    <div className={"modal-bg open" + (side ? " sheet" : "")} onMouseDown={(e) => { if (e.target === e.currentTarget) tryClose(); }}>
+      <div className={"modal" + (side ? " sheet" : wide ? " wide" : "")}>
         <div className="modal-h">
           <h2>{title}</h2>
           <button className="btn ghost icon" onClick={tryClose} title="닫기 (Esc)">

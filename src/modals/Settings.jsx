@@ -1,6 +1,7 @@
 import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { Avatar, Icon } from "../components/ui.jsx";
+import { addFlowStep, delFlowStep, moveFlowStep } from "../lib/step.js";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { exportOffline } from "../lib/offlineExport.js";
@@ -28,34 +29,18 @@ function DataInfo({ S }) {
 // 업무 흐름 단계는 모두가 같이 쓰는 값이라 관리자만 고침.
 // 업무 흐름 단계: 협의·기획·개발·완료는 고정, 그 사이에 단계를 추가·삭제(삭제는 두 번 눌러야). 바로 저장
 function FlowSteps() {
-  const { S } = useStore();
+  useStore();
   const steps = E.flowSteps();
   const [name, setName] = useState("");
   const [ask, setAsk] = useState("");
   const [pick, setAfter] = useState("");
   const after = steps.slice(0, -1).includes(pick) ? pick : steps[steps.length - 2];
-  const save = (st) => { S.settings.flowSteps = st; E.commit(); };
-  const add = () => {
-    const n = name.trim();
-    if (!n) return;
-    if (steps.includes(n)) { E.toast("이미 있는 단계"); return; }
-    // 고른 단계 다음에 넣음(처음엔 완료 바로 앞). 넣은 뒤에도 끌어서 옮길 수 있음
-    const st = [...steps], i = st.indexOf(after);
-    st.splice(i < 0 || i >= st.length - 1 ? st.length - 1 : i + 1, 0, n); save(st); setName(""); setAfter(n);
-  };
+  // 고른 단계 다음에 넣음(처음엔 완료 바로 앞). 넣은 뒤에도 끌어서 옮길 수 있음
+  const add = () => { const n = name.trim(); if (addFlowStep(n, after)) { setName(""); setAfter(n); } };
   // 추가한 단계는 끌어서 순서를 옮김: 놓은 단계 앞에(협의 앞은 안 되고 그 다음으로)
   const [drag, setDrag] = useState("");
-  const drop = (to) => {
-    if (!drag || drag === to) return setDrag("");
-    const st = steps.filter((x) => x !== drag);
-    st.splice(Math.max(1, st.indexOf(to)), 0, drag); save(st); setDrag("");
-  };
-  const del = (s) => {
-    if (ask !== s) { setAsk(s); return; }
-    const n = S.tasks.filter((t) => t.stage === s && t.status !== "완료").length;
-    if (n) { E.toast(`이 단계에 진행 중인 업무 ${n}건이 있어 지울 수 없음`); setAsk(""); return; }
-    save(steps.filter((x) => x !== s)); setAsk("");
-  };
+  const drop = (to) => { moveFlowStep(drag, to); setDrag(""); };
+  const del = (s) => { if (ask !== s) { setAsk(s); return; } delFlowStep(s); setAsk(""); };
   return (
     <div className="flow-steps">
       <div className="flow-row">

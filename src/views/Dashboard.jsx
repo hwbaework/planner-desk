@@ -234,7 +234,7 @@ const charts = import("./dashboard/StatusCharts.jsx");
 const StatDonut = lazy(() => charts.then((m) => ({ default: m.StatDonut })));
 const TypeBars = lazy(() => charts.then((m) => ({ default: m.TypeBars })));
 
-// 업무는 화면에서 고르는 "단계" 그대로 나눈다 (진행 중 · 협의(회의) · 기획 · 개발 · 완료(제출), 추가한 단계가 쓰이면 그것도)
+// 업무는 화면에서 고르는 "단계" 그대로 나눈다 = 보드 칸과 같은 이름 (일반 업무 · 설정의 흐름 단계 전부 · 완료(제출))
 const taskParts = (ts) => {
   const opts = stepOpts(), n = (k) => ts.filter((x) => stepOf(x) === k).length;
   const extra = [...new Set(ts.map(stepOf))].filter((s) => !opts.some(([k]) => k === s));

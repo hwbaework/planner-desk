@@ -2037,7 +2037,8 @@ function flowMove(kind, id, target) {
   for (let n = 0; n < 10; n++) {
     [kind, id] = locate(kind, id);
     const cur = flowOf(kind, id); if (cur === target) return [kind, id];
-    if (target === -1) {   // 일반 업무로: 단계만 뺌 (업무만)
+    if (target === -1) {   // 일반 업무로: 단계만 뺌 (업무만). 개발 쪽(전달)이면 전달을 거두고 업무로 되돌린 뒤 단계를 뺌
+      if (kind === "ho") { [kind, id] = hoBack(S.handoffs.find((x) => x.id === id), FL[0]); if (kind !== "task") { commit(); return [kind, id]; } }
       if (kind !== "task") { toast("일반 업무로는 업무만 옮길 수 있어"); return [kind, id]; }
       const t = S.tasks.find((x) => x.id === id); t.stage = ""; if (t.status === "완료") t.status = "진행중";
       t.updatedAt = new Date().toISOString(); commit(); toast("일반 업무로"); return [kind, id];

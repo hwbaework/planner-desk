@@ -48,7 +48,7 @@ export function useForm(fields, obj, onSave) {
     // fold: 비어 있으면 "＋ 이름" 버튼만, 누르거나 내용이 있으면 칸이 보임
     if (f.fold && !v && !opened[f.k]) return <div key={f.k} className="full"><button type="button" className="btn sm ghost" onClick={() => setOpened((o) => ({ ...o, [f.k]: 1 }))}><Icon n="add" />{f.l}</button></div>;
     let input;
-    if (f.t === "textarea") input = <textarea data-k={f.k} placeholder={f.ph || ""} value={v} onChange={(e) => set(f.k, e.target.value)} />;
+    if (f.t === "textarea") input = <textarea data-k={f.k} className={f.cls} placeholder={f.ph || ""} value={v} onChange={(e) => set(f.k, e.target.value)} />;
     // swatch: 색 고르기를 색 동그라미로 (프로젝트 색). 값·저장은 select 와 같음
     else if (f.t === "select" && f.swatch) input = (
       <div className="swatches" role="radiogroup">

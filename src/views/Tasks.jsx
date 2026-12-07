@@ -1,6 +1,8 @@
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { stepOf, stepOpts, setStep } from "../lib/step.js";
+import { useState } from "react";
+import { stepOf, stepOpts, setStep, addFlowStep, delFlowStep } from "../lib/step.js";
+import { useMe } from "../components/Users.jsx";
 import { PageHead, TypeIcon, Raw, IconBtn, stLabel, stageLabel, Avatar, Icon } from "../components/ui.jsx";
 
 // 오프라인판 renderTasks (업무 · 정기 업무). 업무 창·정기 업무 창·CSV 가져오기는 오프라인판 창 그대로
@@ -99,10 +101,26 @@ function workOpen(w) {
 const dragData = (e) => e.dataTransfer.getData("text/plain").split(":");
 
 // ── 단계 보드 (오프라인판 flowBoard) ──
-function FlowBoard({ list, pid }) {
-  const FL = E.flowSteps(), cols = [[-2, "정기 업무"], [-1, "일반 업무"], ...FL.map((l, i) => [i, stageLabel(l)])], t = E.today();
+// 관리자는 보드에서 바로 단계를 추가(맨 끝 칸)·삭제(추가한 단계 칸 머리 x, 두 번 눌러야). 설정 창과 같은 규칙(step.js)
+function StepAdd() {
+  const [name, setName] = useState("");
+  const add = () => { if (addFlowStep(name)) setName(""); };
   return (
-    <div className="board flow-board" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(118px, 1fr))` }}>
+    <div className="col col-add">
+      <div className="col-h"><b>단계 추가</b></div>
+      <input type="text" value={name} placeholder="단계 이름" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+      <button className="add" onClick={add}><Icon n="add" />추가</button>
+    </div>
+  );
+}
+
+function FlowBoard({ list, pid }) {
+  const admin = !!useMe()?.admin;
+  const [ask, setAsk] = useState("");
+  const FL = E.flowSteps(), cols = [[-2, "정기 업무"], [-1, "일반 업무"], ...FL.map((l, i) => [i, stageLabel(l)])], t = E.today();
+  const delStep = (s) => { if (ask !== s) { setAsk(s); return; } delFlowStep(s); setAsk(""); };
+  return (
+    <div className="board flow-board" style={{ gridTemplateColumns: `repeat(${cols.length + (admin ? 1 : 0)}, minmax(118px, 1fr))` }}>
       {cols.map(([i, l]) => {
         const last = FL.length - 1, colOf = (w) => (E.workDone(w) ? last : w.flow);
         let items = i === -2 ? [] : E.boardSort(list.filter((w) => (i === -1 ? w.flow < 0 && w.open : colOf(w) === i)));
@@ -113,7 +131,11 @@ function FlowBoard({ list, pid }) {
             onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("drop-to"); }}
             onDragLeave={(e) => e.currentTarget.classList.remove("drop-to")}
             onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove("drop-to"); const d = dragData(e); if (d.length === 2) E.flowMove(d[0], d[1], i); }}>
-            <div className="col-h"><b>{l}</b> <span className="muted small">{items.length + recs.length}</span></div>
+            <div className="col-h"><b>{l}</b> <span className="muted small">{items.length + recs.length}</span>
+              {admin && i >= 0 && !E.FLOW_FIXED.includes(FL[i])
+                ? <button className={"col-del" + (ask === FL[i] ? " on" : "")} title={ask === FL[i] ? "한 번 더 누르면 단계 삭제" : "단계 삭제"} onClick={() => delStep(FL[i])} onMouseLeave={() => ask === FL[i] && setAsk("")}><Icon n="close" /></button>
+                : null}
+            </div>
             {items.map((w) => {
               const x = w.x, late = w.open && w.due && w.due < t, icon = E.stageIcon(w);
               return (
@@ -152,10 +174,11 @@ function FlowBoard({ list, pid }) {
               );
             })}
             {i === -2 ? <button className="add" onClick={() => E.editTask(null, { kind: "recur" })}><Icon n="add" />추가</button> : null}
-            {i === -1 || (i >= 0 && i < FL.indexOf("개발") + 1) ? <button className="add" onClick={() => E.editTask(null, { stage: i === -1 ? "" : FL[i] })}><Icon n="add" />추가</button> : null}
+            {i === -1 || (i >= 0 && i < FL.length - 1) ? <button className="add" onClick={() => E.editTask(null, { stage: i === -1 ? "" : FL[i] })}><Icon n="add" />추가</button> : null}
           </div>
         );
       })}
+      {admin ? <StepAdd /> : null}
     </div>
   );
 }
