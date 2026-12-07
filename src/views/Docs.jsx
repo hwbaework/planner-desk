@@ -80,14 +80,14 @@ function addTemplateDocs(pid) {
   }));
   return n;
 }
-// 위쪽 버튼: 방법론 적용(빠진 것 채우기) · 초기화(이 프로젝트 산출물을 지우고 방법론 목록으로 다시, 두 번 눌러야 함)
+// 위쪽 버튼: 방법론 적용(빠진 것 채우기) · 초기화(이 프로젝트 산출물을 모두 지워 빈 상태로, 두 번 눌러야 함. 지운 것은 관리자 휴지통에)
 function DocTools({ pid }) {
   const [ask, setAsk] = useState(false);
   const apply = () => { const n = addTemplateDocs(pid); E.commit(); E.toast(n ? `방법론 산출물 ${n}개 넣었어` : "빠진 산출물 없음"); };
   const reset = () => {
     if (!ask) { setAsk(true); setTimeout(() => setAsk(false), 3000); return; }
     setAsk(false);
-    E.S.docs = E.S.docs.filter((d) => d.projectId !== pid); addTemplateDocs(pid); E.commit(); E.toast("초기화했어", true);
+    E.S.docs = E.S.docs.filter((d) => d.projectId !== pid); E.commit(); E.toast("초기화했어", true);
   };
   return <><button className="btn" onClick={apply}>방법론 적용</button><button className={`btn${ask ? " danger" : ""}`} onClick={reset}>{ask ? "한 번 더 누르면 초기화" : "초기화"}</button></>;
 }
