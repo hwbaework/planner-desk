@@ -131,6 +131,9 @@ function TaskForm({ id, preset }) {
   const [tlLink, setTlLink] = useState("");
   const [tlText, setTlText] = useState("");
   const [editing, setEditing] = useState(null);
+  // 기록은 창 안에서만 고치고(추가·수정·삭제) 저장을 눌러야 업무에 들어감. 취소하면 열 때 그대로
+  const [log, setLog] = useState(() => (x.log || []).map((e) => ({ ...e })));
+  const logDirty = JSON.stringify(log) !== JSON.stringify(x.log || []);
   const tlExtra = () => { const to = tlTo.trim(), link = tlLink.trim(); return Object.assign({}, to ? { to } : {}, link ? { link } : {}); };
 
   const onSave = (v) => {
@@ -155,6 +158,7 @@ function TaskForm({ id, preset }) {
     v.updatedAt = new Date().toISOString();
     const pend = tlText.trim();
     if (id) {
+      x.log = log;
       const prev = x.status, chg = [["owner", "담당"], ["due", "마감"], ["link", "링크"], ["stage", "단계"]].filter(([k]) => k in v && (x[k] || "") !== (v[k] || "")).map(([k, l]) => `${l}: ${x[k] || "없음"} → ${v[k] || "없음"}`);
       if (chg.length) E.logTask(x, "status", chg.join(" · "));
       Object.assign(x, v); E.markDone(x, prev); if (prev !== x.status) E.logTask(x, "status", `${prev} → ${x.status}`); if (pend) E.logTask(x, "comment", pend, tlAt || E.today(), tlExtra());
@@ -170,15 +174,15 @@ function TaskForm({ id, preset }) {
   const toggleLogPane = () => { S.ui.logOpen = logFolded ? 1 : 0; E.persistUI(); bump(); };
   const addTaskLog = () => {
     const text = tlText.trim(); if (!text) { E.toast("내용을 적어줘"); return; }
-    E.logTask(x, "comment", text, tlAt || E.today(), tlExtra()); x.updatedAt = new Date().toISOString(); E.persist();
-    setTlText(""); setTlLink(""); setEditing(null); bump(); E.toast("기록했어");
+    const tmp = { log: [...log] }; E.logTask(tmp, "comment", text, tlAt || E.today(), tlExtra()); setLog(tmp.log);
+    if (logFolded) toggleLogPane();   // 접혀 있으면 펴서 방금 적은 줄이 보이게
+    setTlText(""); setTlLink(""); setEditing(null);
   };
-  const delTaskLog = (lid) => { x.log = (x.log || []).filter((e) => e.id !== lid); E.persist(); setEditing(null); bump(); };
+  const delTaskLog = (lid) => { setLog((l) => l.filter((e) => e.id !== lid)); setEditing(null); };
   const saveTaskLog = (lid, at, text) => {
-    const e = (x.log || []).find((z) => z.id === lid); if (!e) return;
+    if (!log.some((z) => z.id === lid)) return;
     const tx = text.trim(); if (!tx) { E.toast("내용을 적어줘"); return; }
-    e.text = tx; e.at = at || e.at; x.updatedAt = new Date().toISOString(); E.persist();
-    setEditing(null); bump(); E.toast("수정했어");
+    setLog((l) => l.map((e) => (e.id === lid ? { ...e, text: tx, at: at || e.at } : e))); setEditing(null);
   };
 
   const risk = x.riskId && S.risks.find((r) => r.id === x.riskId);
@@ -192,7 +196,7 @@ function TaskForm({ id, preset }) {
     .concat(id && nextName ? [{ l: nextLabel, title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
 
   return (
-    <Modal title={id ? "업무·일정" : "업무·일정 추가"} wide buttons={buttons} bodyRef={bodyRef}>
+    <Modal title={id ? "업무·일정" : "업무·일정 추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={logDirty}>
       <div className={`form-split log-split three ${logFolded ? "folded" : ""}`} id="fForm">
         <div className="fs-main">
           <div className="form">{fields.filter((f) => !f.side).map((f) => form.cell(f))}</div>
@@ -213,7 +217,7 @@ function TaskForm({ id, preset }) {
         <div className="fs-mid">{side.map((f) => form.cell(f, true))}</div>
         <div className="fs-side log-side">
           <div className="sec-t log-h"><span className="log-t">기록</span>{id ? <FoldIcon folded={logFolded} onClick={toggleLogPane} /> : null}</div>
-          {id ? <ul className="tl" id="taskLog"><TaskLog x={x} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></ul> : <div className="muted small">저장하면 여기에 쌓여</div>}
+          {id ? <ul className="tl" id="taskLog"><TaskLog x={{ ...x, log }} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></ul> : <div className="muted small">저장하면 여기에 쌓여</div>}
         </div>
       </div>
     </Modal>

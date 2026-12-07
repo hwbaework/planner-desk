@@ -15,14 +15,15 @@ export function ModalHost() {
 //  - buttons: [{ l: "이름", cls: "primary" | "danger" | "left …", fn }]  ("left"가 붙은 버튼은 왼쪽, 나머지는 오른쪽)
 //  - Esc · × · 바깥 클릭 · 취소: 입력값이 열 때와 다르면 한 번 알리고, 한 번 더 하면 닫음 (data-nosnap 안의 칸은 빼고)
 //  - Ctrl+Enter: primary 버튼
+//  - dirty: 입력칸 말고도 고친 게 있으면 true (예: 업무 창 기록) → 닫을 때 같은 방식으로 한 번 알림
 //  - side: 가운데 팝업 대신 오른쪽 옆 패널로 (이미 있는 업무·이슈를 열어 볼 때. 새로 만들기·설정은 팝업 그대로)
-export function Modal({ title, wide = false, side = false, buttons = [], children, bodyRef }) {
+export function Modal({ title, wide = false, side = false, buttons = [], children, bodyRef, dirty = false }) {
   const body = useRef(null), snap = useRef(null), warned = useRef(false);
   const ref = bodyRef || body;
   const values = () => [...(ref.current?.querySelectorAll("input, textarea, select") || [])].filter((el) => !el.closest("[data-nosnap]")).map((el) => (el.type === "checkbox" ? el.checked : el.value)).join("");
   const tryClose = () => {
     // 브라우저 확인 창 대신: 고친 내용이 있으면 처음엔 알리기만 하고, 한 번 더 닫으면 닫음
-    if (snap.current != null && values() !== snap.current && !warned.current) { warned.current = true; E.toast("저장 안 한 내용이 있어. 한 번 더 누르면 저장하지 않고 닫혀"); return; }
+    if ((dirty || (snap.current != null && values() !== snap.current)) && !warned.current) { warned.current = true; E.toast("저장 안 한 내용이 있어. 한 번 더 누르면 저장하지 않고 닫혀"); return; }
     E.closeModal();   // 오프라인판 closeModal: React 창도 닫고, 이 창을 연 앞 창(예: WBS)이 있으면 다시 엶
   };
   // 열 때 한 번만 입력값을 기억 (닫을 때 이것과 다르면 물어봄)
