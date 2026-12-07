@@ -241,6 +241,7 @@ textarea.memo-long { min-height: max(240px, calc(100vh - 680px)); field-sizing: 
 
 /* 업무 보드: 추가한 단계 칸 머리의 삭제 x(마우스 올리면 보임, 한 번 누르면 빨강 → 한 번 더 누르면 삭제), 맨 끝 "단계 추가" 칸 */
 .flow-board .col-h { display: flex; align-items: center; gap: 4px; }
+.flow-board .col-h.col-drag { cursor: grab; }
 .flow-board .col-del { margin-left: auto; display: inline-flex; border: 0; background: none; padding: 2px; border-radius: 4px; color: var(--dim); cursor: pointer; opacity: 0; }
 .flow-board .col-del svg { width: 14px; height: 14px; }
 .flow-board .col:hover .col-del, .flow-board .col-del.on { opacity: 1; }

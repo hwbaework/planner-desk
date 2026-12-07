@@ -1,7 +1,7 @@
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { useState } from "react";
-import { stepOf, stepOpts, setStep, addFlowStep, delFlowStep } from "../lib/step.js";
+import { stepOf, stepOpts, setStep, addFlowStep, delFlowStep, moveFlowStep } from "../lib/step.js";
 import { useMe } from "../components/Users.jsx";
 import { PageHead, TypeIcon, Raw, IconBtn, stLabel, stageLabel, Avatar, Icon } from "../components/ui.jsx";
 
@@ -134,8 +134,17 @@ function FlowBoard({ list, pid }) {
           <div key={i} className="col"
             onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("drop-to"); }}
             onDragLeave={(e) => e.currentTarget.classList.remove("drop-to")}
-            onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove("drop-to"); const d = dragData(e); if (d.length === 2) E.flowMove(d[0], d[1], i); }}>
-            <div className="col-h"><b>{l}</b> <span className="muted small">{items.length + recs.length}</span>
+            onDrop={(e) => {
+              e.preventDefault(); e.currentTarget.classList.remove("drop-to"); const d = dragData(e);
+              if (d[0] === "step") { if (i >= 0) moveFlowStep(d[1], FL[i]); return; }   // 단계 칸 옮기기: 놓은 칸 앞으로
+              if (d.length === 2) E.flowMove(d[0], d[1], i);
+            }}>
+            {/* 추가한 단계는 칸 머리를 끌어서 자리를 옮김 (관리자만) */}
+            <div className={"col-h" + (admin && i >= 0 && !E.FLOW_FIXED.includes(FL[i]) ? " col-drag" : "")}
+              draggable={admin && i >= 0 && !E.FLOW_FIXED.includes(FL[i])}
+              title={admin && i >= 0 && !E.FLOW_FIXED.includes(FL[i]) ? "끌어서 단계 자리 옮기기" : undefined}
+              onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData("text/plain", `step:${FL[i]}`); }}>
+              <b>{l}</b> <span className="muted small">{items.length + recs.length}</span>
               {admin && i >= 0 && !E.FLOW_FIXED.includes(FL[i])
                 ? <button className={"col-del" + (ask === FL[i] ? " on" : "")} title={ask === FL[i] ? "한 번 더 누르면 단계 삭제" : "단계 삭제"} onClick={() => delStep(FL[i])} onMouseLeave={() => ask === FL[i] && setAsk("")}><Icon n="close" /></button>
                 : null}
@@ -150,7 +159,8 @@ function FlowBoard({ list, pid }) {
                   onDragLeave={(e) => e.currentTarget.classList.remove("drop-before")}
                   onDrop={(e) => {
                     e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.remove("drop-before"); e.currentTarget.closest(".col").classList.remove("drop-to");
-                    const d = dragData(e); if (d.length === 2 && !(d[0] === w.kind && d[1] === x.id)) E.flowDropBefore(d[0], d[1], i, w.kind, x.id);
+                    const d = dragData(e); if (d[0] === "step") { if (i >= 0) moveFlowStep(d[1], FL[i]); return; }
+                    if (d.length === 2 && !(d[0] === w.kind && d[1] === x.id)) E.flowDropBefore(d[0], d[1], i, w.kind, x.id);
                   }}
                   onClick={() => workOpen(w)}>
                   {pid ? null : <div className="small"><ProjTag id={x.projectId} /></div>}
