@@ -308,3 +308,15 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 .wg-bar.done { opacity: .35; }
 .wg-bar.late { outline: 2px solid var(--danger); outline-offset: 1px; }
 .wg-r { cursor: pointer; } .wg-r:hover { background-color: var(--hover); }
+
+/* 업무 창 기록 칸: 접기 버튼은 "기록" 제목 옆. 접으면 좁은 줄(버튼만)로 남는다 */
+.log-side .log-h .ico-btn { margin-left: auto; }
+@media (min-width: 1101px) {
+  .log-split.three.folded { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 36px; }
+  .log-split.folded .log-side { display: block; padding-left: 6px; }
+  .log-split.folded .log-side .log-t, .log-split.folded .log-side .tl, .log-split.folded .log-side > .muted { display: none; }
+}
+/* 칸 이름 줄 오른쪽 작은 체크 (예: 단계 옆 "대기 중") */
+.form .lab-row { display: flex; align-items: center; } .form .lab-row > label:first-child { flex: 1; }
+.form .lab-aside { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--dim); cursor: pointer; }
+.form .lab-aside input { width: 14px; height: 14px; }

@@ -58,7 +58,7 @@ export function Modal({ title, wide = false, side = false, buttons = [], childre
               <span key={i} style={{ display: "contents" }}>
                 {!isLeft(b) && i > 0 && isLeft(buttons[i - 1]) && <span style={{ flex: 1 }} />}
                 <button className={"btn " + (b.cls || "").replace(/\bleft\b/, "")} title={/primary/.test(b.cls || "") ? "Ctrl+Enter" : undefined}
-                  onClick={b.close ? tryClose : b.fn}>{b.l}</button>
+                  onClick={b.close ? tryClose : b.fn} title={b.title}>{b.l}</button>
               </span>
             ))}
           </div>

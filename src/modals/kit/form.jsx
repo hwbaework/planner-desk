@@ -43,6 +43,7 @@ export function useForm(fields, obj, onSave) {
 
   const cell = (f, i) => {
     const v = vals[f.k];
+    if (f.inLabel) return null;   // 다른 칸 이름 줄에 붙는 체크 (aside 로 그림)
     // fold: 비어 있으면 "＋ 이름" 버튼만, 누르거나 내용이 있으면 칸이 보임
     if (f.fold && !v && !opened[f.k]) return <div key={f.k} className="full"><button type="button" className="btn sm ghost" onClick={() => setOpened((o) => ({ ...o, [f.k]: 1 }))}>＋ {f.l}</button></div>;
     let input;
@@ -82,7 +83,9 @@ export function useForm(fields, obj, onSave) {
     );
     return (
       <div key={f.k} className={f.full ? "full" : ""} style={shown(f) ? undefined : { display: "none" }}>
-        <label>{f.l}{f.req ? <> <span className="req">*</span></> : null}</label>{input}{f.hint ? <div className="hint">{f.hint}</div> : null}
+        {f.aside
+          ? <div className="lab-row"><label>{f.l}</label><label className="check lab-aside" title={f.aside.title || ""}><input type="checkbox" data-k={f.aside.k} data-check="1" checked={!!vals[f.aside.k]} onChange={(e) => set(f.aside.k, e.target.checked)} /> {f.aside.l}</label></div>
+          : <label>{f.l}{f.req ? <> <span className="req">*</span></> : null}</label>}{input}{f.hint ? <div className="hint">{f.hint}</div> : null}
       </div>
     );
   };

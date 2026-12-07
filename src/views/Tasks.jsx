@@ -39,7 +39,7 @@ function HoTcChip({ h }) {
 
 function FlowNextBtn({ kind, x }) {
   const n = E.flowNextName(kind, x); if (!n) return null;
-  return <button className="next" onClick={() => E.flowAdvance(kind, x.id)}>{n === "개발" ? "개발로 전달" : n} →</button>;
+  return <button className="next" title={E.flowNextTip(n)} onClick={() => E.flowAdvance(kind, x.id)}>다음 →</button>;
 }
 
 // workItems의 next (다음 단계 버튼)

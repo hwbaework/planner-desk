@@ -105,8 +105,8 @@ function TaskForm({ id, preset }) {
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
     ...(devHO ? [{ k: "_hoSt", l: `단계 · ${devHO.code}`, t: "select", opts: [...E.flowSteps().map((n) => [n, stageLabel(n)]), ["보류", "보류"]] }] : []),
     // 상태와 단계는 "단계" 하나로 고른다 (lib/step.js). 회신·자료를 기다리는 중이면 대기 표시
-    ...(devHO ? [] : [{ k: "_step", l: "단계", t: "select", opts: stepOpts() }]),
-    { k: "_wait", l: "대기 중 (회신·자료 기다림)", t: "check" },
+    ...(devHO ? [] : [{ k: "_step", l: "단계", t: "select", opts: stepOpts(), aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중" } }]),
+    { k: "_wait", l: "대기 중", t: "check", inLabel: true },   // 단계 이름 줄 오른쪽에 작게 (aside)
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: [["", "-"], ...E.wbsSelectOpts(x.projectId)] },
     { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장" },
     { k: "start", l: "시작일", t: "date" },
@@ -181,13 +181,13 @@ function TaskForm({ id, preset }) {
   const risk = x.riskId && S.risks.find((r) => r.id === x.riskId);
   const dated = id ? E.memoDated(x.memo).length : 0;
   const side = fields.filter((f) => f.side);
-  // 다음 단계 버튼: 어디로 넘어가는지 풀어서 ("기획 →" 만으론 뭔지 모름)
+  // 다음 단계 버튼: "다음 →" 하나 (어디로 가는지는 마우스를 올리면)
   const nextName = id ? E.flowNextName("task", x) : "";
-  const nextLabel = !nextName ? "완료됨" : nextName === "개발" ? "다음 단계: 개발로 전달 →" : nextName === "완료" ? "완료(제출) 처리 →" : `다음 단계: ${stageLabel(nextName)} →`;
+  const nextLabel = nextName ? "다음 →" : "완료됨";
   const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("업무를 삭제할까?")) { S.tasks = S.tasks.filter((t) => t.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }])
     // 저장 옆: 저장하고 다음 단계로 (진행 기록 칸에는 "+ 추가"만 둠)
-    .concat(id && nextName ? [{ l: nextLabel, fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
+    .concat(id && nextName ? [{ l: nextLabel, title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
 
   return (
     <Modal title={id ? "업무·일정" : "업무·일정 추가"} wide buttons={buttons} bodyRef={bodyRef}>
@@ -199,7 +199,6 @@ function TaskForm({ id, preset }) {
             {fromNote ? <div className="small mt-3">출처 회의록: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); S.ui.pid = fromNote.projectId; S.ui.noteId = fromNote.id; E.selTab("notes"); }}>{fromNote.title || fromNote.date}</a></div> : null}
             <div className="sec-t log-h">진행 기록{id ? <>
               <button className="btn sm" onClick={addTaskLog} title="적은 내용을 기록에 추가">+ 추가</button>
-              <FoldIcon folded={!!S.ui.logFold} onClick={toggleLogPane} />
             </> : null}</div>
             <div className="evform tlform">
               <input type="date" id="tlAt" value={tlAt} onChange={(e) => setTlAt(e.target.value)} />
@@ -212,7 +211,7 @@ function TaskForm({ id, preset }) {
         </div>
         <div className="fs-mid">{side.map((f) => form.cell(f, true))}</div>
         <div className="fs-side log-side">
-          <div className="sec-t log-h">기록</div>
+          <div className="sec-t log-h"><span className="log-t">기록</span>{id ? <FoldIcon folded={!!S.ui.logFold} onClick={toggleLogPane} /> : null}</div>
           {id ? <ul className="tl" id="taskLog"><TaskLog x={x} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></ul> : <div className="muted small">저장하면 여기에 쌓여</div>}
         </div>
       </div>
@@ -220,7 +219,7 @@ function TaskForm({ id, preset }) {
   );
 }
 
-// 오른쪽 기록 칸 접기·펴기: 같은 자리의 아이콘 하나 (접혀 있으면 펴기, 펴져 있으면 접기)
+// 오른쪽 기록 칸 접기·펴기: "기록" 제목 옆 아이콘 하나. 접으면 그 칸이 좁은 줄로 남아 같은 자리에서 다시 편다
 const FoldIcon = ({ folded, onClick }) => (
   <button className="ico-btn" onClick={onClick} title={folded ? "기록 칸 펴기" : "기록 칸 접기"} aria-label={folded ? "기록 칸 펴기" : "기록 칸 접기"}>
     <Icon n={folded ? "panelOpen" : "panelClose"} />
