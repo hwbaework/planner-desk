@@ -1158,7 +1158,7 @@ const QUICK = [
   ["task", "업무·일정", "할 일·회의·출장", () => editTask()],
   ["risk", "이슈·리스크", "리스크·이슈·결정", () => editRisk()],
   ["req", "요구사항", "REQ 등록", () => editReq()],
-  ["note", "메모·회의록", "양식 고르기", () => { selTab("notes"); newNote(); }],
+  ["note", "메모·회의록", "회의록", () => { selTab("notes"); newNote(); }],
   ["proj", "프로젝트", "새 사업 등록", () => editProject()],
 ];
 function quickCreate() { if (window.__reactModals?.quickCreate) return window.__reactModals.quickCreate(...arguments);
@@ -3783,13 +3783,9 @@ function bindNoteEditor() {
 }
 let noteTimer = null, noteFlush = null;
 // 회의록 양식: [결정]·[액션]·[리스크] 칸이 들어 있어서 다 쓰고 바로 업무·결정·리스크로 등록할 수 있다
+// 메모 = 회의록 양식 하나 (고르는 창 없음). [결정]·[액션]·[리스크] 칸은 '업무·결정·리스크 등록'이 읽음
 const NOTE_TEMPLATES = {
-  blank: ["빈 메모", ""],
-  meeting: ["일반 회의", "일시: {date} \n장소: \n참석: \n\n[안건]\n- \n\n[논의 내용]\n- \n\n[결정]\n- \n\n[액션]\n- 담당: 내용 (~MM/DD)\n\n[리스크]\n- "],
-  client: ["고객 미팅", "일시: {date} \n고객사 참석: \n당사 참석: \n\n[고객 요청]\n- \n\n[답변·협의]\n- \n\n[결정]\n- \n\n[액션]\n- 기획: \n- 개발: \n\n[이슈]\n- "],
-  data: ["데이터 협의 회의", "일시: {date} \n기관: \n참석: \n\n[협의 데이터]\n- 데이터명 / 제공 방식 / 주기 / 시작일\n\n[결정]\n- \n\n[액션]\n- 기관: 샘플 데이터 제공 (~MM/DD)\n- 기획: 데이터 명세 정리\n\n[리스크]\n- "],
-  consortium: ["컨소시엄 회의", "일시: {date} \n주관: \n참석 기관: \n\n[기관별 진행 현황]\n- \n\n[결정]\n- \n\n[액션]\n- \n\n[리스크]\n- \n\n[다음 회의]\n- "],
-  review: ["기획 리뷰(화면설계)", "일시: {date} \n대상 화면: \n참석: \n\n[피드백]\n- \n\n[결정]\n- \n\n[액션]\n- 기획: 화면설계서 수정 (~MM/DD)\n- 개발: 영향도 회신\n\n[이슈]\n- "],
+  meeting: ["회의", "일시: {date} \n참석: \n\n[논의 내용]\n- \n\n[결정]\n- \n\n[액션]\n- 담당: 내용 (~MM/DD)\n\n[리스크]\n- "],
 };
 function newNote(tpl) { if (window.__reactModals?.newNote) return window.__reactModals.newNote(...arguments);
   const pid = S.ui.pid !== "all" ? S.ui.pid : activeProjects()[0]?.id;
@@ -3800,7 +3796,7 @@ function newNote(tpl) { if (window.__reactModals?.newNote) return window.__react
       [{ l: "취소", fn: closeModal }]);
     return;
   }
-  const [label, body] = NOTE_TEMPLATES[tpl] || NOTE_TEMPLATES.blank;
+  const [label, body] = NOTE_TEMPLATES[tpl] || NOTE_TEMPLATES.meeting;
   const d = today();
   const n = { id: uid("n"), projectId: pid, title: tpl === "blank" ? "" : `${d.slice(2).replace(/-/g, "")} ${label}`, date: d, content: body.replace("{date}", `${d} (${wd(d)})`), updatedAt: new Date().toISOString() };
   S.notes.push(n); S.ui.noteId = n.id; commit(); setTimeout(() => $("noteTitle")?.focus(), 0);

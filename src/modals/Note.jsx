@@ -6,7 +6,7 @@ import { Modal } from "../components/Modal.jsx";
 import { TypeIcon } from "../components/ui.jsx";
 import { Run } from "./kit/form.jsx";
 
-// 새 메모 양식 고르기 (오프라인판 newNote) · 회의록에서 업무·결정·리스크 등록 (오프라인판 noteToTasks)
+// 새 메모(회의록 양식 하나, 고르는 창 없이 바로) · 회의록에서 업무·결정·리스크 등록 (오프라인판 noteToTasks)
 export const opens = ["newNote", "noteToTasks"];
 export const samples = (S) => [
   ["newNote"],
@@ -23,27 +23,14 @@ function noteActs(n) {
   return { found, acts };
 }
 
-// 새 메모: 양식을 고르면 메모를 만들고 메모 화면에서 편집
+// 새 메모: 회의록 양식으로 만들고 메모 화면에서 편집
 function makeNote(tpl, pid) {
-  const [label, body] = E.NOTE_TEMPLATES[tpl] || E.NOTE_TEMPLATES.blank;
+  const [label, body] = E.NOTE_TEMPLATES[tpl] || E.NOTE_TEMPLATES.meeting;
   const d = E.today();
-  const n = { id: E.uid("n"), projectId: pid, title: tpl === "blank" ? "" : `${d.slice(2).replace(/-/g, "")} ${label}`, date: d, content: body.replace("{date}", `${d} (${E.wd(d)})`), updatedAt: new Date().toISOString() };
+  const n = { id: E.uid("n"), projectId: pid, title: `${d.slice(2).replace(/-/g, "")} ${label}`, date: d, content: body.replace("{date}", `${d} (${E.wd(d)})`), updatedAt: new Date().toISOString() };
   E.S.notes.push(n); E.S.ui.noteId = n.id; E.commit(); setTimeout(() => E.$("noteTitle")?.focus(), 0);
 }
 
-function NewNote() {
-  return (
-    <Modal title="새 메모" buttons={[{ l: "취소", close: true }]}>
-      <div className="small muted" style={{ marginBottom: 8 }}>양식을 고르면 [결정]·[액션]·[리스크] 칸이 들어가. 다 쓰고 '업무·결정·리스크 등록'을 누르면 돼.</div>
-      {Object.entries(E.NOTE_TEMPLATES).map(([k, [l, body]]) => (
-        <div key={k} className="mrow" style={{ cursor: "pointer" }} onClick={() => { closeModal(); E.newNote(k); }}>
-          <TypeIcon kind={k === "blank" ? "doc" : "event"} /><span className="nm"><b>{l}</b></span>
-          <span className="small muted clamp1" style={{ maxWidth: 320 }}>{body.split("\n").filter((x) => /^\[/.test(x)).join(" ")}</span>
-        </div>
-      ))}
-    </Modal>
-  );
-}
 
 const TYPES = ["업무", "결정", "리스크", "이슈", "건너뛰기"];
 function NoteToTasks({ nid }) {
@@ -89,6 +76,5 @@ export default function NoteModal({ args, name }) {
   const tpl = args[0];
   const pid = E.S.ui.pid !== "all" ? E.S.ui.pid : E.activeProjects()[0]?.id;
   if (!pid) return <Run fn={() => E.toast("프로젝트를 먼저 만들어줘")} />;
-  if (tpl) return <Run fn={() => makeNote(tpl, pid)} />;
-  return <NewNote />;
+  return <Run fn={() => makeNote(tpl || "meeting", pid)} />;
 }
