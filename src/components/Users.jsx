@@ -4,6 +4,7 @@ import { openModal } from "../lib/modal.js";
 import { Modal } from "./Modal.jsx";
 import { useStore } from "../lib/store.js";
 import { TrashButton } from "./Trash.jsx";
+import { Avatar } from "./ui.jsx";
 
 // 상단바: 내 이름 · 로그아웃, (관리자만) "접속 N명" → 인원 관리
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "방금" : m < 60 ? m + "분 전" : m < 1440 ? Math.floor(m / 60) + "시간 전" : Math.floor(m / 1440) + "일 전"; };
@@ -18,7 +19,7 @@ export function Account() {
     <>
       {me.admin && <TrashButton />}
       {me.admin && <UsersButton />}
-      <span className="me-name" style={{ fontSize: 13, color: "var(--dim)", whiteSpace: "nowrap" }}>{me.id}</span>
+      <span className="me-name"><Avatar name={me.id} size={26} /></span>
       <button className="btn ghost icon" title="로그아웃" onClick={() => (location.href = "/__logout")}>
         <svg className="ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg>
       </button>
@@ -132,7 +133,7 @@ function UsersModal({ onCount }) {
                   <tr key={u.id}><td colSpan={5} style={{ padding: "8px 0" }}><MemberForm init={u} projects={S.projects} onSave={(v) => save(v, u.admin ? "#admin" : u.id)} onCancel={() => setForm(null)} /></td></tr>
                 ) : (
                   <tr key={u.id}>
-                    <td style={{ whiteSpace: "nowrap" }}>{u.id}{u.admin ? " (관리자)" : ""}{u.me ? " · 나" : ""}</td>
+                    <td style={{ whiteSpace: "nowrap" }}><Avatar name={u.id} withName />{u.admin ? <span className="muted small"> 관리자</span> : null}{u.me ? <span className="muted small"> · 나</span> : null}</td>
                     <td style={{ whiteSpace: "normal", wordBreak: "keep-all" }}>{u.admin ? "모두" : projName(u.projects)}</td>
                     <td>{!u.active ? <span style={{ color: "var(--danger)" }}>막힘</span>
                       : u.windows ? <b style={{ color: "var(--accent)" }}>접속 중{u.windows > 1 ? ` · 창 ${u.windows}개` : ""}</b>

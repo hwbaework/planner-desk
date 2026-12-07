@@ -1,7 +1,7 @@
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { stepOf, stepOpts, setStep } from "../lib/step.js";
-import { PageHead, TypeIcon, Raw, IconBtn, stLabel, stageLabel } from "../components/ui.jsx";
+import { PageHead, TypeIcon, Raw, IconBtn, stLabel, stageLabel, Avatar } from "../components/ui.jsx";
 
 // 오프라인판 renderTasks (업무 · 정기 업무). 업무 창·정기 업무 창·CSV 가져오기는 오프라인판 창 그대로
 export const tabs = ["tasks", "ho"];
@@ -130,7 +130,7 @@ function FlowBoard({ list, pid }) {
                   {pid ? null : <div className="small"><ProjTag id={x.projectId} /></div>}
                   <div className="tt"><TypeIcon kind={icon} /> <CodeTag c={w.code} /> {w.title}{" "}</div>
                   <div className="small muted">
-                    {stLabel(w.st || "")}{w.who ? <>{" · "}<b>{w.who}</b></> : null}
+                    {stLabel(w.st || "")}{w.who ? <>{" · "}<Avatar name={w.who} size={18} /></> : null}
                     {w.due ? <>{" · "}<span className={late ? "text-[var(--danger)] font-bold" : ""}>{E.shortD(w.due)}</span></> : w.open ? <>{" · "}<span className="no-due">마감 없음</span></> : null}
                     {" "}
                   </div>
@@ -186,7 +186,7 @@ function WorkRow({ w, pid, alerts, t }) {
       <td>{" "}<WorkStSel w={w} /></td>
       <td className="nowrap tc-opt">{" "}{w.start ? <>{E.shortD(w.start)}{w.open ? <>{" "}<span className="muted small">{E.calDays(w.start)}일째</span></> : null}</> : <span className="muted">-</span>}</td>
       <td className={`nowrap ${late ? "text-[var(--danger)] font-bold" : ""}`}>{" "}{w.due ? <>{E.shortD(w.due)} <span className={`small ${late ? "" : "muted"}`}>{w.open ? E.dday(w.due) : ""}</span></> : <span className="muted">-</span>}</td>
-      <td className="small">{" "}{w.who || ""}</td>
+      <td className="small">{" "}<Avatar name={w.who} withName /></td>
     </tr>
   );
 }

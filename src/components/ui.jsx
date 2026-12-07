@@ -81,3 +81,17 @@ export function MonthJump({ value, onPick, children }) {
   );
 }
 
+
+// 사람 표시 (shadcn/ui Avatar 모양): 동그라미 안에 이름 두 글자, 이름마다 정해진 색. withName 이면 옆에 이름
+const AV_COLORS = [["#dbeafe", "#1d4ed8"], ["#dcfce7", "#15803d"], ["#fef3c7", "#b45309"], ["#fce7f3", "#be185d"], ["#ede9fe", "#6d28d9"], ["#cffafe", "#0e7490"], ["#ffe4e6", "#be123c"], ["#e2e8f0", "#334155"]];
+const avName = (name) => String(name || "").trim().split(/[s,/·]+/)[0] || "";
+// 사람 이름(3~4자)은 이름 두 글자(홍길동 → 길동), "관리자"처럼 직함은 앞 두 글자
+const avText = (n) => (/(자|팀|님)$/.test(n) ? n.slice(0, 2) : /^[가-힣]{3,4}$/.test(n) ? n.slice(-2) : /^[가-힣]+$/.test(n) ? n.slice(0, 2) : n.split(/[^A-Za-z0-9]+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || n.slice(0, 2));
+export function Avatar({ name, withName = false, size = 22 }) {
+  const n = avName(name);
+  if (!n) return withName ? <span className="muted">-</span> : null;
+  let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const [bg, fg] = AV_COLORS[h % AV_COLORS.length];
+  const dot = <span className="avatar" title={name} style={{ width: size, height: size, fontSize: Math.round(size * 0.42), background: bg, color: fg }}>{avText(n)}</span>;
+  return withName ? <span className="avatar-n">{dot}<span>{name}</span></span> : dot;
+}

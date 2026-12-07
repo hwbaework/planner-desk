@@ -97,3 +97,14 @@
 .ln-row .ln-n { grid-column: 1; grid-row: 1; } .ln-row .ln-u { grid-column: 2; grid-row: 1; }
 .ln-row .ln-id { grid-column: 3; grid-row: 1; } .ln-row .ln-pw { grid-column: 4; grid-row: 1; }
 .ln-row .ico-btn { grid-column: 5; grid-row: 1; }
+
+/* 사람 표시 (Avatar) */
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; font-weight: 600; letter-spacing: -.02em; line-height: 1; vertical-align: middle; user-select: none; }
+.avatar-n { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.me-name { display: inline-flex; }
+
+/* 알림 (Sonner 모양): 오른쪽 아래 흰 카드 */
+#toast { left: auto; right: 20px; bottom: 20px; transform: none; align-items: center; gap: 10px; min-width: 280px; max-width: 420px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font-size: 13px; box-shadow: 0 10px 30px rgba(15,23,42,.14); animation: toast-in .18s ease-out; }
+#toast .toast-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--accent); }
+#toast.danger .toast-dot { background: var(--danger); }
+@keyframes toast-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }

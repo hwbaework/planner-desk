@@ -100,3 +100,6 @@
 - 차트는 shadcn/ui Charts 방식(Recharts 위에 `src/components/chart.jsx` 의 `ChartContainer`·`ChartTooltipContent`)으로 그린다. 다른 차트 라이브러리를 섞지 않는다.
 - 상태 개요(대시보드)는 `src/views/dashboard/StatusCharts.jsx`: 가운데 남은 수 도넛 + 상태별 수, 항목 수는 가로 막대. 상태 색은 그 파일의 `ST_COLOR` 한 곳에서 정한다. 대시보드를 열 때만 불러온다.
 - 쓰는 사람만 쓰는 칸(메모, 차년도 기간, 시스템 접속)은 비어 있으면 "＋ 이름" 버튼 하나만 둔다.
+- 사람 이름은 `Avatar`(`src/components/ui.jsx`, shadcn/ui Avatar 모양)로 보인다: 업무 목록·보드 담당, 간트 담당, 인원 관리, 상단 내 이름. 새 화면에서 담당자를 보여 줄 때도 이것을 쓴다.
+- 알림(토스트)은 오른쪽 아래 흰 카드(shadcn/ui Sonner 모양, `src/components/Toast.jsx`).
+- shadcn/ui 는 라이브러리를 통째로 설치하지 않고, 모양만 우리 부품에 옮긴다(가볍게). 무거운 건 차트(Recharts)뿐이고 대시보드에서만 불러온다.

@@ -11,9 +11,9 @@ export default function Toast() {
     timer.current = setTimeout(() => setT(null), x.withUndo ? 6000 : 2600);
   }), []);
   return (
-    <div id="toast" style={{ display: t ? "block" : "none" }}>
-      {t?.text}
-      {t?.withUndo && <> <button className="btn sm" style={{ marginLeft: 10 }} onClick={() => E.undo()}>되돌리기</button></>}
+    <div id="toast" className={t?.level === "danger" ? "danger" : ""} style={{ display: t ? "flex" : "none" }}>
+      <i className="toast-dot"></i><span>{t?.text}</span>
+      {t?.withUndo && <> <button className="btn sm" style={{ marginLeft: "auto" }} onClick={() => E.undo()}>되돌리기</button></>}
     </div>
   );
 }

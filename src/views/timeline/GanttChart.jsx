@@ -3,7 +3,7 @@ import { Gantt, Willow } from "@svar-ui/react-gantt";
 import "@svar-ui/react-gantt/all.css";
 import "./gantt.css";
 import * as E from "../../legacy/engine.js";
-import { TypeIcon, IconBtn } from "../../components/ui.jsx";
+import { TypeIcon, IconBtn, Avatar } from "../../components/ui.jsx";
 
 // 타임라인(WBS)의 간트 차트 (SVAR React Gantt).
 // 줄 구성은 engine.tlRows() 그대로 받고, 여기서는 "그리기"와 간트가 알려 주는 조작(끌기·칸 고치기·순서 바꾸기·추가)을
@@ -126,13 +126,13 @@ const CF_W = 90;
 const columnsOf = (cols) => [
   { id: "text", header: "항목", flexgrow: 1, cell: NameCell },
   ...cols.map((c) => ({ id: cfKey(c.id), header: c.name, width: CF_W, editor: wbsEditor })),
-  { id: "owner", header: "담당", width: 70, editor: wbsEditor },
+  { id: "owner", header: "담당", width: 90, editor: wbsEditor, cell: ({ row }) => <Avatar name={row.owner} withName size={20} /> },
   { id: "from", header: "시작", width: 54, cell: StartCell },
   { id: "to", header: "종료", width: 54, cell: EndCell },
   { id: "state", header: "진척", width: 130, cell: StateCell },
   { id: "add-task", header: "", width: 40 },   // 간트의 "＋" 칸: 그 줄 아래에 추가
 ];
-const gridW = (cols) => 300 + cols.length * CF_W + 70 + 54 + 54 + 130 + 40;
+const gridW = (cols) => 300 + cols.length * CF_W + 90 + 54 + 54 + 130 + 40;
 
 // 간트가 알려 준 새 날짜를 원래 항목(업무·WBS·개발 전달…)에 쓰고 저장
 function saveDates(r, task) {
