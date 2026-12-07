@@ -77,7 +77,9 @@ export default function SettingsModal() {
 function SettingsForm({ admin, name }) {
   const { S } = useStore();
   const fields = [
-    { k: "who", l: "내 정보", t: "html", full: true, html: <span className="me-info"><Avatar name={name} size={24} />{name}{admin && name !== "관리자" ? <span className="badge cnt-b">관리자</span> : null}</span> },
+    // 내 정보: 이름과 역할을 따로 (이름은 로그인 계정 이름, 역할은 일반/관리자. 바꾸는 곳은 인원 관리)
+    { k: "who", l: "이름", t: "html", html: <span className="me-info"><Avatar name={name} size={24} />{name}</span> },
+    { k: "role", l: "역할", t: "html", html: <span className="me-info">{admin ? "관리자" : "일반"}</span> },
     { k: "reportWeek", l: "한 주의 기준 (주간보고)", t: "select", opts: E.REPORT_WEEKS },
     { k: "fontScale", l: "글자 크기", t: "select", opts: [["1", "보통"], ["1.1", "크게"], ["1.2", "아주 크게"]] },
     { k: "theme", l: "화면 테마", t: "select", opts: [["light", "화이트"], ["dark", "다크"]] },
