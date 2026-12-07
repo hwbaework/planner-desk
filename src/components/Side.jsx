@@ -17,7 +17,7 @@ export default function Side() {
   // 프로젝트 메뉴 = shadcn Sidebar 의 SidebarMenuAction(…) + DropdownMenu. "…" 를 누르거나 오른쪽 버튼으로 열림, 두 번 누르면 프로젝트 정보
   const [menu, setMenu] = useState(null);   // { id, x, y }
   const openMenu = (e, id) => { e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu(menu?.id === id && e.type === "click" ? null : { id, x: e.type === "contextmenu" ? e.clientX : r.right + 4, y: e.type === "contextmenu" ? e.clientY : r.top }); };
-  const More = ({ id }) => fold ? null : <button className="proj-more" title="메뉴" onClick={(e) => openMenu(e, id)}><Icon n="more" /></button>;
+  const More = ({ id }) => fold ? null : <button className="proj-more" title="메뉴" onClick={(e) => openMenu(e, id)} onDoubleClick={(e) => e.stopPropagation()}><Icon n="more" /></button>;
 
   const Proj = ({ id, name, color, n }) => (
     <div className={`proj ${id === "all" ? "proj-all " : ""}${S.ui.pid === id ? "active" : ""}${menu?.id === id ? " menu-on" : ""}`} title={name} onClick={() => E.selProject(id)}
@@ -42,7 +42,7 @@ export default function Side() {
       </div>
       {archived.length > 0 && (
         <div className="archived">
-          <h3>보관됨</h3>
+          <h3>종료됨</h3>
           {archived.map((p) => (
             <div key={p.id} className={`proj${menu?.id === p.id ? " menu-on" : ""}`} onClick={() => E.editProject(p.id)} onContextMenu={(e) => openMenu(e, p.id)}><span className="dot"></span><span className="nm">{p.name}</span><More id={p.id} /></div>
           ))}
@@ -50,7 +50,7 @@ export default function Side() {
       )}
       <Nav />
       <AdminNav />
-      {menu ? <ProjMenu {...menu} close={() => setMenu(null)} /> : null}
+      {menu ? <ProjMenu key={menu.id} {...menu} close={() => setMenu(null)} /> : null}
     </aside>
   );
 }
@@ -62,16 +62,16 @@ function ProjMenu({ id, x, y, close }) {
   useEffect(() => {
     const off = (e) => { if (!e.target.closest?.(".proj-menu") && !e.target.closest?.(".proj-more")) close(); };
     const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
-    document.addEventListener("mousedown", off, true); document.addEventListener("keydown", key, true); window.addEventListener("resize", close);
-    return () => { document.removeEventListener("mousedown", off, true); document.removeEventListener("keydown", key, true); window.removeEventListener("resize", close); };
+    document.addEventListener("mousedown", off, true); document.addEventListener("keydown", key, true); window.addEventListener("resize", close); document.addEventListener("scroll", close, true);
+    return () => { document.removeEventListener("mousedown", off, true); document.removeEventListener("keydown", key, true); window.removeEventListener("resize", close); document.removeEventListener("scroll", close, true); };
   }, [close]);
   if (!p) return null;
   const go = (fn) => () => { close(); fn(); };
-  const archive = () => { p.archived = !p.archived; if (p.archived && E.S.ui.pid === id) E.selProject("all"); E.commit(); E.toast(p.archived ? "보관함으로 옮김" : "보관 풀림"); };
+  const archive = () => { p.archived = !p.archived; if (p.archived && E.S.ui.pid === id) E.selProject("all"); E.commit(); E.toast(p.archived ? "종료됨으로 옮김" : "종료 풀림"); };
   return (
     <div className="sel-pop proj-menu" role="menu" style={{ left: Math.min(x, window.innerWidth - 200), top: Math.min(y, window.innerHeight - 140) }}>
       <div className="sel-it" role="menuitem" onClick={go(() => E.editProject(id))}><Icon n="edit" />프로젝트 정보</div>
-      <div className="sel-it" role="menuitem" onClick={go(archive)}><Icon n="archive" />{p.archived ? "보관 풀기" : "보관"}</div>
+      <div className="sel-it" role="menuitem" onClick={go(archive)}><Icon n="archive" />{p.archived ? "종료 풀기" : "종료"}</div>
       <div className="sel-sep"></div>
       <div className="sel-it danger" role="menuitem" onClick={() => { if (!ask) { setAsk(true); E.toast(`「${p.name}」와 업무·일정·산출물·WBS까지 모두 지워져. 한 번 더 누르면 삭제`); return; } close(); deleteProject(id); }}><Icon n="del" />{ask ? "한 번 더 누르면 삭제" : "삭제"}</div>
     </div>

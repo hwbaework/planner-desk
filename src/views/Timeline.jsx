@@ -53,7 +53,7 @@ export default function Timeline() {
   const dot = (d) => (d || "?").replace(/-/g, ".");
   const yi = one ? (one.years || []).findIndex((y) => y.start <= t && t <= y.end) : -1;
   const title = one ? (
-    <>타임라인 (WBS) <span className="proj-period" onClick={() => E.editProject(one.id)} title="사업 기간·차년도 설정">사업 기간 {one.start || one.end ? `${dot(one.start)} ~ ${dot(one.end)}` : "없음"}{yi >= 0 ? <> · <span className="on">{yi + 1}차년도</span></> : null}</span></>
+    <>타임라인 (WBS) <span className="proj-period" onClick={() => E.editProject(one.id)} title="사업 기간 설정">사업 기간 {one.start || one.end ? `${dot(one.start)} ~ ${dot(one.end)}` : "없음"}{yi >= 0 ? <> · <span className="on">{yi + 1}차년도</span></> : null}</span></>
   ) : "타임라인 (WBS)";
 
   return (

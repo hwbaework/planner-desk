@@ -780,7 +780,7 @@ function renderSide() {
   h += `<button class="btn sm add" onclick="editProject()">＋ 프로젝트 추가</button></div>`;
   const arch = S.projects.filter((p) => p.archived);
   if (arch.length) {
-    h += `<div class="archived"><h3>보관됨</h3>` + arch.map((p) => `<div class="proj" onclick="editProject('${p.id}')"><span class="dot"></span><span class="nm">${esc(p.name)}</span></div>`).join("") + `</div>`;
+    h += `<div class="archived"><h3>종료됨</h3>` + arch.map((p) => `<div class="proj" onclick="editProject('${p.id}')"><span class="dot"></span><span class="nm">${esc(p.name)}</span></div>`).join("") + `</div>`;
   }
   $("side").innerHTML = h + `<div id="sideNav" class="side-nav"></div>`;
 }
@@ -1527,7 +1527,9 @@ function calItems(from, to, pid, kinds = calViewKinds()) {
   });
   if (kinds.ho) S.handoffs.filter(sc).forEach((h) => { if (inR(h.dueDate) && h.status !== "hold" && !(kinds.task && taskOfHO(h)?.due)) add(h.dueDate, "ho", `[${h.code}] ${h.title}`, h, `openHO('${h.id}')`, { done: ["done", "verified"].includes(h.status), icon: hoKind(h) }); });
   if (kinds.doc) S.docs.filter(sc).forEach((d) => { if (inR(d.plan) && d.status !== "해당없음") add(d.plan, "doc", d.name, d, `editDoc('${d.id}')`, { done: d.status === "완료" }); });
-  if (kinds.recur) S.recurring.filter(sc).forEach((r) => recurDates(r, from, to).forEach((d) => add(d, "recur", r.title, r, `editRecur('${r.id}')`)));
+  // 정기 업무: 그 회차 앞뒤(매주 ±3일, 매월 ±15일)에 한 기록(history)이 있으면 끝난 것 (주간보고를 쓰면 자동으로 남음)
+  const recDone = (r, d) => (r.history || []).some((h) => Math.abs(calDays(h, d)) <= (r.freq === "monthly" ? 15 : 3));
+  if (kinds.recur) S.recurring.filter(sc).forEach((r) => recurDates(r, from, to).forEach((d) => add(d, "recur", r.title, r, `editRecur('${r.id}')`, { done: recDone(r, d) })));
   if (kinds.wbs) S.wbs.filter(sc).forEach((w) => {
     if (inR(w.start)) add(w.start, "wbs", "시작 " + w.title, w, `editWBS('${w.id}')`, { edge: "start" });
     if (inR(w.end) && w.end !== w.start) add(w.end, "wbs", "종료 " + w.title, w, `editWBS('${w.id}')`, { edge: "end", done: wbsLeafProg(w).progress >= 100 });
@@ -2223,9 +2225,9 @@ function importTaskCsv(text) { if (window.__reactModals?.importTaskCsv) return w
     } },
   ], true);
 }
-// 기록에는 사람이 쓴 것만 남긴다. 상태·단계가 바뀔 때 자동으로 쓰던 줄("기획(으)로", "진행중 → 완료")은 왔다갔다 할 때마다 쌓여 쓸모없어 남기지 않음
+// 업무 기록에는 사람이 쓴 것만 남긴다(이슈·리스크는 상태·중요도 변경도 남김). 상태·단계가 바뀔 때 자동으로 쓰던 줄("기획(으)로", "진행중 → 완료")은 왔다갔다 할 때마다 쌓여 쓸모없어 남기지 않음
 const AUTO_LOG = /\(으\)로( 되돌림.*)?$|^협의 결정 → 기획으로$/;
-function logTask(x, type, text, at, extra) { if (type === "status" || AUTO_LOG.test(text || "")) return; x.log = x.log || []; x.log.push(Object.assign({ id: uid("l"), at: at || today(), ts: new Date().toISOString(), type, text }, extra || {})); }
+function logTask(x, type, text, at, extra) { if (!S.risks.includes(x) && (type === "status" || AUTO_LOG.test(text || ""))) return; x.log = x.log || []; x.log.push(Object.assign({ id: uid("l"), at: at || today(), ts: new Date().toISOString(), type, text }, extra || {})); }
 // 진행 기록 입력칸의 '누구에게'·'링크'
 function tlExtra() { const to = $("tlTo")?.value.trim(), link = $("tlLink")?.value.trim(); return Object.assign({}, to ? { to } : {}, link ? { link } : {}); }
 function setTask(id, k, v) { const x = S.tasks.find((t) => t.id === id); const prev = x.status; x[k] = v; x.updatedAt = new Date().toISOString(); if (k === "status") { markDone(x, prev); if (prev !== v) logTask(x, "status", `${prev} → ${v}`); } commit(); if (k === "status" && v === "완료") toast("완료 처리"); }
@@ -3968,7 +3970,7 @@ function editProject(id) { if (window.__reactModals?.editProject) return window.
     { k: "idPrefix", l: "ID 키", t: "text", ph: "KAN" },
     { k: ["start", "end"], l: "기간", t: "period" },
     { k: "color", l: "색상", t: "select", opts: PROJ_COLORS.map((c, i) => [c, ["파랑", "빨강", "초록", "주황", "보라", "청록", "자주", "회색"][i]]), v: PROJ_COLORS[S.projects.length % PROJ_COLORS.length] },
-    ...(id ? [{ k: "archived", l: "보관 (종료된 프로젝트)", t: "check" }] : []),
+    ...(id ? [{ k: "archived", l: "종료된 프로젝트", t: "check" }] : []),
     { k: "_py", l: "차년도 기간", t: "raw", full: true, html: `<div id="pyList">${pyRows}</div>`,
       btn: `<span class="raw-btns"><button class="btn sm ghost" onclick="pyAdd()">＋ 추가</button><button class="btn sm ghost" onclick="pyAuto()">기간으로 채우기</button></span>` },
     { k: "memo", l: "메모", t: "textarea", side: true },
@@ -4113,50 +4115,51 @@ function buildReport(pids, wk) {
     const p = proj(pid), ds = docStats(pid), ph = currentPhase(pid), L = [];
     const tasks = S.tasks.filter((x) => x.projectId === pid), hos = S.handoffs.filter((h) => h.projectId === pid);
     const datas = S.datas.filter((x) => x.projectId === pid), tcs = tcStats(pid);
-    L.push(`■ ${p.name}${ph ? ` (현재 ${ph} ${phase(ph).name})` : ""}`);
-    // 1. 금주 실적
-    L.push(`1. 금주 실적`);
+    // 빈 줄은 쓰지 않는다: 0건뿐인 줄·내용 없는 칸·할 게 없는 프로젝트는 빠지고, 다 비면 "이번 주 내용 없음"
+    const A = [], B = [], C = [];
     const tDone = tasks.filter((x) => x.status === "완료" && inW(x.completedAt || x.updatedAt));
     const tOpen = tasks.filter(isOpenTask);
-    L.push(`  - 업무: 완료 ${tDone.length}건 · 현재 진행 ${tOpen.length}건`);
-    tDone.forEach((x) => L.push(`    · 완료: ${x.title}`));
+    if (tDone.length || tOpen.length) A.push(`  - 업무: 완료 ${tDone.length}건 · 현재 진행 ${tOpen.length}건`);
+    tDone.forEach((x) => A.push(`    · 완료: ${x.title}`));
     // 이번 주 진행 기록이 있는 업무를 먼저, 최근 기록 한 줄과 함께
-    const wkLog = (x) => (x.log || []).filter((e) => e.type === "comment" && inW(e.at)).sort((a, b) => (a.at + (a.ts || "")).localeCompare(b.at + (b.ts || "")));
+    const wkLog = (x) => (x.log || []).filter((e) => e.type === "comment" && !AUTO_LOG.test(e.text || "") && inW(e.at)).sort((a, b) => (a.at + (a.ts || "")).localeCompare(b.at + (b.ts || "")));
     const logged = tasks.filter((x) => wkLog(x).length);
-    logged.forEach((x) => { const lg = wkLog(x), e = lg[lg.length - 1]; L.push(`    · 진행: ${x.title} — ${shortD(e.at)} ${e.text.split("\n")[0].slice(0, 60)}${lg.length > 1 ? ` (이번 주 기록 ${lg.length}건)` : ""}`); });
-    tOpen.filter((x) => !logged.includes(x) && (x.priority === "high" || (x.due && x.due <= nx))).slice(0, Math.max(0, 6 - logged.length)).forEach((x) => L.push(`    · 진행: ${x.title}${x.due ? ` (마감 ${shortD(x.due)})` : ""}${x.owner ? ` / ${x.owner}` : ""}`));
-    S.recurring.filter((r) => r.projectId === pid && (r.history || []).some(inW)).forEach((r) => L.push(`    · 정기: ${r.title} 완료`));
+    logged.forEach((x) => { const lg = wkLog(x), e = lg[lg.length - 1]; A.push(`    · 진행: ${x.title} — ${shortD(e.at)} ${e.text.split("\n")[0].slice(0, 60)}${lg.length > 1 ? ` (이번 주 기록 ${lg.length}건)` : ""}`); });
+    tOpen.filter((x) => !logged.includes(x) && (x.priority === "high" || (x.due && x.due <= nx))).slice(0, Math.max(0, 6 - logged.length)).forEach((x) => A.push(`    · 진행: ${x.title}${x.due ? ` (마감 ${shortD(x.due)})` : ""}${x.owner ? ` / ${x.owner}` : ""}`));
+    S.recurring.filter((r) => r.projectId === pid && (r.history || []).some(inW)).forEach((r) => A.push(`    · 정기: ${r.title} 완료`));
     const apprW = S.docs.filter((d) => d.projectId === pid && inW(d.approvedAt)), reqW = S.docs.filter((d) => d.projectId === pid && inW(d.requestedAt));
-    L.push(`  - 산출물(현재): 승인 ${ds.ok}/${ds.total}${apprW.length ? ` (금주 승인 ${apprW.length})` : ""} · 검토요청 ${ds.req} · 작성중 ${ds.wip}`);
-    apprW.forEach((d) => L.push(`    · 승인: ${d.name} ${d.version || ""}`));
-    reqW.forEach((d) => L.push(`    · 검토요청: ${d.name} ${d.version || ""}`));
+    if (ds.total) A.push(`  - 산출물(현재): 승인 ${ds.ok}/${ds.total}${apprW.length ? ` (금주 승인 ${apprW.length})` : ""} · 검토요청 ${ds.req} · 작성중 ${ds.wip}`);
+    apprW.forEach((d) => A.push(`    · 승인: ${d.name} ${d.version || ""}`));
+    reqW.forEach((d) => A.push(`    · 검토요청: ${d.name} ${d.version || ""}`));
     const sentW = hos.filter((h) => inW(h.sentAt)), doneW = hos.filter((h) => h.events.some((e) => e.type === "done" && inW(e.at))), verW = hos.filter((h) => h.events.some((e) => e.type === "verified" && inW(e.at)));
-    L.push(`  - 개발: 넘김 ${sentW.length} · 개발 완료 ${doneW.length} · 테스트 완료 ${verW.length} · 현재 진행 중 ${hos.filter(isOpenHO).length}`);
-    sentW.forEach((h) => L.push(`    · 전달: [${h.code}] ${h.title}${h.to ? " → " + h.to : ""}`));
+    if (sentW.length || doneW.length || verW.length || hos.some(isOpenHO)) A.push(`  - 개발: 넘김 ${sentW.length} · 개발 완료 ${doneW.length} · 테스트 완료 ${verW.length} · 현재 진행 중 ${hos.filter(isOpenHO).length}`);
+    sentW.forEach((h) => A.push(`    · 전달: [${h.code}] ${h.title}${h.to ? " → " + h.to : ""}`));
     if (datas.length) {
       const logW = datas.filter((x) => x.log.some((e) => inW(e.at)));
-      L.push(`  - 데이터 협의: 수신 완료 ${datas.filter((x) => x.status === "수신 완료").length}/${datas.length} · 협의 중 ${datas.filter((x) => x.status === "협의 중").length}`);
-      logW.forEach((x) => { const e = [...x.log].filter((l) => inW(l.at)).pop(); L.push(`    · ${x.org || "기관"} ${x.name}: ${e.type} — ${(e.text || "").split("\n")[0].slice(0, 50)}`); });
+      A.push(`  - 데이터 협의: 수신 완료 ${datas.filter((x) => x.status === "수신 완료").length}/${datas.length} · 협의 중 ${datas.filter((x) => x.status === "협의 중").length}`);
+      logW.forEach((x) => { const e = [...x.log].filter((l) => inW(l.at)).pop(); A.push(`    · ${x.org || "기관"} ${x.name}: ${e.type} — ${(e.text || "").split("\n")[0].slice(0, 50)}`); });
     }
-    if (tcs.total) L.push(`  - 테스트: ${tcs.total}건 중 수행 ${tcs.total - tcs.todo} · Pass ${tcs.pass} · Fail ${tcs.fail} · Block ${tcs.block}`);
+    if (tcs.total) A.push(`  - 테스트: ${tcs.total}건 중 수행 ${tcs.total - tcs.todo} · Pass ${tcs.pass} · Fail ${tcs.fail} · Block ${tcs.block}`);
     // 2. 이슈
     const al = computeAlerts(pid).filter((a) => a.ref[0] !== "risk");
     const rk = S.risks.filter((r) => r.projectId === pid && r.status !== "완료" && (r.type === "리스크" || r.type === "이슈")).sort((a, b) => riskScore(b) - riskScore(a));
     const decW = S.risks.filter((r) => r.projectId === pid && r.type === "결정" && inW(r.raisedAt));
-    L.push(`2. 이슈 / 리스크: 대장 ${rk.length}건 · 확인 필요 ${al.length}건`);
-    rk.slice(0, 8).forEach((r) => L.push(`  - [중요도 ${r.level || "중"}] ${r.title}${r.plan ? " → " + r.plan.split("\n")[0].slice(0, 50) : ""}${r.owner ? " / " + r.owner : ""}${r.due ? " (~" + shortD(r.due) + ")" : ""}`));
-    decW.forEach((r) => L.push(`  - [결정] ${r.title}`));
-    al.slice(0, 8).forEach((a) => L.push(`  - [${a.kind}] ${a.title} — ${a.desc}`));
+    rk.slice(0, 8).forEach((r) => B.push(`  - [중요도 ${r.level || "중"}] ${r.title}${r.plan ? " → " + r.plan.split("\n")[0].slice(0, 50) : ""}${r.owner ? " / " + r.owner : ""}${r.due ? " (~" + shortD(r.due) + ")" : ""}`));
+    decW.forEach((r) => B.push(`  - [결정] ${r.title}`));
+    al.slice(0, 8).forEach((a) => B.push(`  - [${a.kind}] ${a.title} — ${a.desc}`));
     // 3. 차주 계획
-    L.push(`3. 차주 계획 (${shortD(addDays(t, 1))} ~ ${shortD(nx)})${pFrom < t ? ` · 이번 주 남은 일정 ${shortD(addDays(pFrom, 1))}~ 포함` : ""}`);
     const plan = calUniq(calItems(addDays(pFrom, 1), nx, pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 1 }).filter((i) => !i.done));
     const wbsRun = S.wbs.filter((w) => w.projectId === pid && wbsLeafProg(w).progress < 100 && w.start && w.end && w.start <= nx && w.end > t);
-    if (!plan.length && !wbsRun.length) L.push(`  - (일정이 등록된 항목 없음 — 타임라인에서 날짜를 채워줘)`);
-    plan.forEach((i) => L.push(`  - ${i.date <= t ? "(이번 주) " : ""}${shortD(i.date)} ${CAL_TAG[i.kind] ? "[" + CAL_TAG[i.kind] + "] " : "[" + (i.sub || "일정") + "] "}${i.title}`));
-    wbsRun.filter((w) => !plan.some((i) => i.kind === "wbs" && i.title.endsWith(w.title))).forEach((w) => L.push(`  - [WBS 진행] ${w.title} ${wbsLeafProg(w).progress}% (~${shortD(w.end)})`));
+    plan.forEach((i) => C.push(`  - ${i.date <= t ? "(이번 주) " : ""}${shortD(i.date)} ${CAL_TAG[i.kind] ? "[" + CAL_TAG[i.kind] + "] " : "[" + (i.sub || "일정") + "] "}${i.title}`));
+    wbsRun.filter((w) => !plan.some((i) => i.kind === "wbs" && i.title.endsWith(w.title))).forEach((w) => C.push(`  - [WBS 진행] ${w.title} ${wbsLeafProg(w).progress}% (~${shortD(w.end)})`));
+    if (!A.length && !B.length && !C.length) return "";
+    L.push(`■ ${p.name}${ph ? ` (현재 ${ph} ${phase(ph).name})` : ""}`);
+    if (A.length) L.push(`1. 금주 실적`, ...A);
+    if (B.length) L.push(`2. 이슈 / 리스크: 대장 ${rk.length}건 · 확인 필요 ${al.length}건`, ...B);
+    if (C.length) L.push(`3. 차주 계획 (${shortD(addDays(t, 1))} ~ ${shortD(nx)})${pFrom < t ? ` · 이번 주 남은 일정 ${shortD(addDays(pFrom, 1))}~ 포함` : ""}`, ...C);
     return L.join("\n");
-  }).join("\n\n");
-  return `주간 보고 (${ws} ~ ${t})${S.settings.me ? " · " + S.settings.me : ""}\n\n` + body;
+  }).filter(Boolean).join("\n\n");
+  return `주간 보고 (${ws} ~ ${t})${S.settings.me ? " · " + S.settings.me : ""}\n\n` + (body || "이번 주 내용 없음");
 }
 // 주간보고 텍스트를 보고서 모양으로 인쇄 (브라우저 인쇄 창에서 PDF로 저장 가능)
 function printReport(text) {

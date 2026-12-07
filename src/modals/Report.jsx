@@ -24,11 +24,27 @@ export default function ReportModal({ args: [wk = 0] }) {
   const build = (sc) => E.buildReport(sc === "all" ? E.activeProjects().map((p) => p.id) : [sc], wk);
   const [txt, setTxt] = useState(() => build(scope));
   const pickScope = (sc) => { setScope(sc); setTxt(build(sc)); };
+  // 한 주의 기준(최근 7일, 월~일, 수~화 …)은 여기서도 바로 고름. 설정과 같은 값(reportWeek)
+  const pickWeek = (v) => { S.settings.reportWeek = v; E.commit(); setTxt(build(scope)); };
+  // 주간보고를 쓰면(복사·인쇄·저장) 정기 업무 "주간보고"에 그날 한 것으로 남김. 없으면 매주 그 요일로 하나 만듦
+  const done = () => {
+    const pids = scope === "all" ? E.activeProjects().map((p) => p.id) : [scope];
+    const home = scope !== "all" ? scope : pids.includes(S.ui.pid) ? S.ui.pid : pids[0];
+    if (!home || wk !== 0) return;
+    const t = E.today();
+    let r = S.recurring.find((x) => pids.includes(x.projectId) && /주간.*보고/.test(x.title || ""));
+    if (!r) {
+      r = { id: E.uid("r"), title: "주간보고", projectId: home, freq: "weekly", day: E.parseD(t).getDay(), recipient: "", path: "", memo: "", history: [], lastDone: "" };
+      r.nextDue = E.recurFirst(r); S.recurring.push(r); E.toast("정기 업무에 주간보고를 등록함");
+    }
+    if ((r.history || []).includes(t)) return;
+    r.history = [...(r.history || []), t]; r.lastDone = t; E.commit();
+  };
   return (
     <Modal title="주간보고 초안" wide buttons={[
-      { l: "인쇄·PDF", cls: "left", fn: () => E.printReport(txt) },
-      { l: ".txt 저장", cls: "left", fn: () => E.download(E.fileName("txt", "주간보고"), txt, "text/plain") },
-      { l: "복사", cls: "primary", fn: () => E.copyText(txt) },
+      { l: "인쇄·PDF", cls: "left", fn: () => { done(); E.printReport(txt); } },
+      { l: ".txt 저장", cls: "left", fn: () => { done(); E.download(E.fileName("txt", "주간보고"), txt, "text/plain"); } },
+      { l: "복사", cls: "primary", fn: () => { done(); E.copyText(txt); } },
     ]}>
       {/* 어느 주인지 날짜로 보여 주고 앞뒤로 넘김. 주를 바꾸면 창을 새로 연다 (고친 글은 그 주 초안으로 바뀜) */}
       <div className="cal-bar" style={{ marginBottom: 10 }}>
@@ -37,7 +53,10 @@ export default function ReportModal({ args: [wk = 0] }) {
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.openReport(wk + 1)} title="다음 주" aria-label="다음 주" html={E.ICO_NEXT} />{" "}
         <span className="chip-ref">{weekName(wk)}</span>{" "}
         {wk !== 0 ? <button className="btn sm ghost" onClick={() => E.openReport(0)}>이번 주로</button> : null}
-        <select className="f-right" style={{ width: "auto" }} value={scope} onChange={(e) => pickScope(e.target.value)} aria-label="보고 범위">
+        <select className="f-right" style={{ width: "auto" }} value={S.settings.reportWeek || "rolling"} onChange={(e) => pickWeek(e.target.value)} aria-label="한 주의 기준">
+          {E.REPORT_WEEKS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>{" "}
+        <select style={{ width: "auto" }} value={scope} onChange={(e) => pickScope(e.target.value)} aria-label="보고 범위">
           <option value="all">전체 프로젝트</option>
           {E.activeProjects().map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
