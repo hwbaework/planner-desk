@@ -29,7 +29,7 @@ function DocForm({ id, phaseId, status }) {
     { k: "requestedAt", l: "공유(검토요청)일", t: "date" },
     { k: "approver", l: "승인자", t: "text", ph: "고객사 PM 등" },
     { k: "approvedAt", l: "승인일", t: "date" },
-    { k: "path", l: "파일 위치 (경로 / 링크)", t: "text", full: true, ph: "\\\\server\\기획\\화면설계서_v1.2.pptx 또는 https://...", hint: "파일은 올리지 않고 위치만 기록 — 버전이 바뀌면 [개정]으로 버전 올리고 위치도 새 파일로" },
+    { k: "path", l: "파일 위치 (경로 / 링크)", t: "text", full: true, ph: "\\\\server\\기획\\화면설계서_v1.2.pptx 또는 https://..." },
     { k: "memo", l: "메모", t: "textarea", side: true },
   ];
   const hist = id && d.history.length ? (

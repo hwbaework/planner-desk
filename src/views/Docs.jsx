@@ -2,6 +2,12 @@ import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { PageHead, Badge, TypeIcon, ChangeInput, IconBtn, Icon } from "../components/ui.jsx";
+import { ColMenu } from "../components/ColMenu.jsx";
+
+// 표 칸: 처음엔 산출물·상태·담당·마감일만 (많으면 쓰기 힘듦). 나머지는 표 머리 오른쪽 버튼으로 켬, 값은 산출물 창에서도 고침
+// 숨긴 칸은 이 브라우저에 기억 (S.ui.docHide, 안 정했으면 DOC_HIDE)
+const DOC_COLS = [["status", "상태", 92], ["version", "버전", 50], ["owner", "담당", 76], ["plan", "마감일", 118], ["share", "공유(검토요청)", 150], ["approve", "승인", 80], ["path", "파일 위치", 110]];
+const DOC_HIDE = ["version", "share", "approve", "path"];
 
 export const tabs = ["docs"];
 
@@ -110,7 +116,8 @@ function ReviseCell({ d }) {
   );
 }
 
-function DocRow({ d }) {
+function DocRow({ d, hid }) {
+  const on = (k) => !hid.has(k);
   const { S } = useStore();
   const late = d.plan && d.plan < E.today() && !["완료", "해당없음", "검토중"].includes(d.status);
   const waiting = d.status === "검토중" && d.requestedAt ? E.bizDays(d.requestedAt) : null;
@@ -123,18 +130,18 @@ function DocRow({ d }) {
         {/요구사항 정의서/.test(d.name) ? <ReqChip pid={d.projectId} /> : null}
         {hoCnt ? <>{" "}<span className="chip-ref" title="개발 전달 건">전달 {hoCnt}</span></> : null}
       </td>
-      <td><select className="inline" value={d.status} onChange={(e) => E.setDocStatus(d.id, e.target.value)}>{E.DOC_ST.map((x) => <option key={x}>{x}</option>)}</select></td>
-      <td className="mono nowrap">{d.version || ""}</td>
-      <OwnerCell d={d} />
-      <td className="nowrap"><ChangeInput type="date" className="inline wdate" style={late ? { color: "var(--danger)", fontWeight: 600 } : undefined} value={d.plan || ""} onCommit={(v) => E.setDocDate(d.id, "plan", v)} /></td>
-      <td className="nowrap">
+      {on("status") ? <td><select className="inline" value={d.status} onChange={(e) => E.setDocStatus(d.id, e.target.value)}>{E.DOC_ST.map((x) => <option key={x}>{x}</option>)}</select></td> : null}
+      {on("version") ? <td className="mono nowrap">{d.version || ""}</td> : null}
+      {on("owner") ? <OwnerCell d={d} /> : null}
+      {on("plan") ? <td className="nowrap"><ChangeInput type="date" className="inline wdate" style={late ? { color: "var(--danger)", fontWeight: 600 } : undefined} value={d.plan || ""} onCommit={(v) => E.setDocDate(d.id, "plan", v)} /></td> : null}
+      {on("share") ? <td className="nowrap">
         <ChangeInput type="date" className="inline wdate" value={d.requestedAt || ""} onCommit={(v) => E.setDocDate(d.id, "requestedAt", v)} />
         {waiting !== null ? <>{" "}<span className="small" style={{ color: waiting > S.settings.approvalDays ? "var(--danger)" : "var(--faint)" }}>{waiting}일째</span></> : null}
-      </td>
-      <td className="nowrap">
+      </td> : null}
+      {on("approve") ? <td className="nowrap">
         {d.approvedAt ? <>{E.shortD(d.approvedAt)} <span className="muted small">{d.approver || ""}</span></> : d.approver ? <span className="muted small">{d.approver}</span> : <span className="muted">-</span>}
-      </td>
-      <td className="doc-path"><DocPath d={d} /></td>
+      </td> : null}
+      {on("path") ? <td className="doc-path"><DocPath d={d} /></td> : null}
       <ReviseCell d={d} />
     </tr>
   );
@@ -174,13 +181,18 @@ function DocsMatrix() {
 
 export default function Docs() {
   const { S } = useStore();
+  const [menu, setMenu] = useState(null);   // 표 머리 오른쪽 버튼 메뉴
   if (S.ui.pid === "all") return <DocsMatrix />;
   const pid = S.ui.pid, s = E.docStats(pid);
   const cur = E.currentPhase(pid);
   // 해당없음은 예외: 목록엔 있지만 기본은 숨김
   const naN = S.docs.filter((d) => d.projectId === pid && d.status === "해당없음").length;
+  const hid = new Set(S.ui.docHide || DOC_HIDE), cols = DOC_COLS.filter(([k]) => !hid.has(k));
+  const toggle = (k) => { const h = new Set(hid); if (h.has(k)) h.delete(k); else h.add(k); S.ui.docHide = [...h]; E.persistUI(); E.render(); };
+  const onMenu = (e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); };
   return (
     <>
+      {menu ? <ColMenu x={menu.x} y={menu.y} items={DOC_COLS} hid={hid} toggle={toggle} close={() => setMenu(null)} /> : null}
       <PageHead title="산출물 관리"
         actions={<DocTools pid={pid} />} />
       {naN ? <div className="filters"><button className={`chip ${S.ui.showNA ? "active" : ""}`} onClick={() => { S.ui.showNA = S.ui.showNA ? 0 : 1; E.persistUI(); E.render(); }}>해당없음 {naN}개 {S.ui.showNA ? "숨기기" : "보기"}</button></div> : null}
@@ -197,10 +209,10 @@ export default function Docs() {
             </div>
             <div className="mx-body">
               <div className="tbl-wrap"><table className="t doc-t">
-                <colgroup><col /><col style={{ width: 92 }} /><col style={{ width: 50 }} /><col style={{ width: 76 }} /><col style={{ width: 118 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col style={{ width: 110 }} /><col style={{ width: 96 }} /></colgroup>
-                <thead><tr><th>산출물</th><th>상태</th><th>버전</th><th>담당</th><th>마감일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th></th></tr></thead>
+                <colgroup><col />{cols.map(([k, , w]) => <col key={k} style={{ width: w }} />)}<col style={{ width: 96 }} /></colgroup>
+                <thead onContextMenu={onMenu}><tr><th>산출물</th>{cols.map(([k, l]) => <th key={k}>{l}</th>)}<th></th></tr></thead>
                 <tbody>
-                  {ds.length ? ds.map((d) => <DocRow key={d.id} d={d} />) : <tr><td colSpan={9} className="empty">산출물 없음</td></tr>}
+                  {ds.length ? ds.map((d) => <DocRow key={d.id} d={d} hid={hid} />) : <tr><td colSpan={cols.length + 2} className="empty">산출물 없음</td></tr>}
                 </tbody>
               </table></div>
             </div>

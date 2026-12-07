@@ -5,6 +5,7 @@ import "./gantt.css";
 import * as E from "../../legacy/engine.js";
 import { TypeIcon, IconBtn, Avatar, Icon } from "../../components/ui.jsx";
 import { addWbs, finishWbs, editingId } from "./wbsAdd.js";
+import { ColMenu } from "../../components/ColMenu.jsx";
 
 // 타임라인(WBS)의 간트 차트 (SVAR React Gantt).
 // 줄 구성은 engine.tlRows() 그대로 받고, 여기서는 "그리기"와 간트가 알려 주는 조작(끌기·칸 고치기·순서 바꾸기·추가)을
@@ -160,24 +161,6 @@ const columnsOf = (cols, hid) => [
 ].filter((c) => !hid.has(c.id));
 const gridW = (cols, hid) => 300 + 40 + hideable(cols).filter(([k]) => !hid.has(k)).reduce((w, [k]) => w + (FIXED_W[k] || CF_W), 0);
 
-// 표 머리에서 오른쪽 버튼: 칸 켜기·끄기 메뉴 (shadcn DropdownMenu 모양 = .sel-pop, 고른 칸은 체크)
-function ColMenu({ x, y, items, hid, toggle, close }) {
-  useEffect(() => {
-    const off = (e) => { if (!e.target.closest?.(".col-menu")) close(); };
-    const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
-    document.addEventListener("mousedown", off, true); document.addEventListener("keydown", key, true); window.addEventListener("resize", close);
-    return () => { document.removeEventListener("mousedown", off, true); document.removeEventListener("keydown", key, true); window.removeEventListener("resize", close); };
-  }, [close]);
-  return (
-    <div className="sel-pop proj-menu col-menu" role="menu" style={{ left: Math.min(x, window.innerWidth - 180), top: Math.min(y, window.innerHeight - 40 - items.length * 32) }}>
-      {items.map(([k, l]) => (
-        <div key={k} className="sel-it" role="menuitemcheckbox" aria-checked={!hid.has(k)} onClick={() => toggle(k)}>
-          {l}{hid.has(k) ? null : <Icon n="check" className="sel-ck" />}
-        </div>
-      ))}
-    </div>
-  );
-}
 
 // 간트가 알려 준 새 날짜를 원래 항목(업무·WBS·개발 전달…)에 쓰고 저장
 function saveDates(r, task) {
