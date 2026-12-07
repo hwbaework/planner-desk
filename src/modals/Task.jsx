@@ -50,6 +50,7 @@ export function useForm(fields, obj) {
   // 조건 칸: 기준 칸 값이 맞을 때만 보임 (기준 칸이 없으면 보임)
   const test = (k, want) => { if (!(k in vals)) return true; return want.startsWith("!") ? vals[k] !== want.slice(1) : vals[k] === want; };
   const cell = (f, full = f.full) => {
+    if (f.inLabel) return null;   // 다른 칸 이름 줄 오른쪽에 붙는 체크 (aside 로 그림)
     if (f.t === "check") return <div className="full" key={f.k}><label className="check"><input type="checkbox" data-k={f.k} data-check="1" checked={!!vals[f.k]} onChange={(e) => set(f.k, e.target.checked)} /> {f.l}</label></div>;
     let input;
     const on = (e) => set(f.k, e.target.value);
@@ -60,7 +61,9 @@ export function useForm(fields, obj) {
     const shown = !f.show || (test(f.show[0], f.show[1]) && (!f.show[2] || test(f.show[2], f.show[3])));
     return (
       <div key={f.k} className={full ? "full" : ""} style={shown ? undefined : { display: "none" }}>
-        <label>{f.l}{f.req ? <> <span className="req">*</span></> : null}</label>{input}{f.hint ? <div className="hint">{f.hint}</div> : null}
+        {f.aside
+          ? <div className="lab-row"><label>{f.l}</label><label className="check lab-aside" title={f.aside.title || ""}><input type="checkbox" data-k={f.aside.k} data-check="1" checked={!!vals[f.aside.k]} onChange={(e) => set(f.aside.k, e.target.checked)} /> {f.aside.l}</label></div>
+          : <label>{f.l}{f.req ? <> <span className="req">*</span></> : null}</label>}{input}{f.hint ? <div className="hint">{f.hint}</div> : null}
       </div>
     );
   };
@@ -164,7 +167,8 @@ function TaskForm({ id, preset }) {
   // 오프라인판 formSaveThen: 저장해서 창이 닫혔으면 다음 동작
   const saveThen = (fn) => { if (save()) fn(); };
 
-  const toggleLogPane = () => { S.ui.logFold = S.ui.logFold ? 0 : 1; E.persistUI(); bump(); };
+  const logFolded = !S.ui.logOpen;   // 기본은 접힘 (펴 두면 이 브라우저에서 계속 펴짐)
+  const toggleLogPane = () => { S.ui.logOpen = logFolded ? 1 : 0; E.persistUI(); bump(); };
   const addTaskLog = () => {
     const text = tlText.trim(); if (!text) { E.toast("내용을 적어줘"); return; }
     E.logTask(x, "comment", text, tlAt || E.today(), tlExtra()); x.updatedAt = new Date().toISOString(); E.persist();
@@ -191,7 +195,7 @@ function TaskForm({ id, preset }) {
 
   return (
     <Modal title={id ? "업무·일정" : "업무·일정 추가"} wide buttons={buttons} bodyRef={bodyRef}>
-      <div className={`form-split log-split three ${S.ui.logFold ? "folded" : ""}`} id="fForm">
+      <div className={`form-split log-split three ${logFolded ? "folded" : ""}`} id="fForm">
         <div className="fs-main">
           <div className="form">{fields.filter((f) => !f.side).map((f) => form.cell(f))}</div>
           <div className="log-in">
@@ -211,7 +215,7 @@ function TaskForm({ id, preset }) {
         </div>
         <div className="fs-mid">{side.map((f) => form.cell(f, true))}</div>
         <div className="fs-side log-side">
-          <div className="sec-t log-h"><span className="log-t">기록</span>{id ? <FoldIcon folded={!!S.ui.logFold} onClick={toggleLogPane} /> : null}</div>
+          <div className="sec-t log-h"><span className="log-t">기록</span>{id ? <FoldIcon folded={logFolded} onClick={toggleLogPane} /> : null}</div>
           {id ? <ul className="tl" id="taskLog"><TaskLog x={x} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></ul> : <div className="muted small">저장하면 여기에 쌓여</div>}
         </div>
       </div>
