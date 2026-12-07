@@ -294,10 +294,15 @@ export class Desk extends DurableObject {
     const roleV = role === "admin" ? "admin" : role === "view" ? "view" : "edit";   // admin = 관리자 역할(인원 관리·휴지통·모든 프로젝트)
     const projV = Array.isArray(projects) ? JSON.stringify(projects.filter((x) => typeof x === "string")) : null;
     if (act === "admin") {
-      // 처음 관리자는 이름만 바꾼다. 아이디·비밀번호는 화면에서 못 바꿈(실수로 못 들어오는 일 막기) — 비밀번호는 ADMIN_PASSWORD 시크릿으로
-      if (pw) throw new Error("관리자 비밀번호는 여기서 바꿀 수 없습니다");
+      // 처음 관리자: 이름·비밀번호는 바꾸고 아이디는 못 바꿈.
+      // 화면에서 바꾼 비밀번호는 admin 표에. ADMIN_PASSWORD 시크릿도 계속 통하므로 잊어도 못 들어오는 일은 없음
       if (newName !== undefined && cleanName(newName) !== this.adminName()) throw new Error("관리자 아이디는 바꿀 수 없습니다");
       if (disp !== undefined) this.setDisp(this.adminName(), true, disp);
+      if (pw) {
+        checkPw(pw);
+        const a = this.adminRow() || {}, salt = newSalt();
+        this.sql.exec("INSERT OR REPLACE INTO admin (k, name, salt, hash, disp) VALUES (1, ?, ?, ?, ?)", this.adminName(), salt, await pwHash(pw, salt), a.disp || null);
+      }
       return;
     }
     if (act === "add") {

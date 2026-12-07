@@ -75,9 +75,10 @@ const randPw = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; return Array
 // 사람 추가·수정 칸: 이름 · 역할(일반/관리자) · 비밀번호 · 볼 수 있는 프로젝트(하나씩 고름. 새 프로젝트는 여기 체크해야 보임)
 // 관리자 역할 = 인원 관리·휴지통·모든 프로젝트. 처음 관리자(비밀번호만으로 들어오는 사람)는 역할을 못 바꿈
 function MemberForm({ init, projects, onSave, onCancel }) {
-  const isAdmin = !!init?.admin;   // 처음 관리자는 이름만 (아이디·비밀번호는 화면에서 못 바꿈, 프로젝트는 늘 전부)
+  const isAdmin = !!init?.admin;   // 처음 관리자: 칸 모양은 같고 아이디·역할은 보이기만(누를 수 없음), 프로젝트는 늘 전부
   const edit = !!init;
-  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "",   // 고칠 때는 지금 이름을 채워 둠 → 아이디만 바꿔도 이름은 그대로 pw: "", role: init?.role === "admin" ? "admin" : "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
+  // 고칠 때는 지금 이름을 채워 둠 → 아이디만 바꿔도 이름은 그대로. 처음 관리자는 역할이 늘 관리자
+  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: "", role: init?.admin || init?.role === "admin" ? "admin" : "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const all = projects.length > 0 && projects.every((p) => v.projects.includes(p.id));
   const toggle = (id) => set("projects", v.projects.includes(id) ? v.projects.filter((x) => x !== id) : [...v.projects, id]);
@@ -88,17 +89,17 @@ function MemberForm({ init, projects, onSave, onCancel }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
         <div style={{ flex: "1 1 130px", minWidth: 0 }}><label>아이디</label><input type="text" maxLength={20} value={v.name} disabled={isAdmin} title={isAdmin ? "관리자 아이디는 바꿀 수 없음" : undefined} onChange={(e) => set("name", e.target.value)} style={{ width: "100%" }} autoComplete="off" /></div>
         <div style={{ flex: "1 1 130px", minWidth: 0 }}><label>이름</label><input type="text" maxLength={20} value={v.disp} placeholder={v.name} onChange={(e) => set("disp", e.target.value)} style={{ width: "100%" }} /></div>
-        {isAdmin ? null : <div style={{ flex: "0 0 110px" }}><label>역할</label>
-          <select value={v.role} onChange={(e) => set("role", e.target.value)} style={{ width: "100%" }}>
+        <div style={{ flex: "0 0 110px" }}><label>역할</label>
+          <select value={v.role} disabled={isAdmin} onChange={(e) => set("role", e.target.value)} style={{ width: "100%" }}>
             <option value="edit">일반</option><option value="admin">관리자</option>
-          </select></div>}
-        {isAdmin ? null : <div style={{ flex: "1 1 190px", minWidth: 0 }}>
+          </select></div>
+        <div style={{ flex: "1 1 190px", minWidth: 0 }}>
           <label>{edit ? "새 비밀번호" : "비밀번호"}</label>
           <div style={{ display: "flex", gap: 6 }}>
             <input type="text" value={v.pw} onChange={(e) => set("pw", e.target.value)} style={{ flex: 1, minWidth: 0 }} autoComplete="off" placeholder={edit ? "안 바꾸면 비워 둠" : ""} />
             <button type="button" className="btn" style={{ flex: "none" }} onClick={() => set("pw", randPw())}>자동</button>
           </div>
-        </div>}
+        </div>
         <div style={{ display: "flex", gap: 6, flex: "none", marginLeft: "auto" }}>
           <button type="button" className="btn" onClick={onCancel}>취소</button>
           <button type="button" className="btn primary" onClick={() => onSave(v)}>{edit ? "저장" : "추가"}</button>
@@ -143,7 +144,7 @@ function UsersModal({ onCount }) {
   const projName = (ids) => (ids == null ? "모두" : ids.map((id) => S.projects.find((p) => p.id === id)?.name).filter(Boolean).join(", ") || "없음");
   const save = async (v, old) => {
     const body = old === "#admin"
-      ? { act: "admin", disp: v.disp || v.name }
+      ? { act: "admin", disp: v.disp || v.name, pw: v.pw || undefined }
       : old
       ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, projects: v.projects, disp: v.disp || v.name }
       : { act: "add", name: v.name, pw: v.pw, role: v.role, projects: v.projects, disp: v.disp || v.name };
@@ -170,7 +171,7 @@ function UsersModal({ onCount }) {
                       : <span style={{ color: "var(--dim)" }}>{u.seen ? "나감" : "-"}</span>}</td>
                     <td style={{ whiteSpace: "nowrap" }}>{u.seen ? ago(u.seen) : ""}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }} onMouseLeave={() => setAsk(null)}>
-                      {u.admin ? null : <button type="button" className="btn sm" onClick={() => setForm(u.id)}>수정</button>}{/* 처음 관리자는 여기서 안 고침 (이름은 본인이 설정에서) */}
+                      <button type="button" className="btn sm" onClick={() => setForm(u.id)}>수정</button>
                       {!u.admin && !u.me && <>{" "}
                         {u.active
                           ? <button type="button" className="btn sm danger" onClick={() => twice("off:" + u.id, () => post({ act: "off", name: u.id }))}>{ask === "off:" + u.id ? "정말 추방?" : "추방"}</button>
