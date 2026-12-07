@@ -113,7 +113,7 @@ function RiskForm({ id, preset }) {
 
   const side = fields.filter((f) => f.side);
   return (
-    <Modal title={id ? "이슈" : "이슈 등록"} wide={isWide(fields)} buttons={formButtons(extraBtns, form.save)}>
+    <Modal title={id ? "이슈" : "이슈 등록"} wide={isWide(fields)} side={!!id} buttons={formButtons(extraBtns, form.save)}>
       <div className={`form-split log-split three ${fold ? "folded" : ""}`} id="fForm" ref={form.formRef}>
         <div className="fs-main">
           <div className="form">{fields.filter((f) => !f.side).map(form.cell)}</div>

@@ -76,3 +76,12 @@
 .month-jump:hover { background: var(--hover); }
 .month-jump input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; pointer-events: none; }
 
+
+/* 옆 패널: 이미 있는 항목(업무·이슈)을 열면 화면 오른쪽에 뜬다. 뒤 화면은 그대로 보임 */
+.modal-bg.side { padding: 0; justify-content: flex-end; align-items: stretch; background: rgba(15,20,30,.10); overflow: hidden; }
+.modal.side { width: min(760px, 96vw); max-width: none; height: 100%; border-radius: 0; display: flex; flex-direction: column; box-shadow: -10px 0 30px rgba(0,0,0,.14); animation: side-in .16s ease-out; }
+.modal.side .modal-b { flex: 1; overflow-y: auto; }
+.modal.side .form-split, .modal.side .log-split, .modal.side .log-split.three { display: block; }
+.modal.side .form-split > *, .modal.side .log-split > * { width: auto; max-width: none; border-left: 0; padding-left: 0; margin-top: 14px; }
+.modal.side .form-split > *:first-child, .modal.side .log-split > *:first-child { margin-top: 0; }
+@keyframes side-in { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } }

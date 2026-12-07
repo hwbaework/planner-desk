@@ -14,7 +14,8 @@ export function ModalHost() {
 //  - buttons: [{ l: "이름", cls: "primary" | "danger" | "left …", fn }]  ("left"가 붙은 버튼은 왼쪽, 나머지는 오른쪽)
 //  - Esc · × · 바깥 클릭 · 취소: 입력값이 열 때와 다르면 한 번 알리고, 한 번 더 하면 닫음 (data-nosnap 안의 칸은 빼고)
 //  - Ctrl+Enter: primary 버튼
-export function Modal({ title, wide = false, buttons = [], children, bodyRef }) {
+//  - side: 가운데 팝업 대신 오른쪽 옆 패널로 (이미 있는 업무·이슈를 열어 볼 때. 새로 만들기·설정은 팝업 그대로)
+export function Modal({ title, wide = false, side = false, buttons = [], children, bodyRef }) {
   const body = useRef(null), snap = useRef(null), warned = useRef(false);
   const ref = bodyRef || body;
   const values = () => [...(ref.current?.querySelectorAll("input, textarea, select") || [])].filter((el) => !el.closest("[data-nosnap]")).map((el) => (el.type === "checkbox" ? el.checked : el.value)).join("");
@@ -41,8 +42,8 @@ export function Modal({ title, wide = false, buttons = [], children, bodyRef }) 
   });
   const isLeft = (b) => /\bleft\b/.test(b.cls || "");
   return (
-    <div className="modal-bg open" onMouseDown={(e) => { if (e.target === e.currentTarget) tryClose(); }}>
-      <div className={"modal" + (wide ? " wide" : "")}>
+    <div className={"modal-bg open" + (side ? " side" : "")} onMouseDown={(e) => { if (e.target === e.currentTarget) tryClose(); }}>
+      <div className={"modal" + (side ? " side" : wide ? " wide" : "")}>
         <div className="modal-h">
           <h2>{title}</h2>
           <button className="btn ghost icon" onClick={tryClose} title="닫기 (Esc)">
