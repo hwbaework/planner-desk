@@ -35,7 +35,7 @@ export default function Data({ args, name }) {
 }
 
 // 오프라인판 projTag
-const ProjTag = ({ id }) => <span className="ptag"><i style={{ background: E.projColor(id) }}>{E.projInitial(E.projName(id))}</i>{E.projName(id)}</span>;
+const ProjTag = ({ id }) => <span className="ptag"><i style={{ background: E.projColor(id) }}></i>{E.projName(id)}</span>;
 
 // ── editData ──
 function EditData({ args: [id, preset] }) {

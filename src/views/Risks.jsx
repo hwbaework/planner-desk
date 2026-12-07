@@ -8,7 +8,7 @@ export const tabs = ["risks"];
 
 // 오프라인판 projTag
 function ProjTag({ id }) {
-  return <span className="ptag"><i style={{ background: E.projColor(id) }}>{E.projInitial(E.projName(id))}</i>{E.projName(id)}</span>;
+  return <span className="ptag"><i style={{ background: E.projColor(id) }}></i>{E.projName(id)}</span>;
 }
 // 오프라인판 codeTag
 const CodeTag = ({ c }) => (c ? <span className="code-tag">{c}</span> : null);

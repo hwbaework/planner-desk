@@ -28,7 +28,7 @@ export default function Side() {
 
   const Proj = ({ id, name, color, n }) => (
     <div className={`proj ${id === "all" ? "proj-all " : ""}${S.ui.pid === id ? "active" : ""}`} title={name} onClick={() => E.selProject(id)} onMouseLeave={() => ask === id && setAsk(null)}>
-      <span className="dot" style={color ? { background: color } : undefined}>{id === "all" ? "" : E.projInitial(name)}</span><span className="nm">{name}</span>{n ? <span className="cnt">{n}</span> : null}
+      <span className="dot" style={color ? { background: color } : undefined}></span><span className="nm">{name}</span>{n ? <span className="cnt">{n}</span> : null}
       {id !== "all" && <Del id={id} name={name} />}
     </div>
   );
@@ -50,7 +50,7 @@ export default function Side() {
         <div className="archived">
           <h3>보관됨</h3>
           {archived.map((p) => (
-            <div key={p.id} className="proj" onClick={() => E.editProject(p.id)} onMouseLeave={() => ask === p.id && setAsk(null)}><span className="dot">{E.projInitial(p.name)}</span><span className="nm">{p.name}</span><Del id={p.id} name={p.name} /></div>
+            <div key={p.id} className="proj" onClick={() => E.editProject(p.id)} onMouseLeave={() => ask === p.id && setAsk(null)}><span className="dot"></span><span className="nm">{p.name}</span><Del id={p.id} name={p.name} /></div>
           ))}
         </div>
       )}

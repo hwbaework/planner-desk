@@ -77,7 +77,7 @@ function NameCell({ row }) {
   const r = ROWS[row.id];
   if (!r) return null;
   if (r.grp) return (
-    <div className="gt-name grp"><FoldBtn r={r} /><span className="ptag"><i style={{ background: E.projColor(r.p.id) }}>{E.projInitial(r.p.name)}</i>{r.p.name}</span>
+    <div className="gt-name grp"><FoldBtn r={r} /><span className="ptag"><i style={{ background: E.projColor(r.p.id) }}></i>{r.p.name}</span>
       <span className="muted small">{r.n}</span></div>
   );
   const w = wbsOf(r);

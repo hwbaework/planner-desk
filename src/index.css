@@ -122,11 +122,10 @@
 .side-admin { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
 .side-admin-h { padding: 4px 10px; font-size: 11.5px; font-weight: 600; color: var(--faint); }
 
-/* 프로젝트 표시: 종류 아이콘(.ti)과 같은 16px 색 네모, 안에 이름 첫 글자 (전체 보기는 회색 네모에 격자) */
-.proj .dot, .ptag i { position: relative; width: 16px; height: 16px; border-radius: 4px; flex: none; display: inline-flex; align-items: center; justify-content: center; color: #fff; font: 700 10px/1 var(--font, inherit); font-style: normal; vertical-align: -3px; }
+/* 프로젝트 표시: Google Material Icons 'folder'(Apache 2.0) 그대로, 프로젝트 색. 크기는 종류 아이콘과 같은 16px. 전체 보기는 회색 */
+.proj .dot, .ptag i { width: 16px; height: 16px; border-radius: 0; flex: none; display: inline-block; vertical-align: -3px; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .proj .dot:not([style]) { background: #94a3b8; }
 .proj.proj-all .dot { background: #64748b; }
-.proj.proj-all .dot::after { content: ""; position: absolute; inset: 3.5px; background: #fff; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E") center / contain no-repeat; }
 .ptag i { margin-right: 5px; }
 body.side-fold .side .proj .dot { width: 16px; height: 16px; }
 /* 종류 아이콘도 어디서나 16px 하나 */

@@ -50,7 +50,7 @@ export default function Search() {
               {head}
               <div className={`gi ${i === sel ? "on" : ""}`} onMouseDown={() => go(r)}>
                 <TypeIcon kind={r.kind} /><span className="nm">{mark(r.title)}</span><span className="sub">{r.sub || ""}</span>
-                <span className="sub"><span className="ptag"><i style={{ background: E.projColor(r.pid) }}>{E.projInitial(p ? p.name : E.projName(r.pid))}</i>{p ? p.name : E.projName(r.pid)}</span></span>
+                <span className="sub"><span className="ptag"><i style={{ background: E.projColor(r.pid) }}></i>{p ? p.name : E.projName(r.pid)}</span></span>
               </div>
             </div>
           );

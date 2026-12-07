@@ -12,7 +12,7 @@ export function NeedProject({ what }) {
       <div className="card-h"><h3>{what}은(는) 프로젝트별로 관리해</h3><span className="sub">왼쪽에서 프로젝트를 고르거나 아래에서 선택</span></div>
       <div className="card-b">
         {ps.length ? ps.map((p) => (
-          <div key={p.id} className="proj" onClick={() => E.selProject(p.id)}><span className="dot" style={{ background: p.color }}>{E.projInitial(p.name)}</span><span className="nm">{p.name}</span></div>
+          <div key={p.id} className="proj" onClick={() => E.selProject(p.id)}><span className="dot" style={{ background: p.color }}></span><span className="nm">{p.name}</span></div>
         )) : <div className="empty">프로젝트가 없어. ＋ 프로젝트 추가부터.</div>}
       </div>
     </div>
