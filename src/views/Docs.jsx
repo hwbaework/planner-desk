@@ -98,22 +98,9 @@ function DocTools({ pid }) {
   return <><button className="btn" onClick={apply}>방법론 적용</button><button className={`btn${ask ? " danger" : ""}`} onClick={reset}>{ask ? "한 번 더 누르면 초기화" : "초기화"}</button></>;
 }
 
+// 줄 끝: 삭제만 (두 번). "개정"(버전업) 버튼은 없앰 — 파일이 바뀌면 파일 위치에 새 파일이 있음
 function ReviseCell({ d }) {
-  const [edit, setEdit] = useState(false);
-  const fin = (save, inp) => {
-    setEdit(false);
-    const why = inp.value.trim();
-    if (save && why) E.applyRevise(d, why);
-  };
-  return (
-    <td className="nowrap">
-      {edit ? (
-        <input className="dbl-inp" style={{ minWidth: 200 }} placeholder="개정 내용" autoFocus
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { e.currentTarget.dataset.cancel = "1"; e.currentTarget.blur(); } }}
-          onBlur={(e) => fin(e.currentTarget.dataset.cancel !== "1", e.currentTarget)} />
-      ) : <><button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setEdit(true); }} title="개정(버전업)">개정</button><DocDel d={d} /></>}
-    </td>
-  );
+  return <td className="nowrap"><DocDel d={d} /></td>;
 }
 
 function DocRow({ d, hid }) {
@@ -199,7 +186,7 @@ export default function Docs() {
             </div>
             <div className="mx-body">
               <div className="tbl-wrap"><table className="t doc-t">
-                <colgroup><col />{cols.map(([k, , w]) => <col key={k} style={{ width: w }} />)}<col style={{ width: 96 }} /></colgroup>
+                <colgroup><col />{cols.map(([k, , w]) => <col key={k} style={{ width: w }} />)}<col style={{ width: 48 }} /></colgroup>
                 <thead onContextMenu={onMenu}><tr><th>산출물</th>{cols.map(([k, l]) => <th key={k}>{l}</th>)}<th></th></tr></thead>
                 <tbody>
                   {ds.length ? ds.map((d) => <DocRow key={d.id} d={d} hid={hid} />) : <tr><td colSpan={cols.length + 2} className="empty">산출물 없음</td></tr>}

@@ -124,7 +124,7 @@ function StepAdd({ open, setOpen }) {
   );
 }
 
-// 완료 칸은 카드를 늘어놓지 않고 머리에 "76% (19/25)"만 (끝난 일은 볼 필요 없음). 검색할 때만 끝난 카드도 보임. 끌어 놓으면 완료 처리는 그대로
+// 완료 칸: 머리에 "76% (19/25)", 아래에 최근에 끝난 카드 12개 (다시 다른 칸으로 끌어 되돌림). 검색하면 끝난 것 전부
 function FlowBoard({ list, pid, rate, q }) {
   const admin = !!useMe()?.admin;
   const [ask, setAsk] = useState("");
@@ -132,12 +132,12 @@ function FlowBoard({ list, pid, rate, q }) {
   const FL = E.flowSteps(), cols = [[-2, "정기 업무"], [-1, "일반 업무"], ...FL.map((l, i) => [i, stageLabel(l)])], t = E.today();
   const delStep = (s) => { if (ask !== s) { setAsk(s); return; } delFlowStep(s); setAsk(""); };
   return (
-    <div className="board flow-board" style={{ gridTemplateColumns: `${cols.map(([i]) => (i === FL.length - 1 && !q ? "150px" : "minmax(118px, 1fr)")).join(" ")}${admin ? (adding ? " 180px" : " 32px") : ""}` }}>
+    <div className="board flow-board" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(118px, 1fr))${admin ? (adding ? " 180px" : " 32px") : ""}` }}>
       {cols.map(([i, l]) => {
         const last = FL.length - 1, colOf = (w) => (E.workDone(w) ? last : w.flow);
         let items = i === -2 ? [] : E.boardSort(list.filter((w) => (i === -1 ? w.flow < 0 && w.open : colOf(w) === i)));
         const recs = i === -2 ? E.S.recurring.filter((r) => (pid ? r.projectId === pid : !E.proj(r.projectId)?.archived)).sort((a, b) => (E.recurNext(a) || "9").localeCompare(E.recurNext(b) || "9")) : [];
-        if (i === FL.length - 1) items = q ? items.slice().sort((a, b) => E.workDoneAt(b).localeCompare(E.workDoneAt(a))) : [];
+        if (i === FL.length - 1) items = items.slice().sort((a, b) => E.workDoneAt(b).localeCompare(E.workDoneAt(a))).slice(0, q ? 999 : 12);   // 최근에 끝난 12개 (다시 꺼내 되돌릴 수 있게)
         return (
           <div key={i} className="col"
             onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("drop-to"); }}
@@ -152,7 +152,7 @@ function FlowBoard({ list, pid, rate, q }) {
               draggable={admin && i >= 0 && !E.FLOW_FIXED.includes(FL[i])}
               title={admin && i >= 0 && !E.FLOW_FIXED.includes(FL[i]) ? "끌어서 단계 자리 옮기기" : undefined}
               onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData("text/plain", `step:${FL[i]}`); }}>
-              <b>{l}</b> <span className="muted small">{i === FL.length - 1 && !q ? (rate.total ? `${Math.round((rate.done / rate.total) * 100)}% (${rate.done}/${rate.total})` : "") : items.length + recs.length}</span>
+              <b>{l}</b> <span className="muted small">{i === FL.length - 1 ? (rate.total ? `${Math.round((rate.done / rate.total) * 100)}% (${rate.done}/${rate.total})` : "") : items.length + recs.length}</span>
               {admin && i >= 0 && !E.FLOW_FIXED.includes(FL[i])
                 ? <button className={"col-del" + (ask === FL[i] ? " on" : "")} title={ask === FL[i] ? "한 번 더 누르면 단계 삭제" : "단계 삭제"} onClick={() => delStep(FL[i])} onMouseLeave={() => ask === FL[i] && setAsk("")}><Icon n="close" /></button>
                 : null}
@@ -254,7 +254,7 @@ export default function Tasks() {
   let doneL = all.filter(E.workDone);
   if (q) doneL = doneL.filter(hit);
   doneL = doneL.sort((a, b) => E.workDoneAt(b).localeCompare(E.workDoneAt(a)));
-  if (q) list = list.concat(doneL);   // 끝난 일은 검색할 때만 (평소엔 할 일만)
+  list = list.concat(q ? doneL : doneL.slice(0, 12));   // 끝난 일은 할 일 아래 최근 12개 (되돌릴 수 있게), 검색하면 전부
 
   const head = (
     <PageHead title="업무 관리" actions={<>
