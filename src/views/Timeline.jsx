@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, TypeIcon, ChangeInput, Raw, IconBtn, MonthJump } from "../components/ui.jsx";
+import { PageHead, TypeIcon, ChangeInput, Raw, IconBtn, MonthJump, PlanSwitch } from "../components/ui.jsx";
 
 export const tabs = ["timeline"];
 
@@ -141,13 +141,12 @@ export default function Timeline() {
     <>
       <PageHead title="타임라인"
         meta={`${pid ? pid.map((i) => E.projName(i)).join(", ") : "전체 프로젝트"} · 막대를 끌어 일정 이동, 오른쪽 끝을 끌어 기간 조정 · 날짜 없는 항목은 그 자리에서 입력`}
-        actions={<button className="btn primary" onClick={() => E.tlAdd()}>+ 추가</button>} />
+        actions={<><PlanSwitch tab="timeline" /><button className="btn primary" onClick={() => E.tlAdd()}>+ 추가</button></>} />
       <div className="cal-bar">
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.tlShift(-1)} title="이전" aria-label="이전" html={E.ICO_PREV} />
-        <Raw tag="b" className="cal-title" html={tlTitle} />
+        <MonthJump value={(S.ui.tlAnchor || t).slice(0, 7)} onPick={jump}><Raw tag="b" className="cal-title" html={tlTitle} /></MonthJump>
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.tlShift(1)} title="다음" aria-label="다음" html={E.ICO_NEXT} />{" "}
         <button className="btn sm ghost" onClick={() => { S.ui.tlAnchor = ""; E.render(); }}>오늘</button>{" "}
-        <MonthJump value={(S.ui.tlAnchor || t).slice(0, 7)} onPick={jump} />{" "}
         <span className="f-right items-center">
           <input className="search" placeholder="타임라인 검색" defaultValue={S.ui.tlQ || ""}
             onInput={(e) => { S.ui.tlQ = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(() => E.render(), 250); }} />{" "}

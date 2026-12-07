@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import * as E from "../legacy/engine.js";
 
 // 오프라인판 도우미가 만든 작은 HTML 조각(아이콘 SVG 등)을 그대로 넣을 때만. 화면 구조는 JSX로 쓴다
@@ -67,8 +68,24 @@ export function ChangeInput({ value, onCommit, as: Tag = "input", ...rest }) {
   );
 }
 
-// 원하는 연도·월로 바로 가기 (캘린더·타임라인 공통). value·onPick 모두 "YYYY-MM"
-export const MonthJump = ({ value, onPick }) => (
-  <input type="month" className="search" style={{ width: 150 }} title="이동할 연도·월" aria-label="이동할 연도·월" min="2000-01" max="2099-12"
-    value={value} onChange={(e) => e.target.value && onPick(e.target.value)} />
+// 원하는 연도·월로 바로 가기 (캘린더·타임라인 공통): 제목(예: 2026년 12월)을 누르면 달 고르는 창이 뜸. value·onPick 모두 "YYYY-MM"
+export function MonthJump({ value, onPick, children }) {
+  const ref = useRef(null);
+  return (
+    <span className="month-jump" title="눌러서 연도·월 고르기" onClick={() => ref.current?.showPicker?.()}>
+      {children}
+      <input ref={ref} type="month" tabIndex={-1} aria-label="이동할 연도·월" min="2000-01" max="2099-12"
+        value={value} onChange={(e) => e.target.value && onPick(e.target.value)} />
+    </span>
+  );
+}
+
+// WBS와 타임라인은 같은 계획을 보는 두 모양 → 메뉴는 하나, 화면 위에서 바꿔 봄
+const PLAN_VIEWS = [["wbs", "WBS 표"], ["timeline", "타임라인"]];
+export const PlanSwitch = ({ tab }) => (
+  <span className="seg">
+    {PLAN_VIEWS.map(([k, l]) => (
+      <button key={k} className={tab === k ? "on" : ""} onClick={() => { E.S.ui.planView = k; E.selTab(k); }}>{l}</button>
+    ))}
+  </span>
 );

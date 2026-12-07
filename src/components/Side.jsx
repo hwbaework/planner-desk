@@ -58,6 +58,9 @@ export default function Side() {
   );
 }
 
+// WBS·타임라인 메뉴: 전체 보기면 타임라인(여러 프로젝트), 프로젝트 하나면 마지막에 보던 모양(기본 WBS 표)
+const planTab = (S) => (S.ui.pid === "all" ? "timeline" : S.ui.planView || "wbs");
+
 function Nav() {
   const { S } = useStore();
   const pid = S.ui.pid === "all" ? null : S.ui.pid;
@@ -77,8 +80,8 @@ function Nav() {
   const Item = ({ k }) => {
     const [n, red] = count(k), none = empty(k);
     return (
-      <div className={`navi ${S.ui.tab === k ? "active" : ""} ${none ? "none" : ""} ${["funcs", "screens", "tc"].includes(k) ? "sub" : ""}`}
-        title={none ? "아직 항목 없음" : ""} onClick={() => E.selTab(k)} data-tip={label[k]}>
+      <div className={`navi ${S.ui.tab === k || (k === "wbs" && S.ui.tab === "timeline") ? "active" : ""} ${none ? "none" : ""} ${["funcs", "screens", "tc"].includes(k) ? "sub" : ""}`}
+        title={none ? "아직 항목 없음" : ""} onClick={() => E.selTab(k === "wbs" ? planTab(S) : k)} data-tip={label[k]}>
         <span className="nm">{label[k]}</span><span className="nm-s">{E.NAV_SHORT[k] || label[k]}</span>
         {k === "tasks"
           ? <>{openWork ? <span className="cnt gray" title="진행 중">{openWork}</span> : null}{n ? <span className="cnt" title="챙길 것 (마감 지남·확인 필요)">{n}</span> : null}</>

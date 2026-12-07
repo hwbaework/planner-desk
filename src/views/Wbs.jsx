@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, ChangeInput, IconBtn } from "../components/ui.jsx";
+import { PageHead, ChangeInput, IconBtn, PlanSwitch } from "../components/ui.jsx";
 
 export const tabs = ["wbs"];
 
@@ -96,7 +96,7 @@ export default function Wbs() {
     }
   });
 
-  if (S.ui.pid === "all") return <><PageHead title="WBS" meta="" /><NeedProject what="WBS" /></>;
+  if (S.ui.pid === "all") return <><PageHead title="WBS" meta="" actions={<PlanSwitch tab="wbs" />} /><NeedProject what="WBS" /></>;
 
   const pid = S.ui.pid, p = E.proj(pid);
   const ws = S.wbs.filter((w) => w.projectId === pid);
@@ -119,7 +119,7 @@ export default function Wbs() {
     <>WBS <span className="proj-period" onClick={() => E.editProject(pid)}>전체 일정 {p.start || p.end ? `${dot(p.start)} ~ ${dot(p.end)}` : "없음"}{yi >= 0 ? <> · <span className="on">{yi + 1}차년도</span></> : null}</span></>
   );
   const meta = `작업 ${leaves.length}개 · 평균 진척 ${avg}% · 지연 ${late}${missDocs ? ` · 산출물 목록에 없는 문서 ${missDocs}개 (점선, 눌러서 추가)` : ""}${r0 ? ` · ${r0} ~ ${r1}` : ""}`;
-  const head = <PageHead title={title} meta={meta} actions={<button className="btn primary" onClick={() => E.editWBS()}>＋ 작업 추가</button>} />;
+  const head = <PageHead title={title} meta={meta} actions={<><PlanSwitch tab="wbs" /><button className="btn primary" onClick={() => E.editWBS()}>＋ 작업 추가</button></>} />;
 
   // 간트 배율: 전체는 칸 폭에 맞춤, 월·주·일은 하루당 폭을 늘려 옆으로 넘겨 봄
   const scale = S.ui.wbsScale || "day", ppd = { month: 4, week: 14, day: 30 }[scale] || 0;
