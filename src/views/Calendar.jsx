@@ -117,6 +117,7 @@ export default function Calendar() {
           return (
             <div key={d} className={`day ${dt.getMonth() !== m - 1 ? "out" : ""} ${d === t ? "today" : ""} ${d === sel ? "sel" : ""}`}
               onClick={() => E.calPick(d)}
+              onDoubleClick={(e) => { if (!e.target.closest(".pill")) E.editEvent(null, d); }}   // 빈 곳 더블클릭 = 그 날 일정 추가
               onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("drop"); }}
               onDragLeave={(e) => e.currentTarget.classList.remove("drop")}
               onDrop={(e) => { e.currentTarget.classList.remove("drop"); E.calDrop(e.nativeEvent, d); }}>
