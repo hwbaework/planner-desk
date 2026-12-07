@@ -10,13 +10,7 @@ const when = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, "0
 const call = (body) => fetch("/api/trash", body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" })
   .then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
-export function TrashButton() {
-  return (
-    <button className="btn ghost icon" title="휴지통" onClick={() => openModal(TrashModal)}>
-      <svg className="ico" viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></svg>
-    </button>
-  );
-}
+export const openTrash = () => openModal(TrashModal);
 
 function TrashModal() {
   const [items, setItems] = useState(null);

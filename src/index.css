@@ -116,3 +116,8 @@
 .doc-t .doc-del { padding: 2px 5px; margin-left: 2px; }
 .doc-t .doc-del .ico { width: 14px; height: 14px; margin: 0; }
 .doc-t tr:not(:hover) .doc-del:not(.danger) { visibility: hidden; }
+
+/* 왼쪽 메뉴 맨 아래: 관리자만 보는 메뉴 */
+.side { display: flex; flex-direction: column; }
+.side-admin { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+.side-admin-h { padding: 4px 10px; font-size: 11.5px; font-weight: 600; color: var(--faint); }

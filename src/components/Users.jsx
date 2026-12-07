@@ -3,22 +3,19 @@ import * as E from "../legacy/engine.js";
 import { openModal } from "../lib/modal.js";
 import { Modal } from "./Modal.jsx";
 import { useStore } from "../lib/store.js";
-import { TrashButton } from "./Trash.jsx";
+import { openTrash } from "./Trash.jsx";
 import { Avatar } from "./ui.jsx";
 
-// 상단바: 내 이름 · 로그아웃, (관리자만) "접속 N명" → 인원 관리
+// 계정: 상단바 내 이름·로그아웃, 왼쪽 맨 아래 관리자 메뉴(인원 관리·휴지통), 인원 관리 창
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "방금" : m < 60 ? m + "분 전" : m < 1440 ? Math.floor(m / 60) + "시간 전" : Math.floor(m / 1440) + "일 전"; };
 const getUsers = () => fetch("/api/users", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
-// 상단바 오른쪽: (관리자만) 접속 N명 · 내 이름 · 로그아웃
+// 상단바 오른쪽: 내 이름 · 로그아웃 (관리자 메뉴는 왼쪽 맨 아래)
 export function Account() {
-  const [me, setMe] = useState(null);
-  useEffect(() => { fetch("/api/me", { cache: "no-store" }).then((r) => r.json()).then(setMe).catch(() => {}); }, []);
+  const me = useMe();
   if (!me || !me.id) return null;
   return (
     <>
-      {me.admin && <TrashButton />}
-      {me.admin && <UsersButton />}
       <span className="me-name"><Avatar name={me.id} size={26} /></span>
       <button className="btn ghost icon" title="로그아웃" onClick={() => (location.href = "/__logout")}>
         <svg className="ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="M16 17l5-5-5-5" /><path d="M21 12H9" /></svg>
@@ -27,22 +24,35 @@ export function Account() {
   );
 }
 
-// 접속 인원 버튼: 15초마다 갱신
-function UsersButton() {
+// 로그인한 나 (이름·관리자 여부). 한 번만 물어봄
+let meP = null;
+export function useMe() {
+  const [me, setMe] = useState(null);
+  useEffect(() => { (meP ||= fetch("/api/me", { cache: "no-store" }).then((r) => r.json()).catch(() => null)).then(setMe); }, []);
+  return me;
+}
+
+// 왼쪽 메뉴 맨 아래: 관리자만 보는 메뉴 (인원 관리 · 휴지통)
+export function AdminNav() {
+  const me = useMe();
   const [n, setN] = useState(null);
   useEffect(() => {
+    if (!me?.admin) return;
     let live = true;
     const load = () => getUsers().then((d) => live && d && setN(d.users.filter((u) => u.windows).length));
     load();
     const t = setInterval(load, 15000);
     return () => { live = false; clearInterval(t); };
-  }, []);
-  if (n == null) return null;
+  }, [me?.admin]);
+  if (!me?.admin) return null;
   return (
-    <button className="btn" onClick={() => openModal(UsersModal, { onCount: setN })} title="인원 관리">
-      <svg className="ico" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
-      <span>접속 {n}명</span>
-    </button>
+    <div className="side-admin">
+      <div className="side-admin-h">관리자</div>
+      <div className="navi" onClick={() => openModal(UsersModal, { onCount: setN })} data-tip="인원 관리">
+        <span className="nm">인원 관리</span><span className="nm-s">인원</span>{n ? <span className="cnt gray" title="지금 접속">{n}</span> : null}
+      </div>
+      <div className="navi" onClick={openTrash} data-tip="휴지통"><span className="nm">휴지통</span><span className="nm-s">휴지통</span></div>
+    </div>
   );
 }
 
