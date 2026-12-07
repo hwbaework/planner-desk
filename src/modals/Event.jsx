@@ -5,16 +5,13 @@ import { Modal } from "../components/Modal.jsx";
 import { useForm, FormBody, isWide, formButtons, Run } from "./kit/form.jsx";
 import { stLabel } from "../components/ui.jsx";
 
-// 일정 (오프라인판 editEvent) · 타임라인에 추가 고르기 (오프라인판 tlAdd)
-export const opens = ["editEvent", "tlAdd"];
+// 일정 (오프라인판 editEvent). 새로 열지는 않고 예전 데이터 확인용
+export const opens = ["editEvent"];
 export const samples = (S) => [
   ["editEvent", S.events[0]?.id],
   ["editEvent", S.events.find((e) => e.end || e.memo || e.location)?.id],
   ["editEvent", null, E.today()],
   ["editEvent", null, "2026-11-20"],
-  ["tlAdd"],
-  ["tlAdd", S.projects[0]?.id],
-  ["tlAdd", S.projects[1]?.id],
 ];
 
 // 일정 = 업무: 일정을 저장하면 같은 제목·날짜(마감 = 끝나는 날)의 업무를 만들거나 맞춰 둠 (업무 목록·D-day·알림에 나오게)
@@ -62,27 +59,7 @@ function EventForm({ id, date }) {
   );
 }
 
-// 타임라인에서 바로 추가: 고르면 그 프로젝트로 맞추고 해당 창을 연다
-function TlAdd({ pid }) {
-  const go = (fn) => () => { closeModal(); E.S.ui.pid = pid; fn(); };
-  const opt = (fn, l) => <button className="btn" style={{ flex: 1, padding: "14px 8px" }} onClick={go(fn)}><b>{l}</b></button>;
-  return (
-    <Modal title={`무엇을 추가할까 · ${E.projName(pid)}`} buttons={[{ l: "취소", close: true }]}>
-      <div style={{ display: "flex", gap: 8 }}>
-        {opt(() => E.editWBS(null, ""), "WBS 작업")}
-        {opt(() => E.editTask(), "업무·일정")}
-        {opt(() => E.editData(), "데이터 협의")}
-      </div>
-    </Modal>
-  );
-}
-
-export default function EventModal({ args, name }) {
-  if (name === "tlAdd") {
-    const pid = args[0] || (E.S.ui.pid !== "all" ? E.S.ui.pid : E.activeProjects()[0]?.id);
-    if (!pid) return <Run fn={() => E.toast("프로젝트를 먼저 만들어줘")} />;
-    return <TlAdd pid={pid} />;
-  }
+export default function EventModal({ args }) {
   if (!E.activeProjects().length) return <Run fn={() => E.toast("프로젝트를 먼저 만들어줘")} />;
   return <EventForm id={args[0]} date={args[1]} />;
 }

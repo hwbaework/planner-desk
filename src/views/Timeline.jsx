@@ -3,6 +3,7 @@ import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { PageHead, TypeIcon, Raw, MonthJump } from "../components/ui.jsx";
 import WbsCols from "./timeline/WbsCols.jsx";
+import { addWbs } from "./timeline/wbsAdd.js";
 
 export const tabs = ["timeline", "wbs"];   // 예전 WBS 화면 주소로 들어와도 여기로
 
@@ -57,7 +58,7 @@ export default function Timeline() {
 
   return (
     <>
-      <PageHead title={title} actions={<button className="btn primary" onClick={() => E.tlAdd()}>+ 추가</button>} />
+      <PageHead title={title} actions={<button className="btn primary" onClick={() => addWbs(one ? one.id : pid ? pid[0] : E.S.ui.pid !== "all" ? E.S.ui.pid : E.activeProjects()[0]?.id)}>+ WBS 추가</button>} />
       <div className="cal-bar">
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.tlShift(-1)} title="이전" aria-label="이전" html={E.ICO_PREV} />
         <MonthJump value={(S.ui.tlAnchor || t).slice(0, 7)} onPick={jump}><Raw tag="b" className="cal-title" html={tlTitle} /></MonthJump>

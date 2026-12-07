@@ -9,7 +9,7 @@ import { Run } from "./kit/form.jsx";
 export const opens = ["quickCreate"];
 export const samples = () => [["quickCreate"]];
 
-const ICON = { ms: "event", risk: "bug", req: "doc", note: "doc", proj: "wbs" };
+const ICON = { ms: "event", risk: "bug", req: "doc", note: "doc", proj: "proj" };
 const pickQuick = (i) => { closeModal(); E.QUICK[i][3](); };
 
 function QuickCreate() {

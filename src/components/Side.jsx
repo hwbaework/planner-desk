@@ -27,7 +27,7 @@ export default function Side() {
   );
 
   const Proj = ({ id, name, color, n }) => (
-    <div className={`proj ${S.ui.pid === id ? "active" : ""}`} title={name} onClick={() => E.selProject(id)} onMouseLeave={() => ask === id && setAsk(null)}>
+    <div className={`proj ${id === "all" ? "proj-all " : ""}${S.ui.pid === id ? "active" : ""}`} title={name} onClick={() => E.selProject(id)} onMouseLeave={() => ask === id && setAsk(null)}>
       <span className="dot" style={color ? { background: color } : undefined}></span><span className="nm">{name}</span>{n ? <span className="cnt">{n}</span> : null}
       {id !== "all" && <Del id={id} name={name} />}
     </div>

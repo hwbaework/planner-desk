@@ -132,22 +132,25 @@ let modalOnClose = null;
 
 // ───────────── utils ─────────────
 // Jira 이슈 유형처럼 색 사각 아이콘으로 항목 종류를 구분한다.
+// 종류 아이콘: 색 네모 안에 Lucide 아이콘(shadcn/ui 기본 아이콘, ISC) 하나. 색은 간트 막대(gantt.css)와 같음
+//  [색, 이름, Lucide 24px 모양]
 const TYPE_ICON = {
-  task: ["#4688ec", "업무", '<path d="M4.5 8.2l2.2 2.2 4.8-4.8" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'],
-  ho: ["#22a06b", "개발 전달", '<path d="M5.5 4h5v8l-2.5-1.8L5.5 12z" fill="#fff"/>'],
-  bug: ["#e2483d", "결함", '<circle cx="8" cy="8" r="3.2" fill="#fff"/>'],
-  doc: ["#8270db", "산출물", '<path d="M5 5h6M5 8h6M5 11h4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'],
-  data: ["#2898bd", "데이터", '<ellipse cx="8" cy="5.4" rx="3.4" ry="1.4" fill="#fff"/><path d="M4.6 5.4v5.2c0 .8 1.5 1.4 3.4 1.4s3.4-.6 3.4-1.4V5.4" stroke="#fff" stroke-width="1.4" fill="none"/>'],
-  tc: ["#e06c00", "테스트", '<path d="M3.8 5.6l1.2 1.2 2.2-2.2M3.8 10.6l1.2 1.2 2.2-2.2M9 6h3.2M9 11h3.2" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'],
-  event: ["#626f86", "일정", '<rect x="4" y="4.5" width="8" height="7.5" rx="1" stroke="#fff" stroke-width="1.4" fill="none"/><path d="M4 7.2h8" stroke="#fff" stroke-width="1.4"/>'],
-  recur: ["#626f86", "정기 업무", '<path d="M11.4 6.6A3.7 3.7 0 0 0 5 5.6M4.6 9.4A3.7 3.7 0 0 0 11 10.4" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M5 3.6v2.1h2.1M11 12.4v-2.1H8.9" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'],
-  gen: ["#8590a2", "일반 업무", '<circle cx="8" cy="8" r="2.4" fill="#fff"/>'],
-  done: ["#22a06b", "완료", '<path d="M4.5 8.2l2.2 2.2 4.8-4.8" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'],
-  wbs: ["#626f86", "WBS", '<path d="M4 5h5M6 8h6M4 11h4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>'],
+  task: ["#3b82f6", "업무", '<path d="M20 6 9 17l-5-5"/>'],
+  ho: ["#10b981", "개발 전달", '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>'],
+  bug: ["#ef4444", "결함", '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>'],
+  doc: ["#8b5cf6", "산출물", '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/>'],
+  data: ["#06b6d4", "데이터", '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>'],
+  tc: ["#f97316", "테스트", '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>'],
+  event: ["#64748b", "일정", '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>'],
+  recur: ["#64748b", "정기 업무", '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'],
+  gen: ["#94a3b8", "일반 업무", '<circle cx="12" cy="12" r="4"/>'],
+  done: ["#10b981", "완료", '<path d="M20 6 9 17l-5-5"/>'],
+  wbs: ["#6366f1", "WBS", '<path d="M21 12h-8"/><path d="M21 6H8"/><path d="M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3"/><path d="M3 10v6c0 1.1.9 2 2 2h3"/>'],
+  proj: ["#6366f1", "프로젝트", '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>'],
 };
 function typeIcon(kind) {
   const t = TYPE_ICON[kind]; if (!t) return "";
-  return `<svg class="ti" viewBox="0 0 16 16" aria-label="${t[1]}"><title>${t[1]}</title><rect width="16" height="16" rx="3" fill="${t[0]}"/>${t[2]}</svg>`;
+  return `<svg class="ti" viewBox="0 0 16 16" aria-label="${t[1]}"><title>${t[1]}</title><rect width="16" height="16" rx="4" fill="${t[0]}"/><svg x="3" y="3" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${t[2]}</svg></svg>`;
 }
 const EPIC_COLORS = [["#5e4db2", "#f3f0ff"], ["#0055cc", "#e9f2ff"], ["#216e4e", "#dcfff1"], ["#206a83", "#e7f9ff"], ["#a54800", "#fff3eb"], ["#943d73", "#ffecf8"]];
 function epicTag(name) {

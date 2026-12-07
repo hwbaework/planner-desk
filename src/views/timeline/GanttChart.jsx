@@ -4,6 +4,7 @@ import "@svar-ui/react-gantt/all.css";
 import "./gantt.css";
 import * as E from "../../legacy/engine.js";
 import { TypeIcon, IconBtn, Avatar } from "../../components/ui.jsx";
+import { addWbs, finishWbs, editingId } from "./wbsAdd.js";
 
 // 타임라인(WBS)의 간트 차트 (SVAR React Gantt).
 // 줄 구성은 engine.tlRows() 그대로 받고, 여기서는 "그리기"와 간트가 알려 주는 조작(끌기·칸 고치기·순서 바꾸기·추가)을
@@ -87,10 +88,15 @@ function NameCell({ row }) {
       <LevelBtns w={w} /></div>
   );
   const { x: it, K, kind } = r, title = K.title(it);
+  // 방금 "＋"로 만든 줄: 이름을 바로 적음 (Enter·칸 밖 누르면 저장, Esc·비우면 취소)
+  const typing = it.id === editingId;
   return (
     <div className="gt-name" style={{ paddingLeft: typeof r.indent === "number" ? 4 + r.indent * 16 : r.indent ? 20 : 0 }}>
       <TypeIcon kind={K.icon ? K.icon(it) : kind} />
-      <span className="nm cursor-pointer" onClick={() => OPEN[kind](it)} title={title}>{title}</span>
+      {typing ? <><span className="gt-code">{it.code}</span><input className="gt-new" autoFocus placeholder="작업 이름"
+          onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = ""; e.currentTarget.blur(); } }}
+          onMouseDown={(e) => e.stopPropagation()} onBlur={(e) => finishWbs(it.id, e.currentTarget.value)} /></>
+        : <span className="nm cursor-pointer" onClick={() => OPEN[kind](it)} title={title}>{title}</span>}
       <LevelBtns w={w} />
       <IconBtn icon="del" className="gt-act" title="삭제" onClick={() => E.tlDel(kind, it.id)} /></div>
   );
@@ -198,10 +204,12 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [] }) {
     api.intercept("add-link", () => false);
     api.intercept("show-editor", () => false);
     api.intercept("delete-task", () => false);
-    // "＋" 칸: 간트가 빈 줄을 만들지 않고 우리 창을 연다 (WBS 줄이면 하위 작업, 아니면 종류 고르기)
+    // "＋" 칸: 고르는 창 없이 바로 아래에 새 WBS 줄 (프로젝트 줄이면 그 프로젝트 맨 끝). 업무 등 다른 줄은 그 종류 새로 만들기
     api.intercept("add-task", (ev) => {
       const r = ROWS[ev.target], w = wbsOf(r);
-      if (w?.code) E.wbsAddChild(w.id); else E.tlAdd(r?.p?.id || r?.pid || r?.x?.projectId);
+      if (r?.grp) addWbs(r.p.id);
+      else if (w?.code) addWbs(w.projectId, w);
+      else if (r && !r.epic) ({ task: () => E.editTask(null, { projectId: r.x.projectId }), data: () => E.editData(), doc: () => E.editDoc(null, r.x.phase), ho: () => E.editTask(null, { projectId: r.x.projectId }) })[r.kind]?.();
       return false;
     });
     // 줄 끌어 옮기기: WBS 줄끼리만, 끝났을 때 번호 순서를 바꾸고 화면은 우리 데이터로 다시 그림
