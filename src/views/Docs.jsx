@@ -181,9 +181,9 @@ export default function Docs() {
   const naN = S.docs.filter((d) => d.projectId === pid && d.status === "해당없음").length;
   return (
     <>
+      {/* 추가는 위 오른쪽 하나 (업무 관리의 "업무 추가"와 같은 자리). 단계는 지금 단계로 열리고 창에서 고름 */}
       <PageHead title="산출물 관리"
-        
-        actions={<DocTools pid={pid} />} />
+        actions={<><DocTools pid={pid} /><button className="btn primary" onClick={() => E.editDoc(null, cur)}><Icon n="add" />산출물 추가</button></>} />
       {naN ? <div className="filters"><button className={`chip ${S.ui.showNA ? "active" : ""}`} onClick={() => { S.ui.showNA = S.ui.showNA ? 0 : 1; E.persistUI(); E.render(); }}>해당없음 {naN}개 {S.ui.showNA ? "숨기기" : "보기"}</button></div> : null}
       {E.PHASES.map((ph) => {
         const ds = S.docs.filter((d) => d.projectId === pid && d.phase === ph.id && (S.ui.showNA || d.status !== "해당없음")).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
@@ -200,9 +200,7 @@ export default function Docs() {
                 <colgroup><col /><col style={{ width: 92 }} /><col style={{ width: 50 }} /><col style={{ width: 76 }} /><col style={{ width: 118 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col style={{ width: 110 }} /><col style={{ width: 96 }} /></colgroup>
                 <thead><tr><th>산출물</th><th>상태</th><th>버전</th><th>담당</th><th>마감일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th></th></tr></thead>
                 <tbody>
-                  {ds.map((d) => <DocRow key={d.id} d={d} />)}
-                  {/* 추가는 표 맨 아래 줄 (머리 줄에 두지 않음) */}
-                  <tr className="doc-add-row"><td colSpan={9}><button className="btn sm ghost" onClick={() => E.editDoc(null, ph.id)}><Icon n="add" />추가</button></td></tr>
+                  {ds.length ? ds.map((d) => <DocRow key={d.id} d={d} />) : <tr><td colSpan={9} className="empty">산출물 없음</td></tr>}
                 </tbody>
               </table></div>
             </div>

@@ -116,8 +116,6 @@
 #toast .toast-body span { color: var(--dim); white-space: pre-line; }
 @keyframes toast-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 /* 산출물: 각 단계 표 맨 앞 "＋ 추가" */
-.doc-t .doc-add-row td { padding: 4px 8px; border-bottom: 0; }   /* 산출물 표 맨 아래 "추가" 줄 */
-.doc-t .doc-add-row:hover td { background: none; }
 /* 산출물 표: 화면 폭에 맞춤(옆 스크롤 없음), 줄 끝 삭제 */
 .doc-t { min-width: 0; }
 .doc-t .wdate { width: 100%; min-width: 0; }
