@@ -31,15 +31,14 @@ function FlowSteps() {
   const { S } = useStore();
   const steps = E.flowSteps();
   const [name, setName] = useState("");
-  const [after, setAfter] = useState("개발");
   const [ask, setAsk] = useState("");
   const save = (st) => { S.settings.flowSteps = st; E.commit(); };
   const add = () => {
     const n = name.trim();
     if (!n) return;
     if (steps.includes(n)) { E.toast("이미 있는 단계"); return; }
-    const st = [...steps], i = st.indexOf(after);
-    st.splice(i < 0 ? st.length - 1 : i + 1, 0, n); save(st); setName("");
+    // 새 단계는 완료 바로 앞에 붙고, 자리는 끌어서 옮김
+    const st = [...steps]; st.splice(st.length - 1, 0, n); save(st); setName("");
   };
   // 추가한 단계는 끌어서 순서를 옮김: 놓은 단계 앞에(협의 앞은 안 되고 그 다음으로)
   const [drag, setDrag] = useState("");
@@ -71,9 +70,6 @@ function FlowSteps() {
         ))}
       </div>
       <div className="flow-add">
-        <select value={after} onChange={(e) => setAfter(e.target.value)} aria-label="넣을 자리">
-          {steps.slice(0, -1).map((s) => <option key={s} value={s}>{s} 다음</option>)}
-        </select>
         <input type="text" value={name} placeholder="단계 이름" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
         <button type="button" className="btn sm" onClick={add}><Icon n="add" />추가</button>
       </div>
