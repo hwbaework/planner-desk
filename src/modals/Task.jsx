@@ -223,7 +223,7 @@ function TaskForm({ id, preset }) {
 // 오른쪽 기록 칸 접기·펴기: 같은 자리의 아이콘 하나 (접혀 있으면 펴기, 펴져 있으면 접기)
 const FoldIcon = ({ folded, onClick }) => (
   <button className="ico-btn" onClick={onClick} title={folded ? "기록 칸 펴기" : "기록 칸 접기"} aria-label={folded ? "기록 칸 펴기" : "기록 칸 접기"}>
-    <Icon n={folded ? "firstPage" : "lastPage"} />
+    <Icon n={folded ? "panelOpen" : "panelClose"} />
   </button>
 );
 

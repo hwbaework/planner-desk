@@ -7,8 +7,8 @@ export function Raw({ html, tag: Tag = "span", ...rest }) {
   return <Tag {...rest} dangerouslySetInnerHTML={{ __html: html || "" }} />;
 }
 // 글자 대신 아이콘만 있는 작은 버튼 (복사·보기·편집·폴더·링크·삭제). 무엇인지는 마우스를 올리면 뜸
-// 아이콘 하나 (모양은 src/lib/icons.js 의 Material). n: 이름
-export const Icon = ({ n, className = "", style }) => <svg className={`ico ${className}`} viewBox="0 0 24 24" style={style}><path d={MI[n]} /></svg>;
+// 아이콘 하나 (모양은 src/lib/icons.js 의 Lucide). n: 이름
+export const Icon = ({ n, className = "", style }) => <svg className={`ico ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style} dangerouslySetInnerHTML={{ __html: MI[n] || "" }} />;
 export function IconBtn({ icon, title, className = "", ...rest }) {
   return (
     <button type="button" className={`ico-btn ${icon === "del" ? "del " : ""}${className}`} title={title} aria-label={title} {...rest}

@@ -61,6 +61,9 @@ export default function Side() {
   );
 }
 
+// 메뉴 아이콘 (Lucide, src/lib/icons.js)
+const NAV_ICON = { dash: "dash", cal: "calendar", timeline: "gantt", tasks: "tasks", risks: "warning", docs: "files", funcs: "fileCode", screens: "monitor", tc: "checklist", notes: "note" };
+
 function Nav() {
   const { S } = useStore();
   const pid = S.ui.pid === "all" ? null : S.ui.pid;
@@ -82,7 +85,7 @@ function Nav() {
     return (
       <div className={`navi ${S.ui.tab === k ? "active" : ""} ${none ? "none" : ""}`}
         title={none ? "아직 항목 없음" : ""} onClick={() => E.selTab(k)} data-tip={label[k]}>
-        <span className="nm">{label[k]}</span><span className="nm-s">{E.NAV_SHORT[k] || label[k]}</span>
+        <Icon n={NAV_ICON[k] || "report"} /><span className="nm">{label[k]}</span><span className="nm-s">{E.NAV_SHORT[k] || label[k]}</span>
         {k === "tasks"
           ? <>{openWork ? <span className="cnt gray" title="진행 중">{openWork}</span> : null}{n ? <span className="cnt" title="챙길 것 (마감 지남·확인 필요)">{n}</span> : null}</>
           : n ? <span className={`cnt ${red ? "" : "gray"}`}>{n}</span> : null}

@@ -49,9 +49,9 @@ export function AdminNav() {
     <div className="side-admin">
       <div className="side-admin-h">관리자</div>
       <div className="navi" onClick={() => openModal(UsersModal, { onCount: setN })} data-tip="인원 관리">
-        <span className="nm">인원 관리</span><span className="nm-s">인원</span>{n ? <span className="cnt gray" title="지금 접속">{n}</span> : null}
+        <Icon n="users" /><span className="nm">인원 관리</span><span className="nm-s">인원</span>{n ? <span className="cnt gray" title="지금 접속">{n}</span> : null}
       </div>
-      <div className="navi" onClick={openTrash} data-tip="휴지통"><span className="nm">휴지통</span><span className="nm-s">휴지통</span></div>
+      <div className="navi" onClick={openTrash} data-tip="휴지통"><Icon n="del" /><span className="nm">휴지통</span><span className="nm-s">휴지통</span></div>
     </div>
   );
 }

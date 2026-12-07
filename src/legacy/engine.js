@@ -133,7 +133,7 @@ let modalOnClose = null;
 
 // ───────────── utils ─────────────
 // Jira 이슈 유형처럼 색 사각 아이콘으로 항목 종류를 구분한다.
-// 종류 아이콘: 색 네모 안에 흰 Material 아이콘(src/lib/icons.js). 색은 간트 막대(gantt.css)와 같음
+// 종류 아이콘: 색 네모 안에 흰 Lucide 선 아이콘(src/lib/icons.js). 색은 간트 막대(gantt.css)와 같음
 //  [색, 이름, 아이콘 이름]
 const TYPE_ICON = {
   task: ["#3b82f6", "업무", "check"],
@@ -150,7 +150,7 @@ const TYPE_ICON = {
 };
 function typeIcon(kind) {
   const t = TYPE_ICON[kind]; if (!t) return "";
-  return `<svg class="ti" viewBox="0 0 16 16" aria-label="${t[1]}"><title>${t[1]}</title><rect width="16" height="16" rx="4" fill="${t[0]}"/><svg x="2" y="2" width="12" height="12" viewBox="0 0 24 24"><path fill="#fff" d="${MI[t[2]]}"/></svg></svg>`;
+  return `<svg class="ti" viewBox="0 0 16 16" aria-label="${t[1]}"><title>${t[1]}</title><rect width="16" height="16" rx="4" fill="${t[0]}"/><svg x="3" y="3" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${MI[t[2]]}</svg></svg>`;
 }
 const EPIC_COLORS = [["#5e4db2", "#f3f0ff"], ["#0055cc", "#e9f2ff"], ["#216e4e", "#dcfff1"], ["#206a83", "#e7f9ff"], ["#a54800", "#fff3eb"], ["#943d73", "#ffecf8"]];
 function epicTag(name) {
@@ -173,7 +173,7 @@ function hoKind(h) { return /^\[결함\]/.test(h.title || "") ? "bug" : "ho"; }
 function priIcon(p) {
   const d = { high: ["#e2483d", "높음", "up"], mid: ["#f18d13", "보통", "minus"], low: ["#1d7afc", "낮음", "down"] }[p];
   if (!d) return "";
-  return `<svg class="ti" viewBox="0 0 24 24" aria-label="우선순위 ${d[1]}"><title>우선순위 ${d[1]}</title><path fill="${d[0]}" d="${MI[d[2]]}"/></svg>`;
+  return `<svg class="ti" viewBox="0 0 24 24" aria-label="우선순위 ${d[1]}"><title>우선순위 ${d[1]}</title><g fill="none" stroke="${d[0]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${MI[d[2]]}</g></svg>`;
 }
 const $ = (id) => document.getElementById(id);
 const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
