@@ -4,10 +4,10 @@ import { useStore } from "../lib/store.js";
 import { PageHead, Badge, TypeIcon, ChangeInput, IconBtn, Icon } from "../components/ui.jsx";
 import { ColMenu } from "../components/ColMenu.jsx";
 
-// 표 칸: 처음엔 산출물·상태·담당·마감일만 (많으면 쓰기 힘듦). 나머지는 표 머리 오른쪽 버튼으로 켬, 값은 산출물 창에서도 고침
+// 표 칸: 처음엔 산출물·담당·마감일만 (많으면 쓰기 힘듦). 나머지는 표 머리 오른쪽 버튼으로 켬, 값은 산출물 창에서도 고침
 // 숨긴 칸은 이 브라우저에 기억 (S.ui.docHide, 안 정했으면 DOC_HIDE)
 const DOC_COLS = [["status", "상태", 92], ["owner", "담당", 76], ["plan", "마감일", 118], ["share", "공유(검토요청)", 150], ["approve", "승인", 80], ["path", "파일 위치", 110]];
-const DOC_HIDE = ["share", "approve", "path"];   // 버전은 표에 두지 않음 (산출물 창에만)
+const DOC_HIDE = ["status", "share", "approve", "path"];   // 버전은 표에 두지 않음 (산출물 창에만)
 
 export const tabs = ["docs"];
 
