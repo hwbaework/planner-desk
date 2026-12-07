@@ -130,3 +130,37 @@
 body.side-fold .side .proj .dot { width: 16px; height: 16px; }
 /* 종류 아이콘도 어디서나 16px 하나 */
 .pill .ti { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* ── 버튼·입력칸 통일 (shadcn/ui 모양을 가볍게): 높이 32px(작은 것 28px), 모서리 6px, 글자 13px, 포커스는 파란 테두리 + 옅은 링 ── */
+:root { --ctl-h: 32px; --ctl-h-sm: 28px; --ctl-r: 6px; --ring: 0 0 0 3px var(--accentw); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--ctl-h); padding: 0 12px; border-radius: var(--ctl-r); font-size: 13px; font-weight: 500; line-height: 1; font-family: inherit; transition: background .12s, border-color .12s, color .12s; }
+.btn .ico { width: 16px; height: 16px; vertical-align: 0; }
+.btn .ico + span { margin-left: 0; }
+.btn.sm { height: var(--ctl-h-sm); padding: 0 10px; font-size: 12.5px; }
+.btn.icon, .btn.icon-btn { width: var(--ctl-h); padding: 0; }
+.btn.sm.icon, .btn.sm.icon-btn { width: var(--ctl-h-sm); }
+.btn.primary:hover { filter: none; background: color-mix(in srgb, var(--accent) 90%, #000); border-color: color-mix(in srgb, var(--accent) 90%, #000); }
+.btn.danger:hover { background: var(--dangerw); }
+.btn:focus-visible, .chip:focus-visible, .seg button:focus-visible, .ico-btn:focus-visible { outline: none; box-shadow: var(--ring); border-color: var(--accent); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+input[type=text], input[type=date], input[type=number], input[type=email], input[type=password], input[type=url], select, textarea, .search {
+  border: 1px solid var(--line2); border-radius: var(--ctl-r); font-size: 13px; font-family: inherit; background-color: var(--panel); color: var(--text);
+  transition: border-color .12s, box-shadow .12s;
+}
+input[type=text], input[type=date], input[type=number], input[type=email], input[type=password], input[type=url], select:not([multiple]), .search { height: var(--ctl-h); padding-top: 0; padding-bottom: 0; padding-left: 10px; }
+textarea { padding: 8px 10px; }
+input:focus, select:focus, textarea:focus, .search:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
+input::placeholder, textarea::placeholder { color: var(--faint); }
+.gsearch { height: var(--ctl-h); border-radius: var(--ctl-r); }
+.gsearch:focus-within { box-shadow: var(--ring); }
+.gsearch input { height: 100%; }
+
+/* 작은 칸(표 안 고르기·진척 %·날짜 줄)은 28px */
+select.inline, input.progress, .mrow input[type=date] { height: var(--ctl-h-sm); border-radius: var(--ctl-r); font-size: 12.5px; padding-top: 0; padding-bottom: 0; }
+
+/* 칩·묶음 버튼도 같은 높이·모서리 */
+.chip { display: inline-flex; align-items: center; gap: 5px; height: var(--ctl-h-sm); padding: 0 10px; border-radius: var(--ctl-r); font-size: 12.5px; font-family: inherit; }
+.seg { border-radius: var(--ctl-r); border-color: var(--line2); }
+.seg button { height: calc(var(--ctl-h) - 2px); padding: 0 12px; font-size: 13px; font-family: inherit; }
+.ico-btn { border-radius: var(--ctl-r); }

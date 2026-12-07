@@ -144,7 +144,6 @@ const TYPE_ICON = {
   tc: ["#f97316", "테스트", "checklist"],
   event: ["#64748b", "일정", "calendar"],
   recur: ["#64748b", "정기 업무", "repeat"],
-  gen: ["#94a3b8", "일반 업무", "dot"],
   done: ["#10b981", "완료", "check"],
   wbs: ["#6366f1", "WBS", "tree"],
   proj: ["#6366f1", "프로젝트", "folder"],
@@ -164,15 +163,11 @@ function epicsOf(pid) { return [...new Set(S.tasks.filter((x) => (!pid || x.proj
 // 끝난 일 (보류는 아님): 단계와 상관없이 보드에서는 완료 칸
 const workDone = (w) => (w.kind === "task" && w.x.status === "완료") || (w.kind === "ho" && w.x.status === "verified") || (w.kind === "data" && w.x.status === "수신 완료");
 const workDoneAt = (w) => (w.kind === "ho" ? (w.x.events || []).map((e) => e.ts || e.at || "").sort().pop() || "" : w.x.completedAt || w.x.updatedAt || w.x.createdAt || "");
-// 업무 아이콘 = 지금 단계 (처음 만든 종류와 상관없이): 일반 업무 · 협의 · 기획 · 개발 · 그 사이(테스트 등) · 완료, 결함은 빨강
+// 업무 아이콘 = 그 항목의 종류 하나 (단계마다 바꾸지 않음). 결함·이슈는 빨강, 끝난 것은 초록 체크
 function stageIcon(w) {
-  if (w.kind === "ho" && hoKind(w.x) === "bug") return "bug";
-  if (w.kind === "risk") return "bug";
-  if (workDone(w)) return "done";   // 보류는 완료가 아님 → 지금 단계 아이콘
-  if (w.flow < 0) return "gen";
-  const st = flowSteps(), name = st[w.flow];
-  if (name === "완료") return "done";
-  return { 협의: "data", 기획: "doc", 개발: "ho" }[name] || "tc";
+  if (w.kind === "risk" || (w.kind === "ho" && hoKind(w.x) === "bug")) return "bug";
+  if (workDone(w)) return "done";
+  return TYPE_ICON[w.kind] ? w.kind : "task";
 }
 function hoKind(h) { return /^\[결함\]/.test(h.title || "") ? "bug" : "ho"; }
 function priIcon(p) {
