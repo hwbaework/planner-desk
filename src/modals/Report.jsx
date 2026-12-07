@@ -3,6 +3,7 @@ import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { Modal } from "../components/Modal.jsx";
 import { Raw } from "../components/ui.jsx";
+import WeekGantt from "./WeekGantt.jsx";
 
 // 주간보고 초안 (오프라인판 openReport — 글은 buildReport, 인쇄는 printReport 그대로)
 export const opens = ["openReport"];
@@ -41,7 +42,8 @@ export default function ReportModal({ args: [wk = 0] }) {
           {E.activeProjects().map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </div>
-      <textarea id="rep" className="mono" style={{ minHeight: 420 }} value={txt} onChange={(e) => setTxt(e.target.value)} />
+      <WeekGantt from={from} pids={scope === "all" ? E.activeProjects().map((p) => p.id) : [scope]} />
+      <textarea id="rep" className="mono" style={{ minHeight: 320 }} value={txt} onChange={(e) => setTxt(e.target.value)} />
     </Modal>
   );
 }

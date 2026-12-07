@@ -13,11 +13,10 @@ export default function TopBar() {
   const lost = conn === "offline" || conn === "reconnecting";
   return (
     <header className="top">
-      <div>
-        <div className="brand" onClick={() => E.goHome()} title="홈 (전체 보기 대시보드)" style={{ cursor: "pointer" }}>
-          <img src="/favicon.svg" alt="" />Planner Desk
-        </div>
-        <div className="today" id="todayLabel">오늘 {today()} ({wd(today())})</div>
+      {/* shadcn Sidebar 머리처럼: 검정 네모 로고 + 이름·오늘 두 줄 */}
+      <div className="brand" onClick={() => E.goHome()} title="홈 (전체 보기 대시보드)">
+        <img src="/favicon.svg" alt="" />
+        <div className="brand-t"><b>Planner Desk</b><span className="today" id="todayLabel">오늘 {today()} ({wd(today())})</span></div>
       </div>
       <Search />
       <div className="spacer"></div>
