@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
-import { Raw, stLabel } from "../components/ui.jsx";
+import { Raw, stLabel, stageLabel } from "../components/ui.jsx";
 import * as E from "../legacy/engine.js";
 
 // 업무 창 (오프라인판 editTask: openForm + 진행 기록)
@@ -103,8 +103,8 @@ function TaskForm({ id, preset }) {
     { k: "title", l: "업무", t: "text", full: true, req: true, ph: "예: 협력사 자료 회신 확인" },
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
     { k: "status", l: "상태", t: "select", opts: E.TASK_ST.map((s) => [s, stLabel(s)]) },
-    ...(devHO ? [{ k: "_hoSt", l: `단계 · ${devHO.code}`, t: "select", opts: [...E.flowSteps().map((n) => [n, n]), ["보류", "보류"]] }] : []),
-    ...(devHO ? [] : [{ k: "stage", l: "단계", t: "select", opts: [...E.flowSteps().slice(0, E.flowIdx("개발") + 1).map((n) => [n, n]), ["", "업무"]] }]),
+    ...(devHO ? [{ k: "_hoSt", l: `단계 · ${devHO.code}`, t: "select", opts: [...E.flowSteps().map((n) => [n, stageLabel(n)]), ["보류", "보류"]] }] : []),
+    ...(devHO ? [] : [{ k: "stage", l: "단계", t: "select", opts: [...E.flowSteps().slice(0, E.flowIdx("개발") + 1).map((n) => [n, stageLabel(n)]), ["", "업무"]] }]),
     { k: "priority", l: "우선순위", t: "select", opts: E.PRI },
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: [["", "-"], ...E.wbsSelectOpts(x.projectId)] },
     { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장" },
@@ -182,7 +182,7 @@ function TaskForm({ id, preset }) {
   const side = fields.filter((f) => f.side);
   // 다음 단계 버튼: 어디로 넘어가는지 풀어서 ("기획 →" 만으론 뭔지 모름)
   const nextName = id ? E.flowNextName("task", x) : "";
-  const nextLabel = !nextName ? "완료됨" : nextName === "개발" ? "다음 단계: 개발로 전달 →" : nextName === "완료" ? "완료(제출) 처리 →" : `다음 단계: ${nextName}(으)로 →`;
+  const nextLabel = !nextName ? "완료됨" : nextName === "개발" ? "다음 단계: 개발로 전달 →" : nextName === "완료" ? "완료(제출) 처리 →" : `다음 단계: ${stageLabel(nextName)} →`;
   const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm(x.eventId ? "업무를 삭제할까? (캘린더 일정도 같이)" : "업무를 삭제할까?")) { S.tasks = S.tasks.filter((t) => t.id !== id); if (x.eventId) S.events = S.events.filter((e) => e.id !== x.eventId); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }]);
 

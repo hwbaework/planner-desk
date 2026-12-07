@@ -1,6 +1,6 @@
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, TypeIcon, PriIcon, Raw, IconBtn, stLabel } from "../components/ui.jsx";
+import { PageHead, TypeIcon, PriIcon, Raw, IconBtn, stLabel, stageLabel } from "../components/ui.jsx";
 
 // 오프라인판 renderTasks (업무 · 정기 업무). 업무 창·정기 업무 창·CSV 가져오기는 오프라인판 창 그대로
 export const tabs = ["tasks", "ho"];
@@ -10,7 +10,7 @@ const ProjTag = ({ id }) => <span className="ptag"><i style={{ background: E.pro
 const CodeTag = ({ c }) => (c ? <span className="code-tag">{c}</span> : null);
 
 function FlowPipe({ i }) {
-  return <span className="pipe">{E.flowSteps().map((l, k) => <i key={k} className={k < i ? "past" : k === i ? "on" : ""}>{l}</i>)}</span>;
+  return <span className="pipe">{E.flowSteps().map((l, k) => <i key={k} className={k < i ? "past" : k === i ? "on" : ""}>{stageLabel(l)}</i>)}</span>;
 }
 
 function TaskVia({ x }) {
@@ -73,7 +73,7 @@ function WorkStSel({ w }) {
     const cur = x.status === "hold" ? "보류" : E.flowSteps()[E.hoFlow(x)];
     return (
       <select className="inline" value={cur} onChange={(e) => { E.setHOStep(E.S.handoffs.find((h) => h.id === x.id), e.target.value); E.commit(); }}>
-        {[...E.flowSteps(), "보류"].map((n) => <option key={n}>{n}</option>)}
+        {[...E.flowSteps(), "보류"].map((n) => <option key={n} value={n}>{stageLabel(n)}</option>)}
       </select>
     );
   }
@@ -98,7 +98,7 @@ const dragData = (e) => e.dataTransfer.getData("text/plain").split(":");
 
 // ── 단계 보드 (오프라인판 flowBoard) ──
 function FlowBoard({ list, pid }) {
-  const FL = E.flowSteps(), cols = [[-2, "정기 업무"], [-1, "일반 업무"], ...FL.map((l, i) => [i, l])], t = E.today();
+  const FL = E.flowSteps(), cols = [[-2, "정기 업무"], [-1, "일반 업무"], ...FL.map((l, i) => [i, stageLabel(l)])], t = E.today();
   return (
     <div className="board flow-board" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(118px, 1fr))` }}>
       {cols.map(([i, l]) => {
@@ -174,7 +174,7 @@ function WorkRow({ w, pid, alerts, t }) {
           <span className="tlabel">{x.extKey ? <><span className="mono small muted">{x.extKey}</span>{" "}</> : null}{w.title}</span>
         </div>
         {w.flow >= 0 ? <>{" "}<FlowPipe i={w.flow} /></> : null}
-        {w.stage ? <>{" "}<span className="chip-ref">{w.stage}</span></> : null}
+        {w.stage ? <>{" "}<span className="chip-ref">{stageLabel(w.stage)}</span></> : null}
         {w.kind === "task" ? <TaskVia x={x} /> : null}
         {w.kind === "ho" ? <><ReqChips ids={x.reqIds} /><HoTcChip h={x} /></> : w.kind === "data" ? <ReqChips ids={x.reqId ? [x.reqId] : []} /> : null}
         {w.kind === "ho" ? alerts.filter((a) => a.ref[1] === x.id).map((a, n) => <span key={n} className="late-tag">{a.kind}</span>) : null}

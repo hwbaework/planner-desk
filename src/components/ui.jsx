@@ -27,6 +27,8 @@ export function IconBtn({ icon, title, className = "", ...rest }) {
   );
 }
 // 업무 상태 표시 이름: 저장값은 "완료" 그대로, 화면에는 "완료(제출)"
+// 단계 표시 이름: 저장값은 그대로, 화면에는 협의(회의) · 완료(제출)
+export const stageLabel = (s) => ({ "협의": "협의(회의)", "완료": "완료(제출)" })[s] || s;
 export const stLabel = (s) => (s === "완료" ? "완료(제출)" : s);
 export const Badge = ({ cls, children, ...rest }) => <span className={`badge b-${cls}`} {...rest}>{children}</span>;
 export const TypeIcon = ({ kind }) => <Raw html={E.typeIcon(kind)} style={{ display: "contents" }} />;
