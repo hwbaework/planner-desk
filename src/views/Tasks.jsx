@@ -149,6 +149,9 @@ function FlowBoard({ list, pid }) {
                 ? <button className={"col-del" + (ask === FL[i] ? " on" : "")} title={ask === FL[i] ? "한 번 더 누르면 단계 삭제" : "단계 삭제"} onClick={() => delStep(FL[i])} onMouseLeave={() => ask === FL[i] && setAsk("")}><Icon n="close" /></button>
                 : null}
             </div>
+            {/* 추가는 칸 머리 바로 아래 (카드가 많아도 내리지 않고 바로 보임) */}
+            {i === -2 ? <button className="add" onClick={() => E.editTask(null, { kind: "recur" })}><Icon n="add" />추가</button> : null}
+            {i === -1 || (i >= 0 && i < FL.length - 1) ? <button className="add" onClick={() => E.editTask(null, { stage: i === -1 ? "" : FL[i] })}><Icon n="add" />추가</button> : null}
             {items.map((w) => {
               const x = w.x, late = w.open && w.due && w.due < t, icon = E.stageIcon(w);
               return (
@@ -187,8 +190,6 @@ function FlowBoard({ list, pid }) {
                 </div>
               );
             })}
-            {i === -2 ? <button className="add" onClick={() => E.editTask(null, { kind: "recur" })}><Icon n="add" />추가</button> : null}
-            {i === -1 || (i >= 0 && i < FL.length - 1) ? <button className="add" onClick={() => E.editTask(null, { stage: i === -1 ? "" : FL[i] })}><Icon n="add" />추가</button> : null}
           </div>
         );
       })}
