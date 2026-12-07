@@ -6,7 +6,7 @@ import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { exportOffline } from "../lib/offlineExport.js";
 import { Modal } from "../components/Modal.jsx";
-import { useMe } from "../components/Users.jsx";
+import { useMe, renameMe } from "../components/Users.jsx";
 import { useForm, FormBody, isWide, formButtons } from "./kit/form.jsx";
 
 // 설정 (오프라인판 openSettings, 웹판: 다른 이름으로 저장 없음)
@@ -68,17 +68,29 @@ function FlowSteps() {
   );
 }
 
+// 내 이름: 칸에서 고치고 Enter·칸 밖 누르면 저장 (아이디는 그대로)
+function MyName({ name }) {
+  const [v, setV] = useState(name);
+  const save = () => { const t = v.trim(); if (!t) { setV(name); return; } if (t !== name) renameMe(t); };
+  return (
+    <div className="me-info" data-nosnap><Avatar name={v || name} size={24} />
+      <input type="text" value={v} maxLength={20} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
+    </div>
+  );
+}
+
 export default function SettingsModal() {
   const me = useMe();
-  return me ? <SettingsForm admin={!!me.admin} name={me.id || ""} /> : null;   // 관리자 여부를 안 뒤에 칸을 정함
+  return me ? <SettingsForm admin={!!me.admin} name={me.name || me.id || ""} id={me.id || ""} /> : null;   // 관리자 여부를 안 뒤에 칸을 정함
 }
 
 // 승인 회신·진행 공유 없음·테스트 대기 일수는 화면에서 고치지 않음(기본값 그대로)
-function SettingsForm({ admin, name }) {
+function SettingsForm({ admin, name, id }) {
   const { S } = useStore();
   const fields = [
-    // 내 정보: 이름과 역할을 따로 (이름은 로그인 계정 이름, 역할은 일반/관리자. 바꾸는 곳은 인원 관리)
-    { k: "who", l: "이름", t: "html", html: <span className="me-info"><Avatar name={name} size={24} />{name}</span> },
+    // 내 정보: 이름(여기서 바꿈) · 아이디(로그인용, 읽기만) · 역할(일반/관리자, 읽기만)
+    { k: "who", l: "이름", t: "raw", html: <MyName name={name} /> },
+    { k: "id", l: "아이디", t: "html", html: <span className="me-info">{id}</span> },
     { k: "role", l: "역할", t: "html", html: <span className="me-info">{admin ? "관리자" : "일반"}</span> },
     { k: "reportWeek", l: "한 주의 기준 (주간보고)", t: "select", opts: E.REPORT_WEEKS },
     { k: "fontScale", l: "글자 크기", t: "select", opts: [["1", "보통"], ["1.1", "크게"], ["1.2", "아주 크게"]] },

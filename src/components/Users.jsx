@@ -16,7 +16,7 @@ export function Account() {
   if (!me || !me.id) return null;
   return (
     <>
-      <span className="me-name"><Avatar name={me.id} size={26} /></span>
+      <span className="me-name" title={me.name || me.id}><Avatar name={me.name || me.id} size={26} /></span>
       <button className="btn ghost icon" title="로그아웃" onClick={() => (location.href = "/__logout")}>
         <Icon n="logout" />
       </button>
@@ -24,12 +24,26 @@ export function Account() {
   );
 }
 
-// 로그인한 나 (이름·관리자 여부). 한 번만 물어봄
+// 로그인한 나 ({ id: 아이디, name: 이름, admin }). 한 번만 물어봄. 화면에 쓰는 내 이름은 name (아이디는 로그인용)
 let meP = null;
+const ME_EV = "pd-me";
+const takeMe = (m) => { E.setAccount(m?.name || m?.id); return m; };
 export function useMe() {
   const [me, setMe] = useState(null);
-  useEffect(() => { (meP ||= fetch("/api/me", { cache: "no-store" }).then((r) => r.json()).then((m) => { E.setAccount(m?.id); return m; }).catch(() => null)).then(setMe); }, []);
+  useEffect(() => {
+    const get = () => (meP ||= fetch("/api/me", { cache: "no-store" }).then((r) => r.json()).then(takeMe).catch(() => null)).then(setMe);
+    get();
+    window.addEventListener(ME_EV, get);
+    return () => window.removeEventListener(ME_EV, get);
+  }, []);
   return me;
+}
+// 내 이름 바꾸기 (아이디·로그인은 그대로). 성공하면 모든 화면의 내 이름이 바뀜
+export async function renameMe(name) {
+  const r = await fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { E.toast(j.error || "실패"); return false; }
+  meP = Promise.resolve(takeMe(j)); window.dispatchEvent(new Event(ME_EV)); E.toast("이름을 바꿨어"); return true;
 }
 
 // 왼쪽 메뉴 맨 아래: 관리자만 보는 메뉴 (인원 관리 · 휴지통)
@@ -63,7 +77,7 @@ const randPw = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; return Array
 function MemberForm({ init, projects, onSave, onCancel }) {
   const isAdmin = !!init?.admin;   // 관리자는 이름만 (비밀번호는 화면에서 못 바꿈, 프로젝트는 늘 전부)
   const edit = !!init;
-  const [v, setV] = useState(() => ({ name: init?.id || "", pw: "", role: init?.role === "admin" ? "admin" : "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
+  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init && init.name !== init.id ? init.name : "", pw: "", role: init?.role === "admin" ? "admin" : "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const all = projects.length > 0 && projects.every((p) => v.projects.includes(p.id));
   const toggle = (id) => set("projects", v.projects.includes(id) ? v.projects.filter((x) => x !== id) : [...v.projects, id]);
@@ -72,7 +86,8 @@ function MemberForm({ init, projects, onSave, onCancel }) {
     <div className="note-box" style={{ marginBottom: 12 }} data-nosnap>
       {/* 한 줄: 이름 · 비밀번호(자동) · 취소 · 저장. 좁으면 아래로 넘어감 */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
-        <div style={{ flex: "1 1 150px", minWidth: 0 }}><label>이름</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", e.target.value)} style={{ width: "100%" }} /></div>
+        <div style={{ flex: "1 1 130px", minWidth: 0 }}><label>아이디</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", e.target.value)} style={{ width: "100%" }} autoComplete="off" /></div>
+        <div style={{ flex: "1 1 130px", minWidth: 0 }}><label>이름</label><input type="text" maxLength={20} value={v.disp} placeholder={v.name} onChange={(e) => set("disp", e.target.value)} style={{ width: "100%" }} /></div>
         {isAdmin ? null : <div style={{ flex: "0 0 110px" }}><label>역할</label>
           <select value={v.role} onChange={(e) => set("role", e.target.value)} style={{ width: "100%" }}>
             <option value="edit">일반</option><option value="admin">관리자</option>
@@ -128,11 +143,11 @@ function UsersModal({ onCount }) {
   const projName = (ids) => (ids == null ? "모두" : ids.map((id) => S.projects.find((p) => p.id === id)?.name).filter(Boolean).join(", ") || "없음");
   const save = async (v, old) => {
     const body = old === "#admin"
-      ? { act: "admin", newName: v.name }
+      ? { act: "admin", newName: v.name, disp: v.disp || v.name }
       : old
-      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, projects: v.projects }
-      : { act: "add", name: v.name, pw: v.pw, role: v.role, projects: v.projects };
-    if (await post(body)) { setForm(null); if (!old) E.toast(`${v.name} 추가됨`); }
+      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, projects: v.projects, disp: v.disp || v.name }
+      : { act: "add", name: v.name, pw: v.pw, role: v.role, projects: v.projects, disp: v.disp || v.name };
+    if (await post(body)) { setForm(null); if (!old) E.toast(`${v.disp || v.name} 추가됨`); }
   };
   const users = d?.users || [];
   return (
@@ -141,14 +156,14 @@ function UsersModal({ onCount }) {
       {d && (
         <div className="tbl-wrap">
           <table className="t">
-            <thead><tr><th>이름</th><th>볼 수 있는 프로젝트</th><th>상태</th><th>마지막 활동</th><th></th></tr></thead>
+            <thead><tr><th>이름 (아이디)</th><th>볼 수 있는 프로젝트</th><th>상태</th><th>마지막 활동</th><th></th></tr></thead>
             <tbody>
               {users.map((u) => (
                 form === u.id ? (
                   <tr key={u.id}><td colSpan={5} style={{ padding: "8px 0" }}><MemberForm init={u} projects={S.projects} onSave={(v) => save(v, u.admin ? "#admin" : u.id)} onCancel={() => setForm(null)} /></td></tr>
                 ) : (
                   <tr key={u.id}>
-                    <td style={{ whiteSpace: "nowrap" }}><Avatar name={u.id} withName />{u.admin || u.role === "admin" ? <span className="muted small"> 관리자</span> : null}{u.me ? <span className="muted small"> · 나</span> : null}</td>
+                    <td style={{ whiteSpace: "nowrap" }}><Avatar name={u.name || u.id} withName />{u.name && u.name !== u.id ? <span className="muted small"> ({u.id})</span> : null}{u.admin || u.role === "admin" ? <span className="muted small"> 관리자</span> : null}{u.me ? <span className="muted small"> · 나</span> : null}</td>
                     <td style={{ whiteSpace: "normal", wordBreak: "keep-all" }}>{u.admin || u.role === "admin" ? "모두" : projName(u.projects)}</td>
                     <td>{!u.active ? <span style={{ color: "var(--danger)" }}>막힘</span>
                       : u.windows ? <b style={{ color: "var(--accent)" }}>접속 중{u.windows > 1 ? ` · 창 ${u.windows}개` : ""}</b>

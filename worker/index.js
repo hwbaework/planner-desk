@@ -183,7 +183,9 @@ export class Desk extends DurableObject {
       DROP TABLE IF EXISTS blocked;
       CREATE TABLE IF NOT EXISTS admin (k INTEGER PRIMARY KEY CHECK (k = 1), name TEXT, salt TEXT, hash TEXT);
     `);
-    for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
+    for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT", "disp TEXT"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
+    try { this.sql.exec("ALTER TABLE admin ADD COLUMN disp TEXT"); } catch {}
+    // 아이디(name) = 로그인할 때 쓰는 값, 이름(disp) = 화면에 보이는 값. 이름이 비면 아이디를 그대로 보임
     // 연결 유지용 ping은 객체를 깨우지 않고 자동 응답
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -245,8 +247,21 @@ export class Desk extends DurableObject {
   }
 
   // ── 관리자 계정 (이름·비밀번호를 화면에서 바꾼 경우) ──
-  adminRow() { return [...this.sql.exec("SELECT name, salt, hash FROM admin WHERE k = 1")][0] || null; }
+  adminRow() { return [...this.sql.exec("SELECT name, salt, hash, disp FROM admin WHERE k = 1")][0] || null; }
   adminName() { return this.adminRow()?.name || ADMIN_NAME; }
+  // 화면에 보이는 이름 (아이디 → 이름). 처음 관리자는 admin 표, 나머지는 members 표
+  dispOf(uid, mainAdmin) {
+    if (mainAdmin) return this.adminRow()?.disp || this.adminName();
+    return [...this.sql.exec("SELECT disp FROM members WHERE name = ?", uid)][0]?.disp || uid;
+  }
+  setDisp(uid, mainAdmin, v) {
+    const d = cleanName(v);
+    if (!d) throw new Error("이름을 넣어 주세요");
+    if (mainAdmin) {
+      const a = this.adminRow() || {};
+      this.sql.exec("INSERT OR REPLACE INTO admin (k, name, salt, hash, disp) VALUES (1, ?, ?, ?, ?)", a.name || ADMIN_NAME, a.salt || null, a.hash || null, d);
+    } else this.sql.exec("UPDATE members SET disp = ? WHERE name = ?", d, uid);
+  }
   async adminCheck(pw) {
     const a = this.adminRow();
     return !!(a && a.hash && sameText(await pwHash(pw, a.salt), a.hash));
@@ -268,7 +283,7 @@ export class Desk extends DurableObject {
     }
   }
   // 관리자 화면에서 바꾸기. 틀리면 오류 문구를 던짐
-  async memberEdit({ act, name, newName, pw, role, projects }, me = {}) {
+  async memberEdit({ act, name, newName, pw, role, projects, disp }, me = {}) {
     name = cleanName(name);
     const m = [...this.sql.exec("SELECT name FROM members WHERE name = ?", name)][0];
     const checkName = (n) => {
@@ -286,7 +301,8 @@ export class Desk extends DurableObject {
       const a = this.adminRow() || {};
       let salt = a.salt || null, hash = a.hash || null;
       if (pw) throw new Error("관리자 비밀번호는 여기서 바꿀 수 없습니다");
-      this.sql.exec("INSERT OR REPLACE INTO admin (k, name, salt, hash) VALUES (1, ?, ?, ?)", nn, salt, hash);
+      this.sql.exec("INSERT OR REPLACE INTO admin (k, name, salt, hash, disp) VALUES (1, ?, ?, ?, ?)", nn, salt, hash, a.disp || null);
+      if (disp !== undefined) this.setDisp(nn, true, disp);
       this.sql.exec("UPDATE sessions SET uid = ? WHERE admin = 1", nn);
       return;
     }
@@ -294,7 +310,7 @@ export class Desk extends DurableObject {
       checkName(name); checkPw(pw);
       if (m) throw new Error("이미 있는 이름입니다");
       const salt = newSalt();
-      this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects) VALUES (?, ?, ?, 1, ?, ?, ?)", name, salt, await pwHash(pw, salt), Date.now(), roleV, projV);
+      this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", name, salt, await pwHash(pw, salt), Date.now(), roleV, projV, cleanName(disp) || null);
       return;
     }
     if (!m) throw new Error("없는 이름입니다");
@@ -305,6 +321,7 @@ export class Desk extends DurableObject {
       if (name === me.uid && role !== undefined && roleV !== "admin") throw new Error("내 관리자 역할은 내가 풀 수 없습니다");
       if (role !== undefined) this.sql.exec("UPDATE members SET role = ? WHERE name = ?", roleV, name);
       if (projects !== undefined) this.sql.exec("UPDATE members SET projects = ? WHERE name = ?", projV, name);
+      if (disp !== undefined) this.setDisp(name, false, disp);
       if (pw) {
         checkPw(pw);
         const salt = newSalt();
@@ -347,10 +364,10 @@ export class Desk extends DurableObject {
   users(me) {
     const online = {};
     for (const ws of this.ctx.getWebSockets()) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
-    const row = (id, admin, active, role = "edit", projects = null) => ({ id, admin, active, role, projects, windows: 0, seen: 0, me: false });
-    const admin = row(this.adminName(), true, true);
+    const row = (id, admin, active, role = "edit", projects = null, disp = "") => ({ id, name: disp || id, admin, active, role, projects, windows: 0, seen: 0, me: false });
+    const admin = row(this.adminName(), true, true, "edit", null, this.adminRow()?.disp || "");
     const by = {};
-    for (const m of this.sql.exec("SELECT name, active, role, projects FROM members ORDER BY created").toArray()) by[m.name] = row(m.name, false, !!m.active, m.role || "edit", m.projects ? JSON.parse(m.projects) : null);
+    for (const m of this.sql.exec("SELECT name, active, role, projects, disp FROM members ORDER BY created").toArray()) by[m.name] = row(m.name, false, !!m.active, m.role || "edit", m.projects ? JSON.parse(m.projects) : null, m.disp || "");
     for (const r of this.sql.exec("SELECT sid, uid, admin, seen FROM sessions WHERE exp > ?", Date.now()).toArray()) {
       const u = r.admin ? admin : by[r.uid];
       if (!u) continue;
@@ -367,7 +384,16 @@ export class Desk extends DurableObject {
     try { me = JSON.parse(decodeURIComponent(request.headers.get("X-PD-Session") || "") || "{}"); } catch {}
     const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
-    if (url.pathname === "/api/me") return json({ id: me.uid || "", admin: !!me.admin });
+    // 나: 아이디·이름·관리자 여부. POST { name } 이면 내 이름만 바꿈 (아이디·로그인은 그대로)
+    if (url.pathname === "/api/me") {
+      const main = me.sid === "local" || (!!me.admin && me.uid === this.adminName());
+      const uid = me.sid === "local" ? this.adminName() : me.uid || "";
+      if (request.method === "POST") {
+        const b = await request.json().catch(() => ({}));
+        try { this.setDisp(uid, main, b.name); } catch (e) { return json({ error: e.message }, 400); }
+      }
+      return json({ id: uid, name: uid ? this.dispOf(uid, main) : "", admin: !!me.admin });
+    }
 
     // 관리자만: 인원 목록 · 추가 · 수정 · 막기/풀기 · 삭제
     if (url.pathname === "/api/users") {
