@@ -5,14 +5,17 @@ import "./status.css";
 // 상태 개요 차트 (shadcn/ui Charts 모양: 가운데 숫자 도넛, 가로 막대). 대시보드를 열 때만 불러온다.
 
 // 상태 색 (모든 상태 개요가 같은 색)
-const ST_COLOR = { 진행: "#3b82f6", 대기: "#f59e0b", 예정: "#cbd5e1", 완료: "#10b981", 오픈: "#ef4444", 미착수: "#cbd5e1", 작성중: "#3b82f6", 검토중: "#f59e0b" };
+// 업무 단계: 진행 중 · 협의(회의) · 기획 · 개발 · 완료(제출). 직접 추가한 단계는 회색
+const ST_COLOR = { 진행: "#3b82f6", 완료: "#10b981", 오픈: "#ef4444", 미착수: "#cbd5e1", 작성중: "#3b82f6", 검토중: "#f59e0b",
+  "진행 중": "#94a3b8", "협의(회의)": "#8b5cf6", 기획: "#f59e0b", 개발: "#3b82f6", "완료(제출)": "#10b981" };
+const isDone = (l) => l === "완료" || l === "완료(제출)";
 
 // 한 묶음(업무·이슈·산출물): 도넛 가운데 남은 수, 오른쪽에 상태별 수. 누르면 그 화면으로
 export function StatDonut({ title, parts, onOpen }) {
-  const total = parts.reduce((x, p) => x + p[1], 0), done = parts.find(([l]) => l === "완료")?.[1] || 0;
+  const total = parts.reduce((x, p) => x + p[1], 0), done = parts.find(([l]) => isDone(l))?.[1] || 0;
   const pct = total ? Math.round((done / total) * 100) : 0;
-  const config = Object.fromEntries(parts.map(([l]) => [l, { label: l, color: ST_COLOR[l] }]));
-  const data = total ? parts.filter((p) => p[1]).map(([l, v]) => ({ key: l, name: l, value: v, fill: ST_COLOR[l] })) : [{ key: "_", name: "없음", value: 1, fill: "var(--sub)" }];
+  const config = Object.fromEntries(parts.map(([l]) => [l, { label: l, color: ST_COLOR[l] || "#cbd5e1" }]));
+  const data = total ? parts.filter((p) => p[1]).map(([l, v]) => ({ key: l, name: l, value: v, fill: ST_COLOR[l] || "#cbd5e1" })) : [{ key: "_", name: "없음", value: 1, fill: "var(--sub)" }];
   return (
     <div className="sb" onClick={onOpen}>
       <div className="sb-h"><span>{title}</span><span className="sb-pct">완료 {pct}%</span></div>
@@ -31,7 +34,7 @@ export function StatDonut({ title, parts, onOpen }) {
           </PieChart>
         </ChartContainer>
         <div className="sb-leg">
-          {parts.map(([l, v]) => <div key={l} className={v ? "" : "zero"}><i style={{ background: ST_COLOR[l] }}></i><span>{l}</span><b>{v}</b></div>)}
+          {parts.map(([l, v]) => <div key={l} className={v ? "" : "zero"}><i style={{ background: ST_COLOR[l] || "#cbd5e1" }}></i><span>{l}</span><b>{v}</b></div>)}
         </div>
       </div>
     </div>

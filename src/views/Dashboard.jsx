@@ -1,6 +1,7 @@
 import { useState, lazy, Suspense } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
+import { stepOf, stepOpts } from "../lib/step.js";
 import { PageHead, Badge, TypeIcon, IconBtn, Icon } from "../components/ui.jsx";
 
 export const tabs = ["dash"];
@@ -233,9 +234,12 @@ const charts = import("./dashboard/StatusCharts.jsx");
 const StatDonut = lazy(() => charts.then((m) => ({ default: m.StatDonut })));
 const TypeBars = lazy(() => charts.then((m) => ({ default: m.TypeBars })));
 
-// 업무 상태 나누기 (진행·대기·예정·완료)
-const taskParts = (ts) => [["진행", ts.filter((x) => x.status === "진행중" && !E.isFutureTask(x)).length], ["대기", ts.filter((x) => x.status === "대기").length],
-  ["예정", ts.filter(E.isFutureTask).length], ["완료", ts.filter((x) => x.status === "완료").length]];
+// 업무는 화면에서 고르는 "단계" 그대로 나눈다 (진행 중 · 협의(회의) · 기획 · 개발 · 완료(제출), 추가한 단계가 쓰이면 그것도)
+const taskParts = (ts) => {
+  const opts = stepOpts(), n = (k) => ts.filter((x) => stepOf(x) === k).length;
+  const extra = [...new Set(ts.map(stepOf))].filter((s) => !opts.some(([k]) => k === s));
+  return [...opts.map(([k, l]) => [l, n(k)]), ...extra.map((s) => [s, n(s)])];
+};
 
 // 프로젝트 하나: 업무 · 이슈 · 산출물
 function StatusOverview3({ pid }) {
