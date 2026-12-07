@@ -2,8 +2,9 @@
 .gt-box { height: calc(100vh - 250px); min-height: 380px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
 /* 막대 모양: 모서리와 글자 */
 .gt-box .wx-bar { border-radius: 6px; font-size: 12px; font-weight: 600; overflow: visible; }
-/* 막대 이름은 막대 오른쪽 바깥에 (짧은 막대에서 "1…"처럼 잘리지 않게). 묶음 막대는 이름 없이(왼쪽 표에 있음) */
-.gt-box .wx-bar:not(.wx-summary) .wx-content { position: absolute; left: 100%; top: 0; margin-left: 6px; width: auto; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; text-align: left; }
+/* 막대 이름: 들어가면 막대 안(gt-in), 짧은 막대는 오른쪽 바깥(gt-out). 묶음 막대는 이름 없이(왼쪽 표에 있음) */
+.gt-box .wx-bar .wx-content.gt-in { padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.gt-box .wx-bar .wx-content.gt-out { position: absolute; left: 100%; top: 0; margin-left: 6px; width: auto; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; text-align: left; }
 .gt-box .wx-bar.wx-summary .wx-content { display: none; }
 .gt-box .wx-bar .wx-progress-marker { display: none; }
 .gt-box .wx-bar.wx-milestone { border-radius: 2px; }

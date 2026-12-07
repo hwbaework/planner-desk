@@ -51,11 +51,20 @@ function toTask(r, i, today, cols) {
   if (r.grp) return { id, text: r.p.name, ...cells, ...(r.p.start && r.p.end ? { type: "summary", ...span(r.p.start, r.p.end) } : none) };
   if (r.epic) return { id, text: r.title, ...cells, ...(r.s && r.e ? { type: "summary", ...span(r.s, r.e) } : none) };
   const { x: it, K, kind } = r, s0 = K.s ? it[K.s] : "", e0 = it[K.e], done = K.done(it);
-  const text = K.title(it);
+  const text = kind === "wbs" ? it.title : K.title(it);   // 막대에는 이름만 (WBS 번호는 왼쪽 표에)
   if (!e0) return { id, text, ...cells, ...none };
   if (!s0) return { id, text, ...cells, type: "milestone", start: day(e0) };
   const [a, b] = s0 <= e0 ? [s0, e0] : [e0, s0];
   return { id, text, ...cells, type: `k-${kind}${done ? "-done" : b < today ? "-late" : ""}`, ...span(a, b) };
+}
+
+// 막대 글: 막대 안에 들어가면 안에, 짧은 막대는 오른쪽 바깥에 (글 폭은 캔버스로 잼)
+let CTX;
+const textW = (t) => { CTX = CTX || document.createElement("canvas").getContext("2d"); CTX.font = "600 12px Pretendard, system-ui, sans-serif"; return CTX.measureText(t).width; };
+function BarText({ data }) {
+  const t = data.text || "";
+  if (!t || data.type === "summary" || data.type === "milestone") return null;
+  return <div className={"wx-content " + (textW(t) + 16 <= (data.$w || 0) ? "gt-in" : "gt-out")}>{t}</div>;
 }
 
 const FoldBtn = ({ r }) => (
@@ -249,7 +258,7 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [] }) {
     <div className="gt-box" ref={box} onDoubleClick={openBar}>
       <Willow fonts={false}>
         <Gantt tasks={tasks} links={[]} taskTypes={TASK_TYPES} columns={columns} scales={scales} cellWidth={cellWidth} cellHeight={34} scaleHeight={30} gridWidth={GRID_W}
-          start={day(r0)} end={day(E.addDays(r1, 1))} unscheduledTasks highlightTime={mark} init={init} />
+          start={day(r0)} end={day(E.addDays(r1, 1))} unscheduledTasks highlightTime={mark} taskTemplate={BarText} init={init} />
       </Willow>
     </div>
   );
