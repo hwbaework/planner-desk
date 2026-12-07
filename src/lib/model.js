@@ -3,7 +3,7 @@
 
 export const COLS = ["projects", "tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"];
 
-export const TABS = [["dash", "대시보드"], ["cal", "캘린더"], ["timeline", "타임라인"], ["tasks", "업무"], ["risks", "이슈·리스크"], ["docs", "산출물"], ["wbs", "WBS"], ["funcs", "기능정의서"], ["screens", "화면설계서"], ["tc", "테스트 케이스"], ["notes", "메모·회의록"]];
+export const TABS = [["dash", "대시보드"], ["cal", "캘린더"], ["timeline", "타임라인 (WBS)"], ["tasks", "업무"], ["risks", "이슈·리스크"], ["docs", "산출물"], ["wbs", "WBS"], ["funcs", "기능정의서"], ["screens", "화면설계서"], ["tc", "테스트 케이스"], ["notes", "메모·회의록"]];
 export const NAV_SHORT = { dash: "대시", cal: "일정", timeline: "타임", tasks: "업무", risks: "이슈", docs: "산출", wbs: "WBS", funcs: "기능", screens: "화면", tc: "테스트", notes: "메모" };
 export const NAV_GROUPS = [["dash", "cal", "timeline"], ["tasks", "risks", "docs"], ["funcs", "screens", "tc"], ["notes"]];
 export const NAV_SUB = [];

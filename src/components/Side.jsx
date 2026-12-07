@@ -77,7 +77,7 @@ function Nav() {
   const Item = ({ k }) => {
     const [n, red] = count(k), none = empty(k);
     return (
-      <div className={`navi ${S.ui.tab === k || (k === "timeline" && S.ui.tab === "wbs") ? "active" : ""} ${none ? "none" : ""}`}
+      <div className={`navi ${S.ui.tab === k ? "active" : ""} ${none ? "none" : ""}`}
         title={none ? "아직 항목 없음" : ""} onClick={() => E.selTab(k)} data-tip={label[k]}>
         <span className="nm">{label[k]}</span><span className="nm-s">{E.NAV_SHORT[k] || label[k]}</span>
         {k === "tasks"

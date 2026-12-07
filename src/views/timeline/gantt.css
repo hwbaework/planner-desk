@@ -30,3 +30,14 @@
 /* 쓰지 않는 것: 작업 연결 점·선 */
 .gt-box .wx-link { display: none !important; }
 .gt-box .gt-now { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+/* WBS: 사업 기간 설정(누르는 글자), 화면 상태 고르기, 컬럼 이름 칩 */
+.gt-set { cursor: pointer; text-decoration: underline dotted; }
+.gt-set:hover { color: var(--accent); }
+.gt-box select.scr-st { height: 24px; padding: 0 4px; font-size: 12px; }
+.gt-col { display: inline-flex; align-items: center; gap: 2px; }
+.gt-col-inp { width: 90px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; font: inherit; }
+/* "＋" 칸: 간트 아이콘 글꼴을 불러오지 않으므로 글자로 그린다 */
+.gt-box .wxi-plus { font-style: normal; cursor: pointer; color: var(--dim); }
+.gt-box .wxi-plus::before { content: "＋"; font-family: inherit; }
+.gt-box .wxi-plus:hover { color: var(--accent); }

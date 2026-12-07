@@ -79,7 +79,7 @@ const MINE_EV = ["planned", "confirm", "sent", "answer", "nudge", "verified", "r
 const SCREEN_ST = ["작성중", "검토중", "확정", "변경중"];
 const SCREEN_ROW = { 작성중: "sc-draft", 검토중: "sc-review", 확정: "sc-done", 변경중: "sc-change" };
 const SCREEN_CLS = { "작성중": "blue", "검토중": "violet", "확정": "green", "변경중": "amber" };
-const TABS = [["dash", "대시보드"], ["board", "보드"], ["cal", "캘린더"], ["timeline", "타임라인"], ["tasks", "업무"], ["data", "데이터 협의"], ["ho", "개발 전달·노티"], ["docs", "산출물"], ["reqs", "요구사항"], ["risks", "이슈·리스크"], ["screens", "화면설계서"], ["wbs", "WBS"], ["funcs", "기능정의서"], ["tc", "테스트 케이스"], ["notes", "메모·회의록"]];
+const TABS = [["dash", "대시보드"], ["board", "보드"], ["cal", "캘린더"], ["timeline", "타임라인 (WBS)"], ["tasks", "업무"], ["data", "데이터 협의"], ["ho", "개발 전달·노티"], ["docs", "산출물"], ["reqs", "요구사항"], ["risks", "이슈·리스크"], ["screens", "화면설계서"], ["wbs", "WBS"], ["funcs", "기능정의서"], ["tc", "테스트 케이스"], ["notes", "메모·회의록"]];
 const PROJ_COLORS = ["#2563eb", "#d9473f", "#18864b", "#d47414", "#6d4fd8", "#0e8a9a", "#b5487a", "#5b6474"];
 // 참고: 내 업무는 아니지만 알고 있어야 하는 것 (할 일 개수·마감 경고에서 빠짐)
 const TASK_ST = ["진행중", "대기", "완료"];   // 대기 = 회신·자료 기다리는 중. 시작 전은 시작일로 '예정' 표시
@@ -809,7 +809,10 @@ function renderTabs() {
   $("tabs").innerHTML = `<span class="crumb" onclick="selProject('all')">프로젝트</span><span class="sep">/</span>${pid ? `<span class="crumb" onclick="selTab('dash')">${esc(projName(pid))}</span><span class="sep">/</span>` : `<span class="crumb" onclick="selTab('dash')">전체 보기</span><span class="sep">/</span>`}<b>${label[S.ui.tab] || ""}</b>`;
 }
 function selProject(id) { S.ui.pid = id; persistUI(); render(); }
-function selTab(k) { S.ui.tab = k === "ho" || k === "data" || k === "board" ? "tasks" : k; persistUI(); render(); }
+function selTab(k) {
+  if (k === "wbs") { k = "timeline"; S.ui.tlKinds.wbs = 1; }   // WBS 화면은 타임라인(WBS) 하나로 합침
+  S.ui.tab = k === "ho" || k === "data" || k === "board" ? "tasks" : k; persistUI(); render();
+}
 // 업무 화면을 한 유형만 골라서 열기 (예: 개발 전달만)
 function goWork(kind) { S.ui.workKinds = { req: 0, task: 0, ho: 0, data: 0, risk: 0, [kind]: 1 }; S.ui.taskFilter = "open"; selTab("tasks"); }
 // 로고 = 홈: 전체 보기 대시보드, 맨 위로

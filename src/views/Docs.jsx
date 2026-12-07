@@ -165,12 +165,11 @@ export default function Docs() {
             <div className="mx-body">
               <div className="tbl-wrap"><table className="t doc-t">
                 <colgroup><col style={{ width: 260 }} /><col style={{ width: 118 }} /><col style={{ width: 64 }} /><col style={{ width: 90 }} /><col style={{ width: 124 }} /><col style={{ width: 170 }} /><col style={{ width: 100 }} /><col style={{ width: 180 }} /><col style={{ width: 80 }} /></colgroup>
-                <thead><tr><th>산출물</th><th>상태</th><th>버전</th><th>담당</th><th>계획일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th></th></tr></thead>
+                <thead><tr><th>산출물</th><th>상태</th><th>버전</th><th>담당</th><th>계획일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th><IconBtn icon="plus" title="이 단계에 산출물 추가" onClick={() => E.editDoc(null, ph.id)} /></th></tr></thead>
                 <tbody>
                   {ds.length ? ds.map((d) => <DocRow key={d.id} d={d} />) : <tr><td colSpan={9} className="empty">산출물 없음</td></tr>}
                 </tbody>
               </table></div>
-              <div className="foot"><button className="btn sm ghost" onClick={() => E.editDoc(null, ph.id)}>＋ 산출물 추가</button></div>
             </div>
           </div>
         );

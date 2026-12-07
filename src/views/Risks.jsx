@@ -117,7 +117,7 @@ export default function Risks() {
     <>
       <PageHead title="이슈 · 리스크" meta={pid ? E.projName(pid) : "전체"} actions={<button className="btn primary" onClick={() => E.editRisk()}>+ 이슈 추가</button>} />
       <div className="filters">
-        <div className="seg">{[["list", "목록"], ["board", "상태 보드"]].map(([k, l]) => <button key={k} className={view === k ? "on" : ""} onClick={() => { S.ui.riskView = k; E.persistUI(); E.render(); }}>{l}</button>)}</div>
+        <div className="seg">{[["list", "목록"], ["board", "보드"]].map(([k, l]) => <button key={k} className={view === k ? "on" : ""} onClick={() => { S.ui.riskView = k; E.persistUI(); E.render(); }}>{l}</button>)}</div>
         <input className="search" placeholder="이슈 검색" defaultValue={S.ui.riskQ || ""}
           onChange={(e) => { S.ui.riskQ = e.target.value; clearTimeout(window._q); window._q = setTimeout(() => E.render(), 250); }} />
       </div>

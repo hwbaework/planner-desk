@@ -221,7 +221,7 @@ export default function Tasks() {
   const filters = (
     <div className="filters">
       <div className="seg">
-        {[["list", "목록"], ["flow", "단계 보드"]].map(([k, l]) => (
+        {[["list", "목록"], ["flow", "보드"]].map(([k, l]) => (
           <button key={k} className={view === k ? "on" : ""} onClick={() => { S.ui.workView = k; E.persistUI(); E.render(); }}>{l}</button>
         ))}
         {" "}

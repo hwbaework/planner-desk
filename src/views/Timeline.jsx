@@ -1,9 +1,10 @@
 import { lazy, Suspense } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, TypeIcon, Raw, MonthJump, PlanSwitch } from "../components/ui.jsx";
+import { PageHead, TypeIcon, Raw, MonthJump } from "../components/ui.jsx";
+import WbsCols from "./timeline/WbsCols.jsx";
 
-export const tabs = ["timeline"];
+export const tabs = ["timeline", "wbs"];   // 예전 WBS 화면 주소로 들어와도 여기로
 
 // 간트 차트(SVAR React Gantt)는 이 화면을 열 때만 불러온다
 const GanttChart = lazy(() => import("./timeline/GanttChart.jsx"));
@@ -51,13 +52,20 @@ export default function Timeline() {
   const dot = (d) => (d || "?").replace(/-/g, ".");
   const yi = one ? (one.years || []).findIndex((y) => y.start <= t && t <= y.end) : -1;
   const title = one ? (
-    <>타임라인 <span className="proj-period" onClick={() => E.editProject(one.id)} title="사업 기간·차년도 설정">사업 기간 {one.start || one.end ? `${dot(one.start)} ~ ${dot(one.end)}` : "없음"}{yi >= 0 ? <> · <span className="on">{yi + 1}차년도</span></> : null}</span></>
-  ) : "타임라인";
+    <>타임라인 (WBS) <span className="proj-period" onClick={() => E.editProject(one.id)} title="사업 기간·차년도 설정">사업 기간 {one.start || one.end ? `${dot(one.start)} ~ ${dot(one.end)}` : "없음"}{yi >= 0 ? <> · <span className="on">{yi + 1}차년도</span></> : null}</span></>
+  ) : "타임라인 (WBS)";
+  // 상태 개요: 프로젝트 하나를 볼 때 WBS 작업 수·평균 진척·지연
+  const wbsSum = () => {
+    const T = E.wbsTree(one.id), lv = S.wbs.filter((w) => w.projectId === one.id && w.code && !(T.kids[w.code] || []).length);
+    if (!lv.length) return "";
+    const pr = lv.map((w) => E.wbsLeafProg(w).progress);
+    return `작업 ${lv.length} · 진척 ${Math.round(pr.reduce((a, b) => a + b, 0) / lv.length)}% · 지연 ${lv.filter((w, i) => w.end && w.end < t && pr[i] < 100).length}`;
+  };
 
   return (
     <>
-      <PageHead title={title} meta={empty ? "이 기간에 표시할 항목 없음" : ""}
-        actions={<><PlanSwitch tab="timeline" /><button className="btn primary" onClick={() => E.tlAdd()}>+ 추가</button></>} />
+      <PageHead title={title} meta={one ? wbsSum() : ""}
+        actions={<button className="btn primary" onClick={() => E.tlAdd()}>+ 추가</button>} />
       <div className="cal-bar">
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.tlShift(-1)} title="이전" aria-label="이전" html={E.ICO_PREV} />
         <MonthJump value={(S.ui.tlAnchor || t).slice(0, 7)} onPick={jump}><Raw tag="b" className="cal-title" html={tlTitle} /></MonthJump>
@@ -76,13 +84,14 @@ export default function Timeline() {
           <Tog key={k} on={S.ui.tlKinds[k]} onClick={(u) => { u.tlKinds[k] = u.tlKinds[k] ? 0 : 1; }} label={K.l} icon={<TypeIcon kind={k} />} />
         ))}{" "}
         <span className="f-right">
-          <Tog on={S.ui.tlHideDone} onClick={(u) => { u.tlHideDone = u.tlHideDone ? 0 : 1; }} label="완료(제출)한 항목 빼고 보기" />
-          <Tog on={S.ui.tlMissing} onClick={(u) => { u.tlMissing = u.tlMissing ? 0 : 1; }} label="날짜 없는 항목도 보기" />
+          <Tog on={S.ui.tlHideDone} onClick={(u) => { u.tlHideDone = u.tlHideDone ? 0 : 1; }} label="완료 빼고 보기" />
+          <Tog on={S.ui.tlMissing} onClick={(u) => { u.tlMissing = u.tlMissing ? 0 : 1; }} label="날짜 없는 것도" />
         </span>
       </div>
+      {one && S.ui.tlKinds.wbs ? <div className="filters"><WbsCols p={one} /></div> : null}
       {/* 항목이 없는 기간(예: 2030년)도 달력 눈금은 그대로 보여 준다 */}
       <Suspense fallback={<div className="card"><div className="empty">간트 차트 불러오는 중</div></div>}>
-        <GanttChart rows={rows} r0={r0} r1={r1} zoom={S.ui.tlZoom} />
+        <GanttChart rows={rows} r0={r0} r1={r1} zoom={S.ui.tlZoom} cols={one ? E.wbsCols(one.id) : []} />
       </Suspense>
     </>
   );

@@ -80,12 +80,3 @@ export function MonthJump({ value, onPick, children }) {
   );
 }
 
-// 타임라인 화면 안의 두 보기: 간트(기본) / WBS 표(작업을 표로 고칠 때). 메뉴는 "타임라인" 하나
-const PLAN_VIEWS = [["timeline", "간트"], ["wbs", "WBS 표"]];
-export const PlanSwitch = ({ tab }) => (
-  <span className="seg">
-    {PLAN_VIEWS.map(([k, l]) => (
-      <button key={k} className={tab === k ? "on" : ""} onClick={() => { E.S.ui.planView = k; E.selTab(k); }}>{l}</button>
-    ))}
-  </span>
-);
