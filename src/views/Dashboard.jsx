@@ -2,7 +2,7 @@ import { useState, lazy, Suspense } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { stepOf, stepOpts } from "../lib/step.js";
-import { PageHead, Badge, TypeIcon, IconBtn, Icon } from "../components/ui.jsx";
+import { PageHead, Badge, TypeIcon, IconBtn, Icon, Avatar } from "../components/ui.jsx";
 
 export const tabs = ["dash"];
 
@@ -43,9 +43,7 @@ export default function Dashboard() {
     return (
       <>
         <PageHead title={p.name}
-          actions={<>{p.memo ? <MemoBtn pid={pid} /> : null}<button className="btn" onClick={() => E.editProject(pid)}>프로젝트 정보</button><button className="btn primary" onClick={() => E.editTask()}><Icon n="add" />업무 추가</button></>} />
-        {(p.links || []).length ? <AccessCard p={p} pid={pid} /> : null}
-        <ConceptCard p={p} pid={pid} />
+          actions={<><button className="btn" onClick={() => E.editProject(pid)}>프로젝트 정보</button><button className="btn primary" onClick={() => E.editTask()}><Icon n="add" />업무 추가</button></>} />
         <TodayCard pid={pid} alerts={alerts} />
         <ProjDash pid={pid} />
         <div className="mt-[14px]"><MissingCard pid={pid} /></div>
@@ -66,11 +64,11 @@ export default function Dashboard() {
     <>
       <PageHead title="전체 프로젝트 현황"
         actions={<button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />프로젝트 추가</button>} />
+      <ProjCards />
       <TodayCard pid={pid} alerts={alerts} />
       <div className="stats">
         {stats.map(([v, c, on, l]) => <div key={l} className={`stat ${c}`} onClick={on}><div className="stat-l">{l}</div><div className="stat-v">{v}</div></div>)}
       </div>
-      <ProjTable />
       <div className="grid2 mt-[14px]">
         {" "}<div className="card"><div className="card-h"><h3>확인 필요</h3>{alerts.length ? <span className="badge cnt-b">{alerts.length}</span> : null}</div>
           {" "}{alerts.length ? alerts.slice(0, 30).map((a, i) => <AlertRow key={i} a={a} />) : <div className="empty">지금은 확인할 게 없어</div>}</div>
@@ -84,45 +82,8 @@ export default function Dashboard() {
   );
 }
 
-// 시스템 접속: 링크는 바로 열고, 아이디·비밀번호는 복사 (비밀번호는 가려서)
-function AccessCard({ p, pid }) {
-  const [shown, setShown] = useState({});
-  return (
-    <div className="card access">
-      <div className="card-h"><h3>시스템 접속</h3><div className="actions"><IconBtn icon="edit" title="편집" onClick={() => E.editProject(pid)} /></div></div>
-      <div className="tbl-wrap"><table className="t acc-t"><thead><tr><th>이름</th><th>주소</th><th>아이디</th><th>비밀번호</th></tr></thead><tbody>
-        {p.links.map((l, i) => (
-          <tr key={i}>
-            <td className="nowrap"><b>{l.name || "시스템"}</b>{l.memo ? <div className="small muted">{l.memo}</div> : null}</td>
-            <td className="acc-url">{l.url ? <a href={l.url} target="_blank" rel="noopener" title={l.url}>{l.url}</a> : null}</td>
-            <td className="nowrap">{l.user ? <span className="acc-v"><span className="mono">{l.user}</span><IconBtn icon="copy" title="아이디 복사" onClick={() => E.copyText(l.user, "아이디 복사됨")} /></span> : null}</td>
-            <td className="nowrap">{l.pass ? <span className="acc-v"><span className="mono">{shown[i] ? l.pass : "••••••"}</span><IconBtn icon={shown[i] ? "eyeOff" : "eye"} title={shown[i] ? "가리기" : "보기"} onClick={() => setShown({ ...shown, [i]: !shown[i] })} /><IconBtn icon="copy" title="비밀번호 복사" onClick={() => E.copyText(l.pass, "비밀번호 복사됨")} /></span> : null}</td>
-          </tr>
-        ))}
-      </tbody></table></div>
-    </div>
-  );
-}
-
-// 사업 메모(프로젝트 정보의 메모): 적어 둔 게 있을 때만 제목 옆 "메모" 버튼, 누르면 위에 펼침. 기본은 접힘
-const memoOpen = (pid) => !!(E.S.ui.memoOpen || {})[pid];
-function MemoBtn({ pid }) {
-  const open = memoOpen(pid);
-  const flip = () => { E.S.ui.memoOpen = { ...(E.S.ui.memoOpen || {}), [pid]: open ? 0 : 1 }; E.persistUI(); E.render(); };
-  return <button className={`btn${open ? " on" : ""}`} onClick={flip}>메모</button>;
-}
-function ConceptCard({ p, pid }) {
-  useStore();
-  if (!p.memo || !memoOpen(pid)) return null;
-  return (
-    <div className="card concept">
-      <div className="card-h"><h3>메모</h3><div className="actions"><IconBtn icon="edit" title="편집" onClick={() => E.editProject(pid)} /></div></div>
-      <div className="concept-b"><Concept t={p.memo} /></div>
-    </div>
-  );
-}
 // 오프라인판 conceptHtml: [제목] 줄은 소제목, "- " 줄은 항목, 들여쓴 "·" 줄은 하위 항목으로
-function Concept({ t }) {
+export function Concept({ t }) {
   return String(t).split(/\r?\n/).map((l, i) => {
     const x = l.trim();
     if (!x) return <div key={i} className="cc-gap"></div>;
@@ -198,31 +159,31 @@ function ProjDash({ pid }) {
   );
 }
 
-// 전체 보기: 프로젝트별 현황 표
-function ProjTable() {
-  const { S } = useStore();
+// 전체 보기 맨 위: 프로젝트 카드 (플로우의 프로젝트 홈처럼 한눈에). 글자는 적게: 이름 · 지금 단계 · 진척 막대 · 남은 일·지연 · 끝나는 날
+// 진척 = 업무 보드와 같은 기준(업무·산출물·개발 전달 등 끝난 수 / 전체). 누르면 그 프로젝트로
+function ProjCards() {
+  useStore();
   const ps = E.activeProjects();
+  if (!ps.length) return null;
   return (
-    <div className="card"><div className="card-h"><h3>프로젝트별 현황</h3></div><div className="tbl-wrap"><table className="t"><thead><tr>
-      <th>{" "}프로젝트</th><th>현재 단계</th><th>산출물 제출</th><th className="nowrap">진행 업무</th><th className="nowrap">데이터 협의</th><th className="nowrap">진행 전달</th><th className="nowrap">노티 미수신</th><th>지연</th><th>종료</th></tr></thead><tbody>
-      {ps.length ? ps.map((p) => {
-        const a = E.computeAlerts(p.id); const s = E.docStats(p.id); const ph = E.currentPhase(p.id);
-        const pct = s.total ? Math.round((s.ok / s.total) * 100) : 0;
-        const ds = S.datas.filter((x) => x.projectId === p.id && x.status !== "보류");
-        const nd = a.filter((x) => x.level === "danger").length;
+    <div className="pcards">
+      {ps.map((p) => {
+        const ws = E.workItems(p.id), done = ws.filter(E.workDone).length, open = ws.filter((w) => w.open).length;
+        const pct = ws.length ? Math.round((done / ws.length) * 100) : 0;
+        const late = E.computeAlerts(p.id).filter((a) => a.level === "danger" || a.level === "warn").length;
+        const ph = E.currentPhase(p.id);
         return (
-          <tr key={p.id}><td className="link" onClick={() => E.selProject(p.id)}><ProjTag id={p.id} />{" "}</td>
-            <td>{ph ? <span className="badge text-white" style={{ background: E.phaseColor(ph) }}>{ph} {E.phase(ph).name}</span> : <span className="muted">-</span>}{" "}</td>
-            <td className="nowrap">{s.ok}/{s.total} <span className="muted">({pct}%)</span>{" "}</td>
-            <td className="num">{S.tasks.filter((x) => x.projectId === p.id && E.isOpenTask(x)).length}{" "}</td>
-            <td className="nowrap">{ds.length ? <>{ds.filter((x) => x.status === "수신 완료").length}/{ds.length} <span className="muted small">수신</span></> : <span className="muted">-</span>}{" "}</td>
-            <td className="num">{S.handoffs.filter((x) => x.projectId === p.id && E.isOpenHO(x)).length}{" "}</td>
-            <td className="num">{nd ? <Badge cls="red">{nd}</Badge> : "0"}{" "}</td>
-            <td className="num">{a.filter((x) => x.level === "warn").length}{" "}</td>
-            <td className="nowrap">{p.end ? <>{p.end} <span className="muted">{E.dday(p.end)}</span></> : "-"}</td></tr>
+          <div key={p.id} className="card pcard" onClick={() => E.selProject(p.id)}>
+            <div className="pc-h"><ProjTag id={p.id} />{ph ? <span className="badge text-white" style={{ background: E.phaseColor(ph) }}>{E.phase(ph).name}</span> : null}</div>
+            <div className="pc-bar"><i style={{ width: pct + "%", background: E.projColor(p.id) }}></i></div>
+            <div className="pc-f">
+              <span><b>{pct}%</b> <span className="muted">· 남은 일 {open}</span>{late ? <span className="pc-late"> · 지연 {late}</span> : null}</span>
+              {p.end ? <span className="muted">{E.shortD(p.end)} {E.dday(p.end)}</span> : null}
+            </div>
+          </div>
         );
-      }) : <tr><td colSpan={9} className="empty">프로젝트 없음</td></tr>}
-    </tbody></table></div></div>
+      })}
+    </div>
   );
 }
 

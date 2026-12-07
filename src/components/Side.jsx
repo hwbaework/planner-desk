@@ -79,7 +79,7 @@ function ProjMenu({ id, x, y, close }) {
 }
 
 // 메뉴 아이콘 (Lucide, src/lib/icons.js)
-const NAV_ICON = { dash: "dash", cal: "calendar", timeline: "gantt", tasks: "tasks", risks: "warning", docs: "files", funcs: "fileCode", screens: "monitor", tc: "checklist", notes: "note" };
+const NAV_ICON = { dash: "dash", feed: "feed", cal: "calendar", timeline: "gantt", tasks: "tasks", risks: "warning", docs: "files", funcs: "fileCode", screens: "monitor", tc: "checklist", notes: "note" };
 
 function Nav() {
   const { S } = useStore();

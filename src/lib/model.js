@@ -33,6 +33,12 @@ export function normalize(d) {
   s.handoffs.forEach((h) => { h.events = h.events || []; h.docIds = h.docIds || []; h.screenIds = h.screenIds || []; });
   s.screens.forEach((x) => { x.history = x.history || []; });
   s.docs.forEach((x) => { x.history = x.history || []; });
+  // 프로젝트 기록(플로우처럼 글을 쌓음): 예전 프로젝트 정보 메모는 첫 글로 한 번 옮김 (id 고정 → 여러 창에서 돌아도 하나). memo 값은 그대로 둠
+  s.projects.forEach((p) => { if (!Array.isArray(p.posts)) p.posts = p.memo ? [{ id: "pm" + p.id, at: p.start || "", ts: "", who: "", text: p.memo }] : []; });
+  // 시스템 접속(아이디·비밀번호) 칸을 없애고 피드 글로: 예전 값은 "시스템 접속" 고정 글로 한 번 옮김 (links 값은 그대로)
+  s.projects.forEach((p) => { if (p.linksPosted || !(p.links || []).length) return; p.linksPosted = true;
+    const text = p.links.map((l) => ["- " + (l.name || "시스템"), l.url && "  주소 " + l.url, l.user && "  아이디 " + l.user, l.pass && "  비밀번호 " + l.pass, l.memo && "  " + l.memo].filter(Boolean).join("\n")).join("\n");
+    p.posts.push({ id: "pl" + p.id, at: p.start || "", ts: "", who: "", title: "시스템 접속", text, pin: true }); });
   return s;
 }
 
