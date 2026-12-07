@@ -180,6 +180,9 @@ function TaskForm({ id, preset }) {
   const risk = x.riskId && S.risks.find((r) => r.id === x.riskId);
   const dated = id ? E.memoDated(x.memo).length : 0;
   const side = fields.filter((f) => f.side);
+  // 다음 단계 버튼: 어디로 넘어가는지 풀어서 ("기획 →" 만으론 뭔지 모름)
+  const nextName = id ? E.flowNextName("task", x) : "";
+  const nextLabel = !nextName ? "완료됨" : nextName === "개발" ? "다음 단계: 개발로 전달 →" : nextName === "완료" ? "완료(제출) 처리 →" : `다음 단계: ${nextName}(으)로 →`;
   const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm(x.eventId ? "업무를 삭제할까? (캘린더 일정도 같이)" : "업무를 삭제할까?")) { S.tasks = S.tasks.filter((t) => t.id !== id); if (x.eventId) S.events = S.events.filter((e) => e.id !== x.eventId); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }]);
 
@@ -192,9 +195,9 @@ function TaskForm({ id, preset }) {
             {risk ? <div className="small mt-3">출처 이슈: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); E.editRisk(risk.id); }}>{risk.code} {risk.title}</a> <Raw html={E.devImpactBadge(risk)} /></div> : null}
             {fromNote ? <div className="small mt-3">출처 회의록: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); S.ui.pid = fromNote.projectId; S.ui.noteId = fromNote.id; E.selTab("notes"); }}>{fromNote.title || fromNote.date}</a></div> : null}
             <div className="sec-t log-h">진행 기록{id ? <>
-              <button className="btn sm" onClick={toggleLogPane} title="오른쪽 기록 접기/펴기">{S.ui.logFold ? "기록 펴기" : "기록 접기"}</button>
+              {S.ui.logFold ? <button className="btn sm" onClick={toggleLogPane} title="오른쪽 기록 다시 보기">기록 펴기</button> : null}
               <button className="btn sm" onClick={addTaskLog} title="적은 내용을 기록에 추가">+ 추가</button>
-              <button className="btn primary sm" onClick={() => saveThen(() => E.flowNext(x.id))} title="저장하고 다음 단계로">{E.flowNextLabel(x)}</button>
+              <button className="btn primary sm" onClick={() => saveThen(() => E.flowNext(x.id))} title="저장하고 다음 단계로 넘김">{nextLabel}</button>
             </> : null}</div>
             <div className="evform tlform">
               <input type="date" id="tlAt" value={tlAt} onChange={(e) => setTlAt(e.target.value)} />
@@ -207,7 +210,7 @@ function TaskForm({ id, preset }) {
         </div>
         <div className="fs-mid">{side.map((f) => form.cell(f, true))}</div>
         <div className="fs-side log-side">
-          <div className="sec-t">기록</div>
+          <div className="sec-t log-h">기록{id ? <button className="btn sm" onClick={toggleLogPane} title="기록 칸 접기">접기</button> : null}</div>
           {id ? <ul className="tl" id="taskLog"><TaskLog x={x} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></ul> : <div className="muted small">저장하면 여기에 쌓여</div>}
         </div>
       </div>
