@@ -81,7 +81,7 @@
 /* 옆 패널: 이미 있는 항목(업무·이슈)을 열면 화면 오른쪽에 뜬다. 뒤 화면은 그대로 보임 */
 .modal-bg.sheet { padding: 0; justify-content: flex-end; align-items: stretch; background: rgba(15,20,30,.10); overflow: hidden; }
 .modal.sheet { width: min(760px, 96vw); max-width: none; height: 100%; border-radius: 0; display: flex; flex-direction: column; box-shadow: -10px 0 30px rgba(0,0,0,.14); animation: side-in .16s ease-out; }
-.modal.sheet .modal-b { flex: 1; overflow-y: auto; }
+.modal.sheet .modal-b { flex: 1; overflow-y: auto; max-height: none; }   /* 팝업용 max-height 를 풀어야 버튼 줄이 맨 아래에 붙음 */
 .modal.sheet .form-split, .modal.sheet .log-split, .modal.sheet .log-split.three { display: block; }
 .modal.sheet .form-split > *, .modal.sheet .log-split > * { width: auto; max-width: none; border-left: 0; padding-left: 0; margin-top: 14px; }
 .modal.sheet .form-split > *:first-child, .modal.sheet .log-split > *:first-child { margin-top: 0; }
