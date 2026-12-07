@@ -25,16 +25,18 @@ export function syncEventTask(S, ev) {
     t = { id: E.uid("t"), status: "진행중", priority: "mid", stage: "", owner: "", memo: [ev.location, ev.memo].filter(Boolean).join("\n") };
     S.tasks.push(t); ev.taskId = t.id; E.logTask(t, "comment", `캘린더 일정(${ev.type || "일정"})에서 추가`);
   }
-  Object.assign(t, { title: ev.title, projectId: ev.projectId, start: ev.start, due, eventId: ev.id, updatedAt: at });
+  Object.assign(t, { title: ev.title, projectId: ev.projectId, start: ev.start, due, priority: ev.priority || t.priority || "mid", owner: ev.owner ?? t.owner ?? "", eventId: ev.id, updatedAt: at });
 }
 
 function EventForm({ id, date }) {
   const { S } = useStore();
-  const e = id ? S.events.find((x) => x.id === id) : { start: date || E.today(), type: "회의", projectId: S.ui.pid !== "all" ? S.ui.pid : E.activeProjects()[0]?.id };
+  const e = id ? S.events.find((x) => x.id === id) : { start: date || E.today(), type: "회의", priority: "mid", projectId: S.ui.pid !== "all" ? S.ui.pid : E.activeProjects()[0]?.id };
   const fields = [
     { k: "title", l: "일정", t: "text", full: true, req: true, ph: "예: 상황실 플랫폼 시연" },
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
     { k: "type", l: "구분", t: "select", opts: E.EVENT_TYPES },
+    { k: "priority", l: "우선순위", t: "select", opts: E.PRI },
+    { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장" },
     { k: "start", l: "시작일", t: "date", req: true },
     { k: "end", l: "종료일", t: "date", hint: "하루 일정이면 비워둬" },
     { k: "location", l: "장소", t: "text", full: true },

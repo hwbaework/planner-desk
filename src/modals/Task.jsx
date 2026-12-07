@@ -156,7 +156,7 @@ function TaskForm({ id, preset }) {
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
     // 캘린더 일정에서 온 업무: 제목·프로젝트·날짜를 일정에도 맞춤
     const ev = id && x.eventId && S.events.find((e) => e.id === x.eventId);
-    if (ev) { const st = x.start || x.due || ev.start; Object.assign(ev, { title: x.title, projectId: x.projectId, start: st, end: x.due && x.due > st ? x.due : "" }); }
+    if (ev) { const st = x.start || x.due || ev.start; Object.assign(ev, { title: x.title, projectId: x.projectId, priority: x.priority, owner: x.owner || "", start: st, end: x.due && x.due > st ? x.due : "" }); }
     E.commit();
   };
   const save = () => form.submit(onSave);
