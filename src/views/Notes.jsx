@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
-import { PageHead, Badge, TypeIcon, IconBtn } from "../components/ui.jsx";
+import { PageHead, Badge, TypeIcon, IconBtn, stLabel } from "../components/ui.jsx";
 
 export const tabs = ["notes"];
 
@@ -27,7 +27,7 @@ function NoteTasks({ n }) {
       {ts.map((t) => (
         <div key={t.id} className="mrow cursor-pointer" onClick={() => E.editTask(t.id)}>
           <TypeIcon kind="task" /><span className={t.status === "완료" ? "nm line-through text-[var(--faint)]" : "nm"}>{t.title}</span>
-          <span className="small muted">{t.owner || ""}</span><Badge cls={E.TASK_CLS[t.status] || "gray"}>{t.status}</Badge>
+          <span className="small muted">{t.owner || ""}</span><Badge cls={E.TASK_CLS[t.status] || "gray"}>{stLabel(t.status)}</Badge>
           {t.due ? <span className="small muted">{E.shortD(t.due)}</span> : null}
         </div>
       ))}

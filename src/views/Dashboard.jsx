@@ -329,7 +329,7 @@ function AlertRow({ a }) {
   let acts = null;
   if (type === "ho" && a.level !== "mine") acts = <><IconBtn icon="copy" title="독촉 문구 복사" onClick={() => E.copyNudge(id)} /><IconBtn icon="mail" title="메일 작성창 열기" onClick={() => E.mailNudge(id)} /><button className="btn sm" onClick={() => E.openHO(id, "ack")}>회신 기록</button></>;
   if (type === "ho" && a.level === "mine") acts = <><button className="btn sm" onClick={() => E.quickEvent(id, "verified")}>검수 완료</button><button className="btn sm" onClick={() => E.openHO(id, "reject")}>반려</button></>;
-  if (type === "task") acts = <button className="btn sm" onClick={() => E.setTask(id, "status", "완료")}>완료</button>;
+  if (type === "task") acts = <button className="btn sm" onClick={() => E.setTask(id, "status", "완료")}>완료(제출)</button>;
   if (type === "doc" && a.kind === "승인 회신 없음") acts = <button className="btn sm" onClick={() => E.setDocStatus(id, "승인")}>승인 받음</button>;
   return (
     <div className={`alert ${a.level}`}><span className="ic"></span><div className="body">

@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
-import { Raw } from "../components/ui.jsx";
+import { Raw, stLabel } from "../components/ui.jsx";
 import * as E from "../legacy/engine.js";
 
 // 업무 창 (오프라인판 editTask: openForm + 진행 기록)
@@ -102,7 +102,7 @@ function TaskForm({ id, preset }) {
     ...(id ? [] : [{ k: "_issue", l: "이슈로도 등록", t: "check" }]),
     { k: "title", l: "업무", t: "text", full: true, req: true, ph: "예: 협력사 자료 회신 확인" },
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
-    { k: "status", l: "상태", t: "select", opts: E.TASK_ST },
+    { k: "status", l: "상태", t: "select", opts: E.TASK_ST.map((s) => [s, stLabel(s)]) },
     ...(devHO ? [{ k: "_hoSt", l: `단계 · ${devHO.code}`, t: "select", opts: [...E.flowSteps().map((n) => [n, n]), ["보류", "보류"]] }] : []),
     ...(devHO ? [] : [{ k: "stage", l: "단계", t: "select", opts: [...E.flowSteps().slice(0, E.flowIdx("개발") + 1).map((n) => [n, n]), ["", "업무"]] }]),
     { k: "priority", l: "우선순위", t: "select", opts: E.PRI },

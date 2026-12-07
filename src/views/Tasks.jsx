@@ -1,6 +1,6 @@
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, TypeIcon, PriIcon, Raw, IconBtn } from "../components/ui.jsx";
+import { PageHead, TypeIcon, PriIcon, Raw, IconBtn, stLabel } from "../components/ui.jsx";
 
 // 오프라인판 renderTasks (업무 · 정기 업무). 업무 창·정기 업무 창·CSV 가져오기는 오프라인판 창 그대로
 export const tabs = ["tasks", "ho"];
@@ -65,7 +65,7 @@ function WorkStSel({ w }) {
     <>
       {E.isFutureTask(x) ? <span className="chip-ref" title="시작 전">예정 {E.shortD(x.start)}</span> : null}
       <select className="inline" value={x.status} onChange={(e) => E.setTask(x.id, "status", e.target.value)}>
-        {E.TASK_ST.map((s) => <option key={s}>{s}</option>)}
+        {E.TASK_ST.map((s) => <option key={s} value={s}>{stLabel(s)}</option>)}
       </select>
     </>
   );
@@ -128,7 +128,7 @@ function FlowBoard({ list, pid }) {
                   {pid ? null : <div className="small"><ProjTag id={x.projectId} /></div>}
                   <div className="tt"><TypeIcon kind={icon} /> <CodeTag c={w.code} /> {w.title}{" "}</div>
                   <div className="small muted">
-                    {w.st || ""}{w.who ? <>{" · "}<b>{w.who}</b></> : null}
+                    {stLabel(w.st || "")}{w.who ? <>{" · "}<b>{w.who}</b></> : null}
                     {w.due ? <>{" · "}<span className={late ? "text-[var(--danger)] font-bold" : ""}>{E.shortD(w.due)}</span></> : w.open ? <>{" · "}<span className="no-due">마감 없음</span></> : null}
                     {" "}
                   </div>
