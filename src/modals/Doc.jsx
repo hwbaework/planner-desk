@@ -23,12 +23,9 @@ function DocForm({ id, phaseId, status }) {
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
     { k: "phase", l: "단계", t: "select", opts: E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`]) },
     { k: "status", l: "상태", t: "select", opts: E.DOC_ST },
-    { k: "version", l: "버전", t: "text" },
     { k: "owner", l: "작성 담당", t: "text", v: id ? undefined : E.myName() },
     { k: "plan", l: "마감일", t: "date" },
-    { k: "requestedAt", l: "공유(검토요청)일", t: "date" },
-    { k: "approver", l: "승인자", t: "text", ph: "고객사 PM 등" },
-    { k: "approvedAt", l: "승인일", t: "date" },
+    // 버전은 칸 없이 "개정"을 누를 때 올라감. 공유(검토요청)일·승인일도 칸 없이 상태를 바꿀 때 자동으로 적힘 (검토중 → 공유일, 완료 → 승인일). 승인자는 메모에. 예전 값은 그대로
     { k: "path", l: "파일 위치 (경로 / 링크)", t: "text", full: true, ph: "\\\\server\\기획\\화면설계서_v1.2.pptx 또는 https://..." },
     { k: "memo", l: "메모", t: "textarea", side: true },
   ];
@@ -39,6 +36,7 @@ function DocForm({ id, phaseId, status }) {
     </>
   ) : null;
   const form = useForm(fields, d, (v) => {
+    v.requestedAt = d.requestedAt || ""; v.approvedAt = d.approvedAt || "";
     if (v.status === "검토중" && !v.requestedAt) v.requestedAt = E.today();
     if (v.status === "완료" && !v.approvedAt) v.approvedAt = E.today();
     if (id && d.status === "완료" && ["작성중", "미착수"].includes(v.status) && v.approvedAt === d.approvedAt) { v.approvedAt = ""; v.requestedAt = ""; }
