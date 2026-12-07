@@ -108,3 +108,11 @@
 #toast .toast-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--accent); }
 #toast.danger .toast-dot { background: var(--danger); }
 @keyframes toast-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* 산출물: 각 단계 표 맨 앞 "＋ 추가" */
+.doc-t th .doc-add { margin-left: 6px; padding: 1px 8px; font-weight: 500; }
+/* 산출물 표: 화면 폭에 맞춤(옆 스크롤 없음), 줄 끝 삭제 */
+.doc-t { min-width: 0; }
+.doc-t .wdate { width: 100%; min-width: 0; }
+.doc-t .doc-del { padding: 2px 5px; margin-left: 2px; }
+.doc-t .doc-del .ico { width: 14px; height: 14px; margin: 0; }
+.doc-t tr:not(:hover) .doc-del:not(.danger) { visibility: hidden; }

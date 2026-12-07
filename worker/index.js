@@ -14,8 +14,8 @@ const META = ["v", "updatedAt", "settings", "seq"];
 
 // ── 로그인 (사람별 이름 + 비밀번호) ──────────────────────────────
 //  - 관리자: 이름 칸을 비우거나 관리자 이름을 쓰고 관리자 비밀번호를 넣는다.
-//    이름·비밀번호는 인원 관리에서 바꿀 수 있다(admin 표). ADMIN_PASSWORD(`npx wrangler secret put ADMIN_PASSWORD`)는
-//    처음 비밀번호이자 잊었을 때 쓰는 예비 비밀번호로 늘 통한다.
+//    이름은 인원 관리에서 바꿀 수 있다(admin 표). 비밀번호는 화면에서 못 바꾸고 ADMIN_PASSWORD
+//    (`npx wrangler secret put ADMIN_PASSWORD`)로만 정한다. 예전에 화면에서 바꾼 비밀번호(admin 표)도 계속 통한다.
 //  - 인원: 관리자가 상단바 "접속 N명" → 인원 관리에서 이름·비밀번호를 만들어 준다 (members 표, 비밀번호는 해시로만 저장)
 //  맞으면 30일짜리 쿠키(세션 번호 + 서명)를 준다. 세션은 서버(sessions 표)에 남아서
 //  관리자가 막거나 지우거나 비밀번호를 바꾸면 그 사람 세션을 지우고 열린 창도 끊는다.
@@ -294,13 +294,13 @@ export class Desk extends DurableObject {
     const roleV = role === "view" ? "view" : "edit";
     const projV = Array.isArray(projects) ? JSON.stringify(projects.filter((x) => typeof x === "string")) : null;
     if (act === "admin") {
-      // 관리자 이름·비밀번호 바꾸기 (비밀번호 칸이 비면 그대로)
+      // 관리자 이름 바꾸기. 비밀번호는 화면에서 못 바꾼다(실수로 바꿔 못 들어오는 일 막기) — 바꿀 때는 ADMIN_PASSWORD 시크릿으로
       const nn = cleanName(newName);
       if (!nn) throw new Error("이름을 넣어 주세요");
       if ([...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nn)].length) throw new Error("인원 중에 같은 이름이 있습니다");
       const a = this.adminRow() || {};
       let salt = a.salt || null, hash = a.hash || null;
-      if (pw) { checkPw(pw); salt = newSalt(); hash = await pwHash(pw, salt); }
+      if (pw) throw new Error("관리자 비밀번호는 여기서 바꿀 수 없습니다");
       this.sql.exec("INSERT OR REPLACE INTO admin (k, name, salt, hash) VALUES (1, ?, ?, ?)", nn, salt, hash);
       this.sql.exec("UPDATE sessions SET uid = ? WHERE admin = 1", nn);
       return;

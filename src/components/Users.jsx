@@ -50,7 +50,7 @@ const randPw = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; return Array
 
 // 사람 추가·수정 칸: 이름 · 비밀번호 · 볼 수 있는 프로젝트(하나씩 고름. 새 프로젝트는 여기 체크해야 보임)
 function MemberForm({ init, projects, onSave, onCancel }) {
-  const isAdmin = !!init?.admin;   // 관리자는 이름·비밀번호만 (프로젝트는 늘 전부)
+  const isAdmin = !!init?.admin;   // 관리자는 이름만 (비밀번호는 화면에서 못 바꿈, 프로젝트는 늘 전부)
   const edit = !!init;
   const [v, setV] = useState(() => ({ name: init?.id || "", pw: "", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
@@ -62,13 +62,13 @@ function MemberForm({ init, projects, onSave, onCancel }) {
       {/* 한 줄: 이름 · 비밀번호(자동) · 취소 · 저장. 좁으면 아래로 넘어감 */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
         <div style={{ flex: "1 1 150px", minWidth: 0 }}><label>이름</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", e.target.value)} style={{ width: "100%" }} /></div>
-        <div style={{ flex: "1 1 190px", minWidth: 0 }}>
+        {isAdmin ? null : <div style={{ flex: "1 1 190px", minWidth: 0 }}>
           <label>{edit ? "새 비밀번호" : "비밀번호"}</label>
           <div style={{ display: "flex", gap: 6 }}>
             <input type="text" value={v.pw} onChange={(e) => set("pw", e.target.value)} style={{ flex: 1, minWidth: 0 }} autoComplete="off" placeholder={edit ? "안 바꾸면 비워 둠" : ""} />
             <button type="button" className="btn" style={{ flex: "none" }} onClick={() => set("pw", randPw())}>자동</button>
           </div>
-        </div>
+        </div>}
         <div style={{ display: "flex", gap: 6, flex: "none", marginLeft: "auto" }}>
           <button type="button" className="btn" onClick={onCancel}>취소</button>
           <button type="button" className="btn primary" onClick={() => onSave(v)}>{edit ? "저장" : "추가"}</button>
@@ -113,7 +113,7 @@ function UsersModal({ onCount }) {
   const projName = (ids) => (ids == null ? "모두" : ids.map((id) => S.projects.find((p) => p.id === id)?.name).filter(Boolean).join(", ") || "없음");
   const save = async (v, old) => {
     const body = old === "#admin"
-      ? { act: "admin", newName: v.name, pw: v.pw || undefined }
+      ? { act: "admin", newName: v.name }
       : old
       ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, projects: v.projects }
       : { act: "add", name: v.name, pw: v.pw, projects: v.projects };

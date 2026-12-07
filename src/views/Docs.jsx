@@ -59,6 +59,39 @@ function OwnerCell({ d }) {
 }
 
 // 오프라인판 reviseDoc: [개정] → 칸이 '개정 내용' 입력으로 바뀌고 Enter·바깥 클릭이면 applyRevise, Esc면 취소
+// 산출물 지우기: 두 번 눌러야 지워짐 (지운 것은 관리자 휴지통에)
+function DocDel({ d }) {
+  const [ask, setAsk] = useState(false);
+  const del = (e) => {
+    e.stopPropagation();
+    if (!ask) { setAsk(true); setTimeout(() => setAsk(false), 3000); return; }
+    E.S.docs = E.S.docs.filter((x) => x.id !== d.id); E.commit(); E.toast("삭제했어", true);
+  };
+  return <button className={`btn sm ghost doc-del${ask ? " danger" : ""}`} onClick={del} title="삭제">{ask ? "한 번 더" : <svg className="ico" viewBox="0 0 24 24"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg>}</button>;
+}
+
+// 방법론 산출물 목록 넣기: 빠진 것만 (같은 단계·같은 이름이 이미 있으면 건너뜀)
+function addTemplateDocs(pid) {
+  let n = 0;
+  E.PHASES.forEach((ph) => ph.docs.forEach((name, i) => {
+    if (E.S.docs.some((d) => d.projectId === pid && d.phase === ph.id && d.name === name)) return;
+    E.S.docs.push({ id: E.uid("d"), projectId: pid, phase: ph.id, name, status: "미착수", version: "v0.1", owner: "", plan: "", requestedAt: "", approvedAt: "", approver: "", path: "", memo: "", history: [], order: i });
+    n++;
+  }));
+  return n;
+}
+// 위쪽 버튼: 방법론 적용(빠진 것 채우기) · 초기화(이 프로젝트 산출물을 지우고 방법론 목록으로 다시, 두 번 눌러야 함)
+function DocTools({ pid }) {
+  const [ask, setAsk] = useState(false);
+  const apply = () => { const n = addTemplateDocs(pid); E.commit(); E.toast(n ? `방법론 산출물 ${n}개 넣었어` : "빠진 산출물 없음"); };
+  const reset = () => {
+    if (!ask) { setAsk(true); setTimeout(() => setAsk(false), 3000); return; }
+    setAsk(false);
+    E.S.docs = E.S.docs.filter((d) => d.projectId !== pid); addTemplateDocs(pid); E.commit(); E.toast("초기화했어", true);
+  };
+  return <><button className="btn" onClick={apply}>방법론 적용</button><button className={`btn${ask ? " danger" : ""}`} onClick={reset}>{ask ? "한 번 더 누르면 초기화" : "초기화"}</button></>;
+}
+
 function ReviseCell({ d }) {
   const [edit, setEdit] = useState(false);
   const fin = (save, inp) => {
@@ -72,7 +105,7 @@ function ReviseCell({ d }) {
         <input className="dbl-inp" style={{ minWidth: 200 }} placeholder="개정 내용" autoFocus
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { e.currentTarget.dataset.cancel = "1"; e.currentTarget.blur(); } }}
           onBlur={(e) => fin(e.currentTarget.dataset.cancel !== "1", e.currentTarget)} />
-      ) : <><button className="btn sm ghost" onClick={() => setEdit(true)} title="개정(버전업)">개정</button></>}
+      ) : <><button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setEdit(true); }} title="개정(버전업)">개정</button><DocDel d={d} /></>}
     </td>
   );
 }
@@ -150,7 +183,7 @@ export default function Docs() {
     <>
       <PageHead title="산출물 관리"
         
-        actions={S.docs.some((d) => d.projectId === pid) ? null : <button className="btn primary" onClick={() => { E.applyTemplate(E.proj(pid)); E.commit(); }}>방법론 템플릿 적용</button>} />
+        actions={<DocTools pid={pid} />} />
       {naN ? <div className="filters"><button className={`chip ${S.ui.showNA ? "active" : ""}`} onClick={() => { S.ui.showNA = S.ui.showNA ? 0 : 1; E.persistUI(); E.render(); }}>해당없음 {naN}개 {S.ui.showNA ? "숨기기" : "보기"}</button></div> : null}
       {E.PHASES.map((ph) => {
         const ds = S.docs.filter((d) => d.projectId === pid && d.phase === ph.id && (S.ui.showNA || d.status !== "해당없음")).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
@@ -164,8 +197,8 @@ export default function Docs() {
             </div>
             <div className="mx-body">
               <div className="tbl-wrap"><table className="t doc-t">
-                <colgroup><col style={{ width: 260 }} /><col style={{ width: 118 }} /><col style={{ width: 64 }} /><col style={{ width: 90 }} /><col style={{ width: 124 }} /><col style={{ width: 170 }} /><col style={{ width: 100 }} /><col style={{ width: 180 }} /><col style={{ width: 80 }} /></colgroup>
-                <thead><tr><th>산출물</th><th>상태</th><th>버전</th><th>담당</th><th>계획일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th><IconBtn icon="plus" title="이 단계에 산출물 추가" onClick={() => E.editDoc(null, ph.id)} /></th></tr></thead>
+                <colgroup><col /><col style={{ width: 92 }} /><col style={{ width: 50 }} /><col style={{ width: 76 }} /><col style={{ width: 118 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col style={{ width: 110 }} /><col style={{ width: 96 }} /></colgroup>
+                <thead><tr><th>산출물 <button className="btn sm ghost doc-add" onClick={() => E.editDoc(null, ph.id)}>＋ 추가</button></th><th>상태</th><th>버전</th><th>담당</th><th>계획일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th></th></tr></thead>
                 <tbody>
                   {ds.length ? ds.map((d) => <DocRow key={d.id} d={d} />) : <tr><td colSpan={9} className="empty">산출물 없음</td></tr>}
                 </tbody>
