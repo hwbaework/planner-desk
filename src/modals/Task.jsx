@@ -218,6 +218,12 @@ function TaskForm({ id, preset }) {
   );
 }
 
+// 기록 글자: 자동으로 남은 줄(상태·단계 변경)은 화면 이름으로 — 완료 → 완료(제출), 협의 → 협의(회의). 직접 쓴 기록은 그대로
+const AUTO_LOG = /\(으\)로( 되돌림.*)?$|^협의 결정 → 기획으로$/;
+const logText = (e) => (e.type === "status" || AUTO_LOG.test(e.text || "")
+  ? String(e.text || "").replace(/완료(?!\()/g, "완료(제출)").replace(/협의(?!\()/g, "협의(회의)")
+  : e.text);
+
 // 오프라인판 taskLogHtml + editTaskLog(그 자리에서 고치기)
 function TaskLog({ x, editing, setEditing, onDel, onSave }) {
   const l = [...(x.log || [])].sort((a, b) => (b.at + (b.ts || "")).localeCompare(a.at + (a.ts || "")));
@@ -231,7 +237,7 @@ function TaskLog({ x, editing, setEditing, onDel, onSave }) {
             <button className="ico-btn" onClick={() => setEditing(e.id)} title="수정" aria-label="수정" dangerouslySetInnerHTML={{ __html: E.ICO_EDIT }} />
             <button className="ico-btn del" onClick={() => onDel(e.id)} title="삭제" aria-label="삭제" dangerouslySetInnerHTML={{ __html: E.ICO_DEL }} />
           </span></div>
-        <div className="x">{e.text}</div>{e.link ? <div className="small">{lk(e.link)}</div> : null}
+        <div className="x">{logText(e)}</div>{e.link ? <div className="small">{lk(e.link)}</div> : null}
       </>}
     </li>
   ));
