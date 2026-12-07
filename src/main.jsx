@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import * as store from "./lib/store.js";
 import "./index.css";
+import "./lib/selectPop.js";
 
 // 확인 창(confirm): 앱 안 창처럼 확인 창이 안 뜨고 바로 '취소'가 되는 곳에서는
 // 알림으로 내용을 보여 주고, 5초 안에 같은 버튼을 한 번 더 누르면 '확인'으로 친다. 보통 브라우저는 그대로 확인 창.

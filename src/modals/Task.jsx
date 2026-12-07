@@ -190,7 +190,7 @@ function TaskForm({ id, preset }) {
     .concat(id && nextName ? [{ l: nextLabel, fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
 
   return (
-    <Modal title={id ? "업무·일정" : "업무·일정 추가"} wide side={!!id} buttons={buttons} bodyRef={bodyRef}>
+    <Modal title={id ? "업무·일정" : "업무·일정 추가"} wide buttons={buttons} bodyRef={bodyRef}>
       <div className={`form-split log-split three ${S.ui.logFold ? "folded" : ""}`} id="fForm">
         <div className="fs-main">
           <div className="form">{fields.filter((f) => !f.side).map((f) => form.cell(f))}</div>

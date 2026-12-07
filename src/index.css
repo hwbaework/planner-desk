@@ -276,3 +276,14 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
   body.side-fold .side-admin-h { display: none; }
 }
 @media print { .btn, .seg { display: none !important; } }
+
+/* Select 펼친 목록 (shadcn/ui SelectContent·SelectItem, src/lib/selectPop.js) */
+.sel-pop { position: fixed; z-index: 1000; max-height: 300px; overflow-y: auto; padding: 4px; min-width: 8rem; border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--panel); color: var(--text); box-shadow: var(--shadow-md); animation: sel-in .1s ease-out; }
+[data-theme="dark"] .sel-pop { background: #171717; }
+@keyframes sel-in { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: none; } }
+.sel-it { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 32px 6px 8px; border-radius: var(--r-sm); font-size: 14px; cursor: default; user-select: none; white-space: nowrap; }
+.sel-it.act { background: var(--accentw); }
+.sel-it.dis { opacity: .5; pointer-events: none; }
+.sel-ck { position: absolute; right: 8px; width: 16px; height: 16px; }
+.sel-lbl { padding: 6px 8px; font-size: 12px; color: var(--dim); }
