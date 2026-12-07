@@ -170,7 +170,7 @@ function UsersModal({ onCount }) {
                       : <span style={{ color: "var(--dim)" }}>{u.seen ? "나감" : "-"}</span>}</td>
                     <td style={{ whiteSpace: "nowrap" }}>{u.seen ? ago(u.seen) : ""}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }} onMouseLeave={() => setAsk(null)}>
-                      <button type="button" className="btn sm" onClick={() => setForm(u.id)}>수정</button>
+                      {u.admin ? null : <button type="button" className="btn sm" onClick={() => setForm(u.id)}>수정</button>}{/* 처음 관리자는 여기서 안 고침 (이름은 본인이 설정에서) */}
                       {!u.admin && !u.me && <>{" "}
                         {u.active
                           ? <button type="button" className="btn sm danger" onClick={() => twice("off:" + u.id, () => post({ act: "off", name: u.id }))}>{ask === "off:" + u.id ? "정말 추방?" : "추방"}</button>
