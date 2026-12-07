@@ -13,7 +13,7 @@ const GanttChart = lazy(() => import("./timeline/GanttChart.jsx"));
 const ui = (fn) => () => { fn(E.S.ui); E.persistUI(); E.render(); };
 
 function ProjTag({ id }) {
-  return <span className="ptag"><i style={{ background: E.projColor(id) }}></i>{E.projName(id)}</span>;
+  return <span className="ptag"><i style={{ background: E.projColor(id) }}>{E.projInitial(E.projName(id))}</i>{E.projName(id)}</span>;
 }
 
 // 볼 프로젝트 고르기 (key = tlProjs)

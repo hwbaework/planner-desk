@@ -7,7 +7,7 @@ import { PageHead, TypeIcon, Raw, IconBtn, stLabel, stageLabel, Avatar } from ".
 export const tabs = ["tasks", "ho"];
 
 // ── 오프라인판 도우미 → JSX ──
-const ProjTag = ({ id }) => <span className="ptag"><i style={{ background: E.projColor(id) }}></i>{E.projName(id)}</span>;
+const ProjTag = ({ id }) => <span className="ptag"><i style={{ background: E.projColor(id) }}>{E.projInitial(E.projName(id))}</i>{E.projName(id)}</span>;
 const CodeTag = ({ c }) => (c ? <span className="code-tag">{c}</span> : null);
 
 function FlowPipe({ i }) {

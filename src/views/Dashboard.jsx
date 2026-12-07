@@ -23,7 +23,7 @@ function openCal(i) {
 const selTab = (k) => E.selTab(k);
 
 function ProjTag({ id }) {
-  return <span className="ptag"><i style={{ background: E.projColor(id) }}></i>{E.projName(id)}</span>;
+  return <span className="ptag"><i style={{ background: E.projColor(id) }}>{E.projInitial(E.projName(id))}</i>{E.projName(id)}</span>;
 }
 
 export default function Dashboard() {
