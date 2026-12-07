@@ -120,9 +120,9 @@ const TC_TEMPLATES = [
   ["정상 처리", "올바른 값 입력 후 저장/조회/처리 실행", "처리 완료 안내 후 결과가 목록·상세에 반영된다"],
   ["권한·예외 상황", "권한 없는 사용자 접근, 데이터 없음, 네트워크 오류 상황 확인", "권한 안내 또는 빈 상태·오류 안내가 표시된다"],
 ];
-const CAL_KINDS = [["event", "일정"], ["task", "업무"], ["recur", "정기 업무"], ["doc", "산출물"]];
+const CAL_KINDS = [["task", "일정·업무"], ["recur", "정기 업무"], ["doc", "산출물"]];
 // 캘린더 화면: 일정 · 업무(개발로 넘어간 업무 포함) · 정기 업무 · 산출물
-const calViewKinds = () => { const k = S.ui.calKinds || {}; return { event: k.event, task: k.task, ho: k.task, recur: k.recur, doc: k.doc, data: 0, wbs: 0 }; };
+const calViewKinds = () => { const k = S.ui.calKinds || {}; return { event: k.task, task: k.task, ho: k.task, recur: k.recur, doc: k.doc, data: 0, wbs: 0 }; };
 const CAL_TAG = { event: "", task: "업무", data: "데이터", ho: "완료예정", doc: "산출물", recur: "정기", wbs: "WBS" };
 
 let S;                 // 전체 상태
@@ -493,8 +493,30 @@ function syncFuncTCs() {
   });
   S.tcs = S.tcs.filter((c) => !c.funcId || live.has(c.funcId) || (c.result !== "미수행" && (delete c.funcId, true)));
 }
+// 일정 = 업무: 따로 있던 일정을 업무로 합침 (캘린더·타임라인·D-day·알림이 모두 업무 하나를 봄)
+// 지난 일정은 완료로, 앞으로의 일정은 진행중으로. 일정으로 등록한 이슈(srcRef)도 업무로 옮김
+function syncEvents() {
+  if (!S.events.length) return false;
+  const t0 = today();
+  S.events.forEach((e) => {
+    const end = e.end && e.end > e.start ? e.end : e.start || "";
+    let t = S.tasks.find((x) => x.eventId === e.id || (e.taskId && x.id === e.taskId) || x.id === "t" + e.id);
+    if (!t) {
+      const past = !!end && end < t0;
+      t = { id: "t" + e.id, title: e.title || "일정", projectId: e.projectId, status: past ? "완료" : "진행중", priority: e.priority || "mid", stage: "", owner: e.owner || "",
+        start: e.start || "", due: end, memo: [e.location ? "장소: " + e.location : "", e.memo].filter(Boolean).join("\n"), createdAt: e.createdAt || new Date().toISOString() };
+      if (past) t.completedAt = end;
+      logTask(t, "status", `캘린더 일정(${e.type || "일정"})에서 옮김`);
+      S.tasks.push(t);
+    } else { if (!t.start) t.start = e.start || ""; if (!t.due) t.due = end; }
+    delete t.eventId;
+    S.risks.forEach((r) => { if (r.srcRef === "event:" + e.id) r.srcRef = "task:" + t.id; });
+  });
+  S.events = [];
+  return true;
+}
 function persist() {
-  syncFuncTCs(); syncCodes(); syncScreens();
+  syncEvents(); syncFuncTCs(); syncCodes(); syncScreens();
   S.updatedAt = new Date().toISOString();
   ["tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "notes"].forEach((k) => S[k].forEach((x) => { if (x.createdAt === undefined) x.createdAt = S.updatedAt; }));
   writeLocal(true);
@@ -928,7 +950,7 @@ function weekSummary(pid) {
   S.datas.filter(sc).forEach((d) => { if (d.status === "수신 완료" && d.log.some((e) => inW(e.at))) done++; if (d.log.some((e) => inW(e.at))) upd++; });
   S.tcs.filter(sc).forEach((c) => { if (c.result === "Pass" && inW(c.testedAt)) done++; if (inW(c.testedAt)) upd++; });
   ["tasks", "events", "datas", "tcs", "docs", "handoffs", "screens", "notes"].forEach((k) => S[k].filter(sc).forEach((x) => { if (inW(x.createdAt)) made++; }));
-  const due = calItems(addDays(t, 1), to7, pid, { event: 0, task: 1, data: 1, ho: 1, doc: 1, recur: 0, wbs: 0 }).filter((i) => !i.done).length;
+  const due = calItems(addDays(t, 1), to7, pid, { event: 0, task: 1, data: 1, ho: 1, doc: 1, recur: 0, wbs: 0 }).filter((i) => !i.done && !i.mid).length;
   return { done, upd, made, due };
 }
 // 상태 개요 도넛 (업무 상태 분포)
@@ -1128,11 +1150,11 @@ function boardAdd(col) {
 
 // ───────────── 만들기 (Jira '+ 만들기'처럼 어디서든) ─────────────
 const QUICK = [
-  ["task", "업무", "할 일·요청 건", () => editTask()],
-  ["event", "일정", "회의·출장·시연", () => editEvent(null, today())],
+  ["task", "업무·일정", "할 일·회의·출장", () => editTask()],
   ["risk", "이슈·리스크", "리스크·이슈·결정", () => editRisk()],
   ["req", "요구사항", "REQ 등록", () => editReq()],
   ["note", "메모·회의록", "양식 고르기", () => { selTab("notes"); newNote(); }],
+  ["proj", "프로젝트", "새 사업 등록", () => editProject()],
 ];
 function quickCreate() { if (window.__reactModals?.quickCreate) return window.__reactModals.quickCreate(...arguments);
   if (!activeProjects().length) { editProject(); return; }
@@ -1188,7 +1210,6 @@ function gSearchItems(q) {
   S.risks.filter(live).forEach((x) => hit(x.code, x.title, x.desc, x.plan, x.owner) && add("이슈·리스크", x.type === "이슈" ? "bug" : "data", x, `${x.code} ${x.title}`, `${x.type} · ${x.status}`, () => editRisk(x.id)));
   S.screens.filter(live).forEach((x) => hit(x.code, x.name, x.menu, x.memo) && add("화면", "doc", x, `${x.code} ${x.name}`, x.status, () => { selProject(x.projectId); selTab("screens"); editScreen(x.id); }));
   S.tcs.filter(live).forEach((x) => hit(x.code, x.scenario, x.steps, x.expected) && add("테스트 케이스", x.result === "Fail" ? "bug" : "tc", x, `${x.code} ${x.scenario}`, x.result, inProj(x, () => editTC(x.id))));
-  S.events.filter(live).forEach((x) => hit(x.title, x.location, x.memo) && add("일정", "event", x, x.title, `${x.type} · ${shortD(x.start)}`, () => editEvent(x.id)));
   S.notes.filter(live).forEach((x) => hit(x.title, x.content) && add("메모·회의록", "doc", x, x.title || "(제목 없음)", x.date || "", () => { S.ui.noteId = x.id; selProject(x.projectId); selTab("notes"); }));
   // 같은 그룹 안에서는 끝난 항목(완료·검수완료·승인·수신 완료·Pass)을 뒤로
   const order = [...new Set(out.map((r) => r.group))];
@@ -1475,6 +1496,9 @@ function tlSet(kind, id, field, val) {
 
 // ───────────── 캘린더 ─────────────
 // 기간 안의 표시 항목: 일정 · 업무 마감 · 개발 완료예정 · 산출물 계획 · 정기 업무 · WBS
+const calSpan = (t) => !!(t.start && t.due && t.start < t.due && calDays(t.start, t.due) <= 14);
+// 목록용: 여러 날에 걸쳐 보이는 업무는 한 줄만 (첫 날 기준)
+const calUniq = (a) => { const seen = new Set(); return a.filter((i) => { if (i.kind !== "task") return true; if (seen.has(i.id)) return false; seen.add(i.id); return true; }); };
 function calItems(from, to, pid, kinds = calViewKinds()) {
   const out = [], inR = (d) => d && d >= from && d <= to;
   const sc = (x) => (Array.isArray(pid) ? pid.includes(x.projectId) : pid ? x.projectId === pid : !proj(x.projectId)?.archived);
@@ -1485,8 +1509,12 @@ function calItems(from, to, pid, kinds = calViewKinds()) {
     for (let d = e.start > from ? e.start : from; d <= end && d <= to; d = addDays(d, 1)) add(d, "event", e.title, e, `editEvent('${e.id}')`, { sub: e.type });
   });
   if (kinds.data) S.datas.filter(sc).forEach((x) => { if (inR(x.dueDate) && x.status !== "보류") add(x.dueDate, "data", `${x.name}${x.org ? " · " + x.org : ""}`, x, `openData('${x.id}')`, { done: x.status === "수신 완료" }); });
-  if (kinds.task) S.tasks.filter(sc).forEach((t) => { if (kinds.event && t.eventId && S.events.some((e) => e.id === t.eventId)) return;   // 일정으로 이미 보임
-    if (inR(t.due)) add(t.due, "task", t.title, t, `editTask('${t.id}')`, { done: t.status === "완료" }); });
+  // 업무 = 일정: 짧은 기간(2주 이내)은 시작~마감 매일, 긴 업무는 마감일에만, 마감이 없으면 시작일에
+  if (kinds.task) S.tasks.filter(sc).forEach((t) => {
+    const ex = (d) => ({ done: t.status === "완료", mid: d !== (t.due || t.start) });
+    if (calSpan(t)) { for (let d = t.start > from ? t.start : from; d <= t.due && d <= to; d = addDays(d, 1)) add(d, "task", t.title, t, `editTask('${t.id}')`, ex(d)); }
+    else if (inR(t.due || t.start)) add(t.due || t.start, "task", t.title, t, `editTask('${t.id}')`, ex(t.due || t.start));
+  });
   if (kinds.ho) S.handoffs.filter(sc).forEach((h) => { if (inR(h.dueDate) && h.status !== "hold" && !(kinds.task && taskOfHO(h)?.due)) add(h.dueDate, "ho", `[${h.code}] ${h.title}`, h, `openHO('${h.id}')`, { done: ["done", "verified"].includes(h.status), icon: hoKind(h) }); });
   if (kinds.doc) S.docs.filter(sc).forEach((d) => { if (inR(d.plan) && d.status !== "해당없음") add(d.plan, "doc", d.name, d, `editDoc('${d.id}')`, { done: d.status === "완료" }); });
   if (kinds.recur) S.recurring.filter(sc).forEach((r) => recurDates(r, from, to).forEach((d) => add(d, "recur", r.title, r, `editRecur('${r.id}')`)));
@@ -1496,7 +1524,7 @@ function calItems(from, to, pid, kinds = calViewKinds()) {
   });
   // 지연: 날짜가 지났는데 아직 안 끝난 마감성 항목 (일정·WBS 시작은 제외)
   const t = today();
-  out.forEach((i) => (i.late = !i.done && i.date < t && i.kind !== "event" && i.kind !== "recur" && i.edge !== "start"));
+  out.forEach((i) => (i.late = !i.done && i.date < t && i.kind !== "event" && i.kind !== "recur" && i.edge !== "start" && !i.mid));
   const order = { event: 0, recur: 1, task: 2, data: 3, ho: 4, doc: 5, wbs: 6 };
   return out.sort((a, b) => a.date.localeCompare(b.date) || b.late - a.late || order[a.kind] - order[b.kind]);
 }
@@ -1587,7 +1615,12 @@ function calDrop(ev, to) {
   else if (kind === "wbs") {
     if (edge === "start" ? x.end && to > x.end : x.start && to < x.start) { toast("시작일이 종료일보다 늦을 수 없어"); return; }
     x[edge === "start" ? "start" : "end"] = to;
-  } else x[{ task: "due", data: "dueDate", ho: "dueDate", doc: "plan" }[kind]] = to;
+  } else if (kind === "task") {
+    // 기간으로 보이는 업무는 통째로, 아니면 마감일(없으면 시작일)만 옮김
+    if (calSpan(x)) { const n = calDays(from, to); x.start = addDays(x.start, n); x.due = addDays(x.due, n); }
+    else if (x.due) { x.due = to; if (x.start && x.start > to) x.start = to; }
+    else x.start = to;
+  } else x[{ data: "dueDate", ho: "dueDate", doc: "plan" }[kind]] = to;
   if ("updatedAt" in x || kind === "task") x.updatedAt = new Date().toISOString();
   S.ui.calSel = to; commit(); toast(`${shortD(to)}(으)로 옮겼어`);
 }
@@ -1611,7 +1644,7 @@ function editEvent(id, date) { if (window.__reactModals?.editEvent) return windo
     { k: "projectId", l: "프로젝트", t: "select", opts: activeProjects().map((p) => [p.id, p.name]) },
     { k: "type", l: "구분", t: "select", opts: EVENT_TYPES },
     { k: "start", l: "시작일", t: "date", req: true },
-    { k: "end", l: "종료일", t: "date", hint: "하루 일정이면 비워둬" },
+    { k: "end", l: "종료일", t: "date" },
     { k: "location", l: "장소", t: "text", full: true },
     { k: "memo", l: "메모 (시간·참석자·준비사항)", t: "textarea", side: true },
   ], e, (v) => {
@@ -4096,7 +4129,7 @@ function buildReport(pids, wk) {
     al.slice(0, 8).forEach((a) => L.push(`  - [${a.kind}] ${a.title} — ${a.desc}`));
     // 3. 차주 계획
     L.push(`3. 차주 계획 (${shortD(addDays(t, 1))} ~ ${shortD(nx)})${pFrom < t ? ` · 이번 주 남은 일정 ${shortD(addDays(pFrom, 1))}~ 포함` : ""}`);
-    const plan = calItems(addDays(pFrom, 1), nx, pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 1 }).filter((i) => !i.done);
+    const plan = calUniq(calItems(addDays(pFrom, 1), nx, pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 1 }).filter((i) => !i.done));
     const wbsRun = S.wbs.filter((w) => w.projectId === pid && wbsLeafProg(w).progress < 100 && w.start && w.end && w.start <= nx && w.end > t);
     if (!plan.length && !wbsRun.length) L.push(`  - (일정이 등록된 항목 없음 — 타임라인에서 날짜를 채워줘)`);
     plan.forEach((i) => L.push(`  - ${i.date <= t ? "(이번 주) " : ""}${shortD(i.date)} ${CAL_TAG[i.kind] ? "[" + CAL_TAG[i.kind] + "] " : "[" + (i.sub || "일정") + "] "}${i.title}`));
@@ -4311,7 +4344,7 @@ function reidPending() { const ps = S.projects.filter((p) => p._reid); if (!ps.l
 // ── 웹판 연결 ──
 S = desk.S;
 // 데이터를 받은 뒤 한 번: 오프라인판 부팅 때 하던 정리
-function boot() { syncFuncTCs(); syncCodes(); syncScreens(); reidPending(); lastTick = { date: today(), n: computeAlerts(null).length }; }
+function boot() { if (syncEvents()) persist(); syncFuncTCs(); syncCodes(); syncScreens(); reidPending(); lastTick = { date: today(), n: computeAlerts(null).length }; }
 let _booted = false;
 desk.onRemote((kind) => {
   if (!_booted || kind === "snapshot") { _booted = true; boot(); }
@@ -4814,4 +4847,4 @@ const _G = {
 };
 for (const k in _G) Object.defineProperty(window, k, { ..._G[k], configurable: true });
 
-export { setTopH, EMBEDDED_DATA, PRISTINE, EMBED_RE, STORE_KEY, ACT_DOCS, PHASES, DOC_ST, DOC_CLS, DOC_OLD, HO_ST, HO_CLS, EV_TYPES, EV_TO_ST, RESP_EV, MINE_EV, SCREEN_ST, SCREEN_ROW, SCREEN_CLS, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, TASK_VIA, taskViaHtml, TASK_CLS, PRI, EVENT_TYPES, DATA_ST, DATA_CLS, DATA_METHOD, DATA_CYCLE, DATA_LOG, REQ_ST, RISK_TYPE, RISK_ST, DEV_IMPACT, RISK_LV, devImpactBadge, LVL, LVL_N, REQ_CLS, REQ_KIND, TC_RES, TC_CLS, TC_TEMPLATES, CAL_KINDS, calViewKinds, CAL_TAG, S, fileHandle, fileTimer, lastFileSave, dirty, modalOnClose, TYPE_ICON, typeIcon, EPIC_COLORS, epicTag, epicsOf, workDone, workDoneAt, stageIcon, hoKind, priIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, openPath, ICO_LINK, ICO_FOLDER, download, badge, phase, phaseColor, emptyState, normalize, load, lastJson, undoStack, lastPushAt, lastCount, suppressUndo, snapshot, itemCount, writeLocal, undo, syncFuncTCs, persist, commit, buildHtml, idb, HANDLE_KEY, rememberHandle, restoreHandle, savedHandle, markFileSaved, writeToHandle, saveFile, updateSaveInd, toggleSide, updateSaveDir, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, projTag, activeProjects, inScope, ackDaysOf, hoStLabel, evLabel, lastEvent, isOpenHO, wbsDocs, docSource, wbsDocChips, wbsMakeDoc, applyTemplate, computeAlerts, currentPhase, docStats, render, renderBanner, useEmbedded, renderSide, NAV_SHORT, NAV_GROUPS, NAV_ALERT, renderTabs, selProject, selTab, goWork, goHome, persistUI, pageHead, needProject, renderDash, projDash, weekSummary, donut, statusOverview3, statusOverview, todayCard, missingDates, missingCard, alertRow, recentActivity, BOARDS, boardTitle, avatar, renderBoard, boardDrop, boardMove, boardAdd, QUICK, quickCreate, quickOpen, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, gSel, gList, gSearch, gKey, gOpen, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFoldBtn, tlFold, tlPids, tlFitPx, tlRange, tlRows, renderTimeline, tlSpan, tlMilestone, tlShift, tlAdd, tlDel, tlSet, calItems, projSet, toggleProjSet, projChips, calProjSet, ICO_PREV, ICO_NEXT, renderCal, calPill, itemList, upcomingList, calMove, calPick, CAL_SRC, calDrag, calDrop, calIssueBtn, calToIssue, editEvent, renderData, setData, dataFields, editData, openData, addDataLog, delDataLog, bulkData, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, hoFlow, flowAdvance, flowNextName, flowNextBtn, HO_SIMPLE, hoSimple, hoTcChip, taskOfHO, dataOfTask, flowPipe, flowOrigin, flowNextLabel, flowNext, setHOStep, hoBack, reqToDev, wbsReqCode, workAddIssue, workAddAs, adoptHO, flowToPlan, dataToPlan, flowToDev, dataWait, reqChips, WORK_KINDS, workItems, flowMove, flowDropBefore, boardSort, flowBoard, renderTasks, markDone, parseCsv, CSV_COLS, csvToTasks, decodeText, pickTaskCsv, importTaskCsv, logTask, tlExtra, setTask, editTask, taskLogHtml, ICO_EDIT, ICO_DEL, logObj, editTaskLog, saveTaskLog, addTaskLog, delTaskLog, memoScan, memoDated, removeLines, memoPick, splitAllMemos, splitMemoToLog, formSaveThen, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, renderHO, nextTaskCode, nextHOCode, syncScreens, syncCodes, codeTag, hoFields, editHO, openHO, addEvent, pushEvent, quickEvent, recomputeHOStatus, noteStatus, delEvent, setHOStatus, me, nudgeText, sendText, mailto, copyNudge, mailNudge, mailSend, DOC_COLS, docRow, setDocDate, renderDocs, renderDocsMatrix, docPathHtml, setDocStatus, reviseDoc, applyRevise, editDoc, exportDocsCsv, riskScore, riskLevel, nextRiskCode, renderRisks, setRisk, editRisk, riskBoard, riskTask, riskTaskState, riskTaskChip, riskToTask, riskTaskDone, syncReqSeq, nextReqCode, reqTrace, reqTasks, reqScreens, reqChip, renderReqs, setReqUnused, editReq, bulkReqs, exportReqCsv, renderScreens, relinkScreens, rowClick, dblEdit, setScreen, editScreen, bulkScreens, wbsCodeKey, wbsParentCode, FUNC_REVIEW, funcTC, funcPass, wbsFuncs, SCR_ST, SCR_PCT, wbsLeafProg, scrStSel, nextFuncCode, setFunc, delFunc, toggleFuncs, wbsTree, wbsSelectOpts, wbsScreenChips, wbsFoldKey, openFuncs, editFunc, addFuncRow, setFuncResult, placeFunc, docLinkCell, renderDocMap, renderFuncs, renderWBS, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsAddChild, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsAddCol, wbsRenameCol, wbsMoveCol, wbsDelCol, wbsFreeze, wbsTasksOf, wbsTaskBoard, wbsFold, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, wbsLinkDoc, normDate, tcStats, tcChip, nextTCCode, tcFilesOf, addTcFile, editTcFile, delTcFile, renderTC, tcResultChanged, setTC, editTC, tcDefect, tcDefectSend, genTCs, genReqTCs, bulkTC, exportTCCsv, renderNotes, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, findDate, noteActions, noteSuggestions, noteSections, noteToTasks, noteTasksHtml, delNote, editProject, applyNotLead, conceptHtml, lnRow, pyRow, pyRenum, pyAdd, pyAuto, dataInfo, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, memoSplit, setMemo, openModal, modalSnap, tryCloseModal, closeModal, closeModalInner, toggleLogPane, openForm, seedDemo, lastTick, tick, DATA_FILES, autoLoadDataFile, reidPending, boot };
+export { calUniq, setTopH, EMBEDDED_DATA, PRISTINE, EMBED_RE, STORE_KEY, ACT_DOCS, PHASES, DOC_ST, DOC_CLS, DOC_OLD, HO_ST, HO_CLS, EV_TYPES, EV_TO_ST, RESP_EV, MINE_EV, SCREEN_ST, SCREEN_ROW, SCREEN_CLS, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, TASK_VIA, taskViaHtml, TASK_CLS, PRI, EVENT_TYPES, DATA_ST, DATA_CLS, DATA_METHOD, DATA_CYCLE, DATA_LOG, REQ_ST, RISK_TYPE, RISK_ST, DEV_IMPACT, RISK_LV, devImpactBadge, LVL, LVL_N, REQ_CLS, REQ_KIND, TC_RES, TC_CLS, TC_TEMPLATES, CAL_KINDS, calViewKinds, CAL_TAG, S, fileHandle, fileTimer, lastFileSave, dirty, modalOnClose, TYPE_ICON, typeIcon, EPIC_COLORS, epicTag, epicsOf, workDone, workDoneAt, stageIcon, hoKind, priIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, openPath, ICO_LINK, ICO_FOLDER, download, badge, phase, phaseColor, emptyState, normalize, load, lastJson, undoStack, lastPushAt, lastCount, suppressUndo, snapshot, itemCount, writeLocal, undo, syncFuncTCs, persist, commit, buildHtml, idb, HANDLE_KEY, rememberHandle, restoreHandle, savedHandle, markFileSaved, writeToHandle, saveFile, updateSaveInd, toggleSide, updateSaveDir, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, projTag, activeProjects, inScope, ackDaysOf, hoStLabel, evLabel, lastEvent, isOpenHO, wbsDocs, docSource, wbsDocChips, wbsMakeDoc, applyTemplate, computeAlerts, currentPhase, docStats, render, renderBanner, useEmbedded, renderSide, NAV_SHORT, NAV_GROUPS, NAV_ALERT, renderTabs, selProject, selTab, goWork, goHome, persistUI, pageHead, needProject, renderDash, projDash, weekSummary, donut, statusOverview3, statusOverview, todayCard, missingDates, missingCard, alertRow, recentActivity, BOARDS, boardTitle, avatar, renderBoard, boardDrop, boardMove, boardAdd, QUICK, quickCreate, quickOpen, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, gSel, gList, gSearch, gKey, gOpen, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFoldBtn, tlFold, tlPids, tlFitPx, tlRange, tlRows, renderTimeline, tlSpan, tlMilestone, tlShift, tlAdd, tlDel, tlSet, calItems, projSet, toggleProjSet, projChips, calProjSet, ICO_PREV, ICO_NEXT, renderCal, calPill, itemList, upcomingList, calMove, calPick, CAL_SRC, calDrag, calDrop, calIssueBtn, calToIssue, editEvent, renderData, setData, dataFields, editData, openData, addDataLog, delDataLog, bulkData, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, hoFlow, flowAdvance, flowNextName, flowNextBtn, HO_SIMPLE, hoSimple, hoTcChip, taskOfHO, dataOfTask, flowPipe, flowOrigin, flowNextLabel, flowNext, setHOStep, hoBack, reqToDev, wbsReqCode, workAddIssue, workAddAs, adoptHO, flowToPlan, dataToPlan, flowToDev, dataWait, reqChips, WORK_KINDS, workItems, flowMove, flowDropBefore, boardSort, flowBoard, renderTasks, markDone, parseCsv, CSV_COLS, csvToTasks, decodeText, pickTaskCsv, importTaskCsv, logTask, tlExtra, setTask, editTask, taskLogHtml, ICO_EDIT, ICO_DEL, logObj, editTaskLog, saveTaskLog, addTaskLog, delTaskLog, memoScan, memoDated, removeLines, memoPick, splitAllMemos, splitMemoToLog, formSaveThen, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, renderHO, nextTaskCode, nextHOCode, syncScreens, syncCodes, codeTag, hoFields, editHO, openHO, addEvent, pushEvent, quickEvent, recomputeHOStatus, noteStatus, delEvent, setHOStatus, me, nudgeText, sendText, mailto, copyNudge, mailNudge, mailSend, DOC_COLS, docRow, setDocDate, renderDocs, renderDocsMatrix, docPathHtml, setDocStatus, reviseDoc, applyRevise, editDoc, exportDocsCsv, riskScore, riskLevel, nextRiskCode, renderRisks, setRisk, editRisk, riskBoard, riskTask, riskTaskState, riskTaskChip, riskToTask, riskTaskDone, syncReqSeq, nextReqCode, reqTrace, reqTasks, reqScreens, reqChip, renderReqs, setReqUnused, editReq, bulkReqs, exportReqCsv, renderScreens, relinkScreens, rowClick, dblEdit, setScreen, editScreen, bulkScreens, wbsCodeKey, wbsParentCode, FUNC_REVIEW, funcTC, funcPass, wbsFuncs, SCR_ST, SCR_PCT, wbsLeafProg, scrStSel, nextFuncCode, setFunc, delFunc, toggleFuncs, wbsTree, wbsSelectOpts, wbsScreenChips, wbsFoldKey, openFuncs, editFunc, addFuncRow, setFuncResult, placeFunc, docLinkCell, renderDocMap, renderFuncs, renderWBS, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsAddChild, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsAddCol, wbsRenameCol, wbsMoveCol, wbsDelCol, wbsFreeze, wbsTasksOf, wbsTaskBoard, wbsFold, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, wbsLinkDoc, normDate, tcStats, tcChip, nextTCCode, tcFilesOf, addTcFile, editTcFile, delTcFile, renderTC, tcResultChanged, setTC, editTC, tcDefect, tcDefectSend, genTCs, genReqTCs, bulkTC, exportTCCsv, renderNotes, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, findDate, noteActions, noteSuggestions, noteSections, noteToTasks, noteTasksHtml, delNote, editProject, applyNotLead, conceptHtml, lnRow, pyRow, pyRenum, pyAdd, pyAuto, dataInfo, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, memoSplit, setMemo, openModal, modalSnap, tryCloseModal, closeModal, closeModalInner, toggleLogPane, openForm, seedDemo, lastTick, tick, DATA_FILES, autoLoadDataFile, reidPending, boot };

@@ -5,9 +5,8 @@ import { PageHead, TypeIcon, Raw } from "../components/ui.jsx";
 export const tabs = ["cal"];
 
 // calItems 의 click 문자열(editEvent('id') 등)과 같은 함수
-// 일정 중 업무와 묶인 것은 업무 창으로 (같은 창), 예전에 만든 묶이지 않은 일정만 일정 창
-const openEvent = (id) => { const t = E.S.tasks.find((x) => x.eventId === id); return t ? E.editTask(t.id) : E.editEvent(id); };
-const OPEN = { event: openEvent, data: E.openData, task: E.editTask, ho: E.openHO, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS };
+// 일정은 모두 업무로 합쳐져서(engine syncEvents) 캘린더의 일정 = 업무 창
+const OPEN = { event: E.editEvent, data: E.openData, task: E.editTask, ho: E.openHO, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS };
 const openItem = (i) => OPEN[i.kind](i.id);
 
 const rerender = () => { E.persistUI(); E.render(); };
@@ -74,7 +73,7 @@ function ItemList({ items, showDate }) {
 
 function UpcomingList({ pid, n }) {
   const t = E.today();
-  const items = E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done).slice(0, 25);
+  const items = E.calUniq(E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).slice(0, 25);
   return <ItemList items={items} showDate />;
 }
 
@@ -91,7 +90,7 @@ export default function Calendar() {
   const t = E.today(), sel = S.ui.calSel || t;
   // 캘린더에서 추가 = 업무 추가 (업무 창 그대로, 그 날짜가 시작일·마감일로)
   const addOn = (d) => E.editTask(null, { start: d, due: d });
-  const monthItems = E.calItems(`${ym}-01`, E.fmtD(new Date(y, m, 0)), pid);
+  const monthItems = E.calUniq(E.calItems(`${ym}-01`, E.fmtD(new Date(y, m, 0)), pid));
   const selItems = E.calItems(sel, sel, pid);
   const days = Array.from({ length: rows * 7 }, (_, n) => E.addDays(start, n));
 

@@ -31,7 +31,7 @@ function RecurForm({ id }) {
     { k: "freq", l: "주기", t: "select", opts: [["weekly", "매주"], ["monthly", "매월"]] },
     { k: "wday", l: "요일", t: "select", opts: [..."일월화수목금토"].map((d, i) => [String(i), d + "요일"]), show: ["freq", "weekly"] },
     { k: "mday", l: "매월 며칠", t: "number", show: ["freq", "monthly"] },
-    { k: "nextDue", l: "다음 예정일", t: "date", hint: "비우면 주기로 자동 계산" },
+    { k: "nextDue", l: "다음 예정일", t: "date" },
     { k: "recipient", l: "수신 / 보고 대상", t: "text" },
     { k: "path", l: "파일 경로", t: "text", full: true },
     { k: "memo", l: "메모", t: "textarea", side: true },

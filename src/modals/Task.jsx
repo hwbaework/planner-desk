@@ -109,8 +109,8 @@ function TaskForm({ id, preset }) {
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: [["", "-"], ...E.wbsSelectOpts(x.projectId)] },
     { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장" },
     { k: "start", l: "시작일", t: "date" },
-    { k: "due", l: "마감일", t: "date", hint: "캘린더에 표시됨" },
-    { k: "link", l: "링크 (메일·문서·폴더)", t: "text", full: true, ph: "메일 제목·주소, https://..., \\\\server\\폴더 — 붙여넣기", hint: "어디서 온 일인지 근거. 목록에서 눌러 열거나 복사" },
+    { k: "due", l: "마감일", t: "date" },
+    { k: "link", l: "링크 (메일·문서·폴더)", t: "text", full: true, ph: "메일 제목·주소, https://..., \\\\server\\폴더 — 붙여넣기" },
     // 구분이 정기 업무일 때만
     ...(id ? [] : [{ k: "freq", l: "주기", t: "select", opts: [["weekly", "매주"], ["monthly", "매월"]], show: ["kind", "recur"] },
       { k: "wday", l: "요일", t: "select", opts: [..."일월화수목금토"].map((d, i) => [String(i), d + "요일"]), v: "3", show: ["kind", "recur", "freq", "weekly"] },
@@ -154,9 +154,6 @@ function TaskForm({ id, preset }) {
       Object.assign(x, v); E.markDone(x, prev); if (prev !== x.status) E.logTask(x, "status", `${prev} → ${x.status}`); if (pend) E.logTask(x, "comment", pend, tlAt || E.today(), tlExtra());
     } else { const n = Object.assign({ id: E.uid("t") }, v); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, tlAt || E.today(), tlExtra()); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
-    // 캘린더 일정에서 온 업무: 제목·프로젝트·날짜를 일정에도 맞춤
-    const ev = id && x.eventId && S.events.find((e) => e.id === x.eventId);
-    if (ev) { const st = x.start || x.due || ev.start; Object.assign(ev, { title: x.title, projectId: x.projectId, priority: x.priority, owner: x.owner || "", start: st, end: x.due && x.due > st ? x.due : "" }); }
     E.commit();
   };
   const save = () => form.submit(onSave);
@@ -183,11 +180,11 @@ function TaskForm({ id, preset }) {
   // 다음 단계 버튼: 어디로 넘어가는지 풀어서 ("기획 →" 만으론 뭔지 모름)
   const nextName = id ? E.flowNextName("task", x) : "";
   const nextLabel = !nextName ? "완료됨" : nextName === "개발" ? "다음 단계: 개발로 전달 →" : nextName === "완료" ? "완료(제출) 처리 →" : `다음 단계: ${stageLabel(nextName)} →`;
-  const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm(x.eventId ? "업무를 삭제할까? (캘린더 일정도 같이)" : "업무를 삭제할까?")) { S.tasks = S.tasks.filter((t) => t.id !== id); if (x.eventId) S.events = S.events.filter((e) => e.id !== x.eventId); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
+  const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("업무를 삭제할까?")) { S.tasks = S.tasks.filter((t) => t.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }]);
 
   return (
-    <Modal title={id ? "업무" : "업무 추가"} wide buttons={buttons} bodyRef={bodyRef}>
+    <Modal title={id ? "업무·일정" : "업무·일정 추가"} wide buttons={buttons} bodyRef={bodyRef}>
       <div className={`form-split log-split three ${S.ui.logFold ? "folded" : ""}`} id="fForm">
         <div className="fs-main">
           <div className="form">{fields.filter((f) => !f.side).map((f) => form.cell(f))}</div>

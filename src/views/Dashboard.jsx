@@ -146,7 +146,7 @@ function TodayCard({ pid, alerts }) {
   const t = E.today();
   const overdue = alerts.filter((a) => OVERDUE_KINDS.includes(a.kind));
   const todays = E.calItems(t, t, pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 1 }).filter((i) => !i.done);
-  const week = E.calItems(E.addDays(t, 1), E.addDays(t, 7), pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done);
+  const week = E.calUniq(E.calItems(E.addDays(t, 1), E.addDays(t, 7), pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done));
   const m = E.missingDates(pid), miss = m.task.length + m.wbs.length + m.doc.length;
   const al = (a, k) => {
     const [type, id] = a.ref;
@@ -282,7 +282,7 @@ function StatusOverview({ pid }) {
 // 오프라인판 upcomingList → itemList(…, true)
 function UpcomingList({ pid, n }) {
   const t = E.today();
-  const items = E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done).slice(0, 25);
+  const items = E.calUniq(E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).slice(0, 25);
   if (!items.length) return <div className="empty">일정 없음</div>;
   return items.map((i, k) => (
     <div key={k} className="alert cursor-pointer" onClick={() => openCal(i)}><span className="ic" style={{ background: E.projColor(i.pid) }}></span><div className="body">
