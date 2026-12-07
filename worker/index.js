@@ -217,7 +217,7 @@ export class Desk extends DurableObject {
   //  가져오기(전체 바꾸기)만 관리자 또는 전체를 보는 사람만 — 못 보는 프로젝트까지 지워지기 때문.
   //  (role "view" = 보기만, projects null = 전부: 지금 화면에선 안 쓰지만 서버는 지원)
   access(me) {
-    if (!me || me.admin) return { key: "*", admin: true, all: true, edit: true };
+    if (!me || me.admin) return { key: "*", admin: true, all: true, edit: true, uid: me?.uid };
     const m = [...this.sql.exec("SELECT role, projects, active FROM members WHERE name = ?", me.uid)][0];
     if (!m || !m.active) return { key: "x", all: false, edit: false, set: new Set() };
     const list = m.projects ? JSON.parse(m.projects) : null;
@@ -289,7 +289,7 @@ export class Desk extends DurableObject {
     }
   }
   // 관리자 화면에서 바꾸기. 틀리면 오류 문구를 던짐
-  async memberEdit({ act, name, newName, pw, role, projects }) {
+  async memberEdit({ act, name, newName, pw, role, projects }, me = {}) {
     name = cleanName(name);
     const m = [...this.sql.exec("SELECT name FROM members WHERE name = ?", name)][0];
     const checkName = (n) => {
@@ -297,7 +297,7 @@ export class Desk extends DurableObject {
       if (n === this.adminName()) throw new Error("관리자 이름은 쓸 수 없습니다");
     };
     const checkPw = (p) => { if (String(p || "").length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요"); };
-    const roleV = role === "view" ? "view" : "edit";
+    const roleV = role === "admin" ? "admin" : role === "view" ? "view" : "edit";   // admin = 관리자 역할(인원 관리·휴지통·모든 프로젝트)
     const projV = Array.isArray(projects) ? JSON.stringify(projects.filter((x) => typeof x === "string")) : null;
     if (act === "admin") {
       // 관리자 이름 바꾸기. 비밀번호는 화면에서 못 바꾼다(실수로 바꿔 못 들어오는 일 막기) — 바꿀 때는 ADMIN_PASSWORD 시크릿으로
@@ -323,7 +323,9 @@ export class Desk extends DurableObject {
       const nn = cleanName(newName ?? name);
       checkName(nn);
       if (nn !== name && [...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nn)].length) throw new Error("이미 있는 이름입니다");
-      if (role !== undefined || projects !== undefined) this.sql.exec("UPDATE members SET role = ?, projects = ? WHERE name = ?", roleV, projV, name);
+      if (name === me.uid && role !== undefined && roleV !== "admin") throw new Error("내 관리자 역할은 내가 풀 수 없습니다");
+      if (role !== undefined) this.sql.exec("UPDATE members SET role = ? WHERE name = ?", roleV, name);
+      if (projects !== undefined) this.sql.exec("UPDATE members SET projects = ? WHERE name = ?", projV, name);
       if (pw) {
         checkPw(pw);
         const salt = newSalt();
@@ -338,6 +340,7 @@ export class Desk extends DurableObject {
       this.resendTo(nn);
       return;
     }
+    if ((act === "off" || act === "del") && name === me.uid) throw new Error("나 자신은 막거나 지울 수 없습니다");
     if (act === "off") { this.sql.exec("UPDATE members SET active = 0 WHERE name = ?", name); this.endSessionsOf(name, true); return; }
     if (act === "on") { this.sql.exec("UPDATE members SET active = 1 WHERE name = ?", name); return; }
     if (act === "del") { this.sql.exec("DELETE FROM members WHERE name = ?", name); this.sql.exec("DELETE FROM fails WHERE key = ?", name); this.endSessionsOf(name, true); return; }
@@ -354,7 +357,9 @@ export class Desk extends DurableObject {
     const r = [...this.sql.exec("SELECT sid, uid, admin, exp, seen FROM sessions WHERE sid = ?", sid)][0];
     if (!r || r.exp < Date.now()) return null;
     if (Date.now() - r.seen > 60000) this.sql.exec("UPDATE sessions SET seen = ? WHERE sid = ?", Date.now(), sid);
-    return { sid: r.sid, uid: r.uid, admin: !!r.admin };
+    let admin = !!r.admin;
+    if (!admin) { const m = [...this.sql.exec("SELECT role, active FROM members WHERE name = ?", r.uid)][0]; admin = !!(m && m.active && m.role === "admin"); }
+    return { sid: r.sid, uid: r.uid, admin };
   }
   sessionEnd(sid) {
     this.sql.exec("DELETE FROM sessions WHERE sid = ?", sid);
@@ -391,7 +396,7 @@ export class Desk extends DurableObject {
       if (!me.admin) return json({ error: "관리자만 할 수 있습니다" }, 403);
       if (request.method === "POST") {
         const body = await request.json().catch(() => ({}));
-        try { await this.memberEdit(body); } catch (e) { return json({ error: e.message }, 400); }
+        try { await this.memberEdit(body, me); } catch (e) { return json({ error: e.message }, 400); }
       }
       return json(this.users(me));
     }

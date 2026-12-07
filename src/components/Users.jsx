@@ -58,11 +58,12 @@ export function AdminNav() {
 
 const randPw = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; return Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => c[b % c.length]).join(""); };
 
-// 사람 추가·수정 칸: 이름 · 비밀번호 · 볼 수 있는 프로젝트(하나씩 고름. 새 프로젝트는 여기 체크해야 보임)
+// 사람 추가·수정 칸: 이름 · 역할(일반/관리자) · 비밀번호 · 볼 수 있는 프로젝트(하나씩 고름. 새 프로젝트는 여기 체크해야 보임)
+// 관리자 역할 = 인원 관리·휴지통·모든 프로젝트. 처음 관리자(비밀번호만으로 들어오는 사람)는 역할을 못 바꿈
 function MemberForm({ init, projects, onSave, onCancel }) {
   const isAdmin = !!init?.admin;   // 관리자는 이름만 (비밀번호는 화면에서 못 바꿈, 프로젝트는 늘 전부)
   const edit = !!init;
-  const [v, setV] = useState(() => ({ name: init?.id || "", pw: "", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
+  const [v, setV] = useState(() => ({ name: init?.id || "", pw: "", role: init?.role === "admin" ? "admin" : "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const all = projects.length > 0 && projects.every((p) => v.projects.includes(p.id));
   const toggle = (id) => set("projects", v.projects.includes(id) ? v.projects.filter((x) => x !== id) : [...v.projects, id]);
@@ -72,6 +73,10 @@ function MemberForm({ init, projects, onSave, onCancel }) {
       {/* 한 줄: 이름 · 비밀번호(자동) · 취소 · 저장. 좁으면 아래로 넘어감 */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
         <div style={{ flex: "1 1 150px", minWidth: 0 }}><label>이름</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", e.target.value)} style={{ width: "100%" }} /></div>
+        {isAdmin ? null : <div style={{ flex: "0 0 110px" }}><label>역할</label>
+          <select value={v.role} onChange={(e) => set("role", e.target.value)} style={{ width: "100%" }}>
+            <option value="edit">일반</option><option value="admin">관리자</option>
+          </select></div>}
         {isAdmin ? null : <div style={{ flex: "1 1 190px", minWidth: 0 }}>
           <label>{edit ? "새 비밀번호" : "비밀번호"}</label>
           <div style={{ display: "flex", gap: 6 }}>
@@ -84,7 +89,7 @@ function MemberForm({ init, projects, onSave, onCancel }) {
           <button type="button" className="btn primary" onClick={() => onSave(v)}>{edit ? "저장" : "추가"}</button>
         </div>
       </div>
-      {!isAdmin && <div style={{ marginTop: 10 }}><label>볼 수 있는 프로젝트</label>
+      {!isAdmin && v.role !== "admin" && <div style={{ marginTop: 10 }}><label>볼 수 있는 프로젝트</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px" }}>
           <label style={{ ...chk, fontWeight: 600 }}>
             <input type="checkbox" checked={all} onChange={() => set("projects", all ? [] : projects.map((p) => p.id))} />모두
@@ -125,8 +130,8 @@ function UsersModal({ onCount }) {
     const body = old === "#admin"
       ? { act: "admin", newName: v.name }
       : old
-      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, projects: v.projects }
-      : { act: "add", name: v.name, pw: v.pw, projects: v.projects };
+      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, projects: v.projects }
+      : { act: "add", name: v.name, pw: v.pw, role: v.role, projects: v.projects };
     if (await post(body)) { setForm(null); if (!old) E.toast(`${v.name} 추가됨`); }
   };
   const users = d?.users || [];
@@ -143,15 +148,15 @@ function UsersModal({ onCount }) {
                   <tr key={u.id}><td colSpan={5} style={{ padding: "8px 0" }}><MemberForm init={u} projects={S.projects} onSave={(v) => save(v, u.admin ? "#admin" : u.id)} onCancel={() => setForm(null)} /></td></tr>
                 ) : (
                   <tr key={u.id}>
-                    <td style={{ whiteSpace: "nowrap" }}><Avatar name={u.id} withName />{u.admin ? <span className="muted small"> 관리자</span> : null}{u.me ? <span className="muted small"> · 나</span> : null}</td>
-                    <td style={{ whiteSpace: "normal", wordBreak: "keep-all" }}>{u.admin ? "모두" : projName(u.projects)}</td>
+                    <td style={{ whiteSpace: "nowrap" }}><Avatar name={u.id} withName />{u.admin || u.role === "admin" ? <span className="muted small"> 관리자</span> : null}{u.me ? <span className="muted small"> · 나</span> : null}</td>
+                    <td style={{ whiteSpace: "normal", wordBreak: "keep-all" }}>{u.admin || u.role === "admin" ? "모두" : projName(u.projects)}</td>
                     <td>{!u.active ? <span style={{ color: "var(--danger)" }}>막힘</span>
                       : u.windows ? <b style={{ color: "var(--accent)" }}>접속 중{u.windows > 1 ? ` · 창 ${u.windows}개` : ""}</b>
                       : <span style={{ color: "var(--dim)" }}>{u.seen ? "나감" : "-"}</span>}</td>
                     <td style={{ whiteSpace: "nowrap" }}>{u.seen ? ago(u.seen) : ""}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }} onMouseLeave={() => setAsk(null)}>
                       <button type="button" className="btn sm" onClick={() => setForm(u.id)}>수정</button>
-                      {!u.admin && <>{" "}
+                      {!u.admin && !u.me && <>{" "}
                         {u.active
                           ? <button type="button" className="btn sm danger" onClick={() => twice("off:" + u.id, () => post({ act: "off", name: u.id }))}>{ask === "off:" + u.id ? "정말 추방?" : "추방"}</button>
                           : <button type="button" className="btn sm" onClick={() => post({ act: "on", name: u.id })}>다시 허용</button>}{" "}
