@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { PageHead, Badge, TypeIcon, IconBtn } from "../components/ui.jsx";
@@ -85,7 +85,7 @@ export default function Dashboard() {
         {" "}<div className="card"><div className="card-h"><h3>확인 필요</h3><span className="sub">{alerts.length}건 · 노티가 안 온 건 / 내가 처리할 건</span></div>
           {" "}{alerts.length ? alerts.slice(0, 30).map((a, i) => <AlertRow key={i} a={a} />) : <div className="empty">지금은 확인할 게 없어</div>}</div>
         {" "}<div><div className="card"><div className="card-h"><h3>다가오는 일정</h3><span className="sub">오늘부터 14일</span><div className="actions"><IconBtn icon="calendar" title="캘린더 보기" onClick={() => selTab("cal")} /></div></div><UpcomingList pid={pid} n={14} /></div>
-          {" "}<div className="card"><div className="card-h"><h3>상태 개요</h3><span className="sub">업무 상태 · 항목 유형</span><div className="actions"><button className="btn sm" onClick={() => selTab("tasks")}>모든 업무 보기</button></div></div><div className="card-b"><StatusOverview pid={pid} /></div></div>
+          {" "}<div className="card"><div className="card-h"><h3>상태 개요</h3><span className="sub">업무 상태 · 항목 유형</span><div className="actions"><button className="btn sm" onClick={() => selTab("tasks")}>모든 업무 보기</button></div></div><div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview pid={pid} /></Suspense></div></div>
           {" "}<div className="card"><div className="card-h"><h3>최근 활동</h3></div><div className="card-b"><RecentActivity pid={pid} /></div></div></div>
         {" "}
       </div>
@@ -184,7 +184,7 @@ function ProjDash({ pid }) {
   const cnt = (l, f) => { const n = l.filter(f).length; return <span className={n === l.length && l.length ? "ok-t" : ""}>{n}/{l.length}</span>; };
   return (
     <>
-      <div className="card"><div className="card-h"><h3>상태 개요</h3></div><div className="card-b"><StatusOverview3 pid={pid} /></div></div>
+      <div className="card"><div className="card-h"><h3>상태 개요</h3></div><div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview3 pid={pid} /></Suspense></div></div>
       <div className="card mt-[14px]">
         <div className="card-h"><h3>메뉴별 화면</h3><span className="sub">{all.length}개 화면</span><div className="actions"><button className="btn sm" onClick={() => selTab("timeline")}>타임라인</button></div></div>
         {" "}<div className="tbl-wrap"><table className="t"><thead><tr><th className="w-[1%]">ID</th><th>메뉴</th><th className="w-[30%]">진척</th><th className="nowrap w-[1%]">화면설계 확정</th><th className="nowrap w-[1%]">기능정의서</th><th className="nowrap w-[1%]">테스트 케이스</th></tr></thead><tbody>
@@ -234,22 +234,9 @@ function ProjTable() {
 }
 
 // 상태 개요 도넛 (업무 상태 분포)
-// 상태 색 (모든 상태 개요가 같은 색을 씀)
-const ST_COLOR = { 진행: "#3b82f6", 대기: "#f59e0b", 예정: "#a3adbd", 완료: "#10b981", 오픈: "#ef4444", 미착수: "#a3adbd", 작성중: "#3b82f6", 검토중: "#f59e0b" };
-
-// 상태 한 묶음: 남은 수(크게) · 완료율 · 한 줄 막대 · 상태별 수. 누르면 그 화면으로
-function StatBlock({ title, parts, onOpen }) {
-  const total = parts.reduce((x, p) => x + p[1], 0), done = parts.find(([l]) => l === "완료")?.[1] || 0;
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  return (
-    <div className="sb" onClick={onOpen}>
-      <div className="sb-h"><span>{title}</span><span className="sb-pct">완료 {pct}%</span></div>
-      <div className="sb-n">{total - done}<span>남음 / {total}</span></div>
-      <div className="sb-bar">{total ? parts.filter((p) => p[1]).map(([l, v]) => <i key={l} style={{ flex: v, background: ST_COLOR[l] }} title={`${l} ${v}`}></i>) : <i style={{ flex: 1 }}></i>}</div>
-      <div className="sb-leg">{parts.map(([l, v]) => <span key={l} className={v ? "" : "zero"}><i style={{ background: ST_COLOR[l] }}></i>{l}<b>{v}</b></span>)}</div>
-    </div>
-  );
-}
+const charts = import("./dashboard/StatusCharts.jsx");
+const StatDonut = lazy(() => charts.then((m) => ({ default: m.StatDonut })));
+const TypeBars = lazy(() => charts.then((m) => ({ default: m.TypeBars })));
 
 // 업무 상태 나누기 (진행·대기·예정·완료)
 const taskParts = (ts) => [["진행", ts.filter((x) => x.status === "진행중" && !E.isFutureTask(x)).length], ["대기", ts.filter((x) => x.status === "대기").length],
@@ -263,9 +250,9 @@ function StatusOverview3({ pid }) {
   const by = (l, k, f = (x) => x.status === k) => [k, l.filter(f).length];
   return (
     <div className="sb-wrap">
-      <StatBlock title="업무" parts={taskParts(mine(S.tasks))} onOpen={() => selTab("tasks")} />
-      <StatBlock title="이슈 · 리스크" parts={[by(rs, "오픈", (x) => (x.status || "오픈") === "오픈"), by(rs, "진행"), by(rs, "완료")]} onOpen={() => selTab("risks")} />
-      <StatBlock title="산출물" parts={E.DOC_ST.filter((k) => k !== "해당없음").map((k) => by(ds, k))} onOpen={() => selTab("docs")} />
+      <StatDonut title="업무" parts={taskParts(mine(S.tasks))} onOpen={() => selTab("tasks")} />
+      <StatDonut title="이슈 · 리스크" parts={[by(rs, "오픈", (x) => (x.status || "오픈") === "오픈"), by(rs, "진행"), by(rs, "완료")]} onOpen={() => selTab("risks")} />
+      <StatDonut title="산출물" parts={E.DOC_ST.filter((k) => k !== "해당없음").map((k) => by(ds, k))} onOpen={() => selTab("docs")} />
     </div>
   );
 }
@@ -277,8 +264,8 @@ function StatusOverview({ pid }) {
     ["bug", "이슈", S.risks.filter(sc).length, "risks"], ["wbs", "화면", S.screens.filter(sc).length, "screens"]];
   return (
     <div className="sb-wrap">
-      <StatBlock title="업무" parts={taskParts(S.tasks.filter(sc))} onOpen={() => selTab("tasks")} />
-      <div className="sb-types">{types.map(([k, l, n, tab]) => <span key={k} className="sb-type" onClick={() => selTab(tab)}><TypeIcon kind={k} />{l}<b>{n}</b></span>)}</div>
+      <StatDonut title="업무" parts={taskParts(S.tasks.filter(sc))} onOpen={() => selTab("tasks")} />
+      <TypeBars items={types} onOpen={selTab} />
     </div>
   );
 }

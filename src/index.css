@@ -92,23 +92,8 @@
 .tabs .crumb.home:hover { text-decoration: none; }
 .tabs .ico.sep { width: 13px; height: 13px; margin: 0; color: var(--faint); }
 
-/* 상태 개요: 남은 수 · 완료율 · 한 줄 막대 · 상태별 수 */
-.sb-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.sb { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
-.sb:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 4px 14px rgba(15,23,42,.06); }
-.sb-h { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; color: var(--dim); }
-.sb-pct { font-size: 11.5px; font-weight: 600; color: #047857; background: #ecfdf5; padding: 2px 8px; border-radius: 999px; }
-.sb-n { margin: 6px 0 10px; font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1; color: var(--text); }
-.sb-n span { margin-left: 6px; font-size: 12.5px; font-weight: 500; color: var(--faint); letter-spacing: 0; }
-.sb-bar { display: flex; gap: 3px; height: 8px; border-radius: 999px; overflow: hidden; background: var(--sub); }
-.sb-bar i { display: block; min-width: 4px; }
-.sb-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 12px; color: var(--dim); }
-.sb-leg span { display: inline-flex; align-items: center; gap: 5px; }
-.sb-leg span.zero { color: var(--faint); }
-.sb-leg i { width: 8px; height: 8px; border-radius: 50%; }
-.sb-leg b { color: var(--text); font-weight: 600; }
-.sb-leg .zero b { color: var(--faint); font-weight: 500; }
-.sb-types { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; }
-.sb-type { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--dim); cursor: pointer; }
-.sb-type:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.sb-type b { color: var(--text); font-size: 15px; }
+/* 시스템 접속 입력 줄: 한 줄에 이름 · 주소 · 아이디 · 비밀번호 · 삭제 */
+.ln-row { grid-template-columns: 1fr 1.6fr 1fr 1fr 28px; align-items: center; margin-bottom: 6px; padding-bottom: 0; border-bottom: 0; }
+.ln-row .ln-n { grid-column: 1; grid-row: 1; } .ln-row .ln-u { grid-column: 2; grid-row: 1; }
+.ln-row .ln-id { grid-column: 3; grid-row: 1; } .ln-row .ln-pw { grid-column: 4; grid-row: 1; }
+.ln-row .ico-btn { grid-column: 5; grid-row: 1; }

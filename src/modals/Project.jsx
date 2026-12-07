@@ -66,6 +66,8 @@ export default function ProjectModal({ args: [id] }) {
     { k: ["start", "end"], l: "기간", t: "period" },
     { k: "color", l: "색상", t: "select", opts: E.PROJ_COLORS.map((c, i) => [c, COLOR_NAMES[i]]), v: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] },
     ...(id ? [{ k: "archived", l: "보관 (종료된 프로젝트)", t: "check" }] : []),
+    // 차년도: 쓰는 사람만. 비어 있으면 버튼 하나 (사업 기간이 있으면 그 기간을 해마다 나눠 채움)
+    !years.length ? { k: "_py", l: "", t: "raw", full: true, html: <button type="button" className="btn sm ghost" onClick={() => (form.vals.start && form.vals.end ? pyAuto() : pyAdd())}>＋ 차년도로 나누기</button> } :
     { k: "_py", l: "차년도 기간", t: "raw", full: true,
       html: (
         <div id="pyList">
@@ -82,7 +84,9 @@ export default function ProjectModal({ args: [id] }) {
       ),
       btn: <span className="raw-btns"><button className="btn sm ghost" onClick={pyAdd}>＋ 추가</button><button className="btn sm ghost" onClick={pyAuto}>기간으로 채우기</button></span> },
     { k: "memo", l: "메모", t: "textarea", full: true, fold: true },
-    { k: "_ln", l: "시스템 접속", t: "raw", side: true,
+    // 시스템 접속: 쓰는 사람만. 비어 있으면 버튼 하나, 한 줄에 이름·주소·아이디·비밀번호
+    !links.length ? { k: "_ln", l: "", t: "raw", full: true, html: <button type="button" className="btn sm ghost" onClick={() => setLinks((ls) => [...ls, row({ name: "", url: "", user: "", pass: "", memo: "" })])}>＋ 시스템 접속</button> } :
+    { k: "_ln", l: "시스템 접속", t: "raw", full: true,
       html: (
         <div id="lnList">
           {links.map((l) => (
