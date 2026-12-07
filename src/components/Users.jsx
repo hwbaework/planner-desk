@@ -16,7 +16,7 @@ export function Account() {
   if (!me || !me.id) return null;
   return (
     <>
-      <span className="me-name" title={me.admin ? "관리자" : "일반"}><Icon n="user" />{me.name || me.id}</span>
+      <span className="me-name" title={me.name || me.id}><Avatar name={me.name || me.id} size={26} /></span>
       <button className="btn ghost icon" title="로그아웃" onClick={() => (location.href = "/__logout")}>
         <Icon n="logout" />
       </button>

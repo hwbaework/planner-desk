@@ -102,8 +102,7 @@
 /* 사람 표시 (Avatar) */
 .avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; font-weight: 600; letter-spacing: -.02em; line-height: 1; vertical-align: middle; user-select: none; }
 .avatar-n { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.me-name { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--text); padding: 0 4px; }
-.me-name svg { width: 16px; height: 16px; margin: 0; color: var(--dim); }
+.me-name { display: inline-flex; }
 
 /* 알림 (Sonner 모양): 오른쪽 아래 흰 카드 */
 #toast { left: auto; right: 20px; bottom: 20px; transform: none; align-items: center; gap: 10px; min-width: 280px; max-width: 420px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font-size: 13px; box-shadow: 0 10px 30px rgba(15,23,42,.14); animation: toast-in .18s ease-out; }
