@@ -90,7 +90,6 @@ function SettingsForm({ admin, name, id }) {
     { k: "who", l: "이름", t: "raw", html: <MyName name={name} /> },
     { k: "id", l: "아이디", t: "html", html: <span className="me-info">{id}</span> },
     { k: "role", l: "역할", t: "html", html: <span className="me-info">{admin ? "관리자" : "일반"}</span> },
-    { k: "reportWeek", l: "한 주의 기준 (주간보고)", t: "select", opts: E.REPORT_WEEKS },
     { k: "fontScale", l: "글자 크기", t: "select", opts: [["1", "보통"], ["1.1", "크게"], ["1.2", "아주 크게"]] },
     { k: "theme", l: "화면 테마", t: "select", opts: [["light", "화이트"], ["dark", "다크"]] },
     { k: "desktopNotify", l: "알림", t: "select", opts: [["off", "끄기"], ["on", "켜기"]] },

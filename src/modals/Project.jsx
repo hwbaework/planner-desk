@@ -46,6 +46,8 @@ export default function ProjectModal({ args: [id] }) {
     { k: "devLead", l: "개발업체", t: "text" },
     { k: "idPrefix", l: "ID 키", t: "text", ph: "KAN" },
     { k: ["start", "end"], l: "기간", t: "period" },
+    // 한 주의 기준(주간보고)은 프로젝트마다. 정보 창에서만 (추가 창은 칸을 늘리지 않음)
+    id ? { k: "reportWeek", l: "주간보고 기준", t: "select", opts: E.REPORT_WEEKS, v: E.weekBasis(id) } : null,
     // 시스템 접속: 쓰는 사람만. 비어 있으면 버튼 하나, 한 줄에 이름·주소·아이디·비밀번호
     !id ? null : !links.length ? { k: "_ln", l: "", t: "raw", full: true, html: <button type="button" className="btn sm ghost" onClick={() => setLinks((ls) => [...ls, row({ name: "", url: "", user: "", pass: "", memo: "" })])}><Icon n="add" />시스템 접속</button> } :
     { k: "_ln", l: "시스템 접속", t: "raw", full: true,

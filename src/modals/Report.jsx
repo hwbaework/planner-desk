@@ -10,8 +10,8 @@ export const opens = ["openReport"];
 export const samples = () => [["openReport"], ["openReport", -1], ["openReport", 1]];
 
 // 보고 주의 날짜 (engine.buildReport 와 같은 기준: 설정 > 주간보고 기간)
-function weekRange(wk) {
-  const to = E.reportWeekEnd(E.addDays(E.today(), 7 * wk));
+function weekRange(wk, sc) {
+  const to = E.reportWeekEnd(E.addDays(E.today(), 7 * wk), sc);
   return [E.addDays(to, -6), to];
 }
 // 고친 주간보고 글은 쓰는 대로 범위·주 끝 날짜별로 저장 (settings.reportTexts, 최근 20개). 저장 버튼 없음
@@ -27,9 +27,9 @@ const weekName = (wk) => (wk === 0 ? "이번 주" : wk === -1 ? "지난 주" : w
 
 export default function ReportModal({ args: [wk = 0] }) {
   const { S } = useStore();
-  const [from, to] = weekRange(wk);
-  // 보고 범위: 전체 프로젝트 또는 프로젝트 하나 (처음엔 왼쪽 메뉴에서 보던 것)
+  // 보고 범위: 전체 프로젝트 또는 프로젝트 하나 (처음엔 왼쪽 메뉴에서 보던 것). 주의 기준은 그 프로젝트 것
   const [scope, setScope] = useState(S.ui.pid);
+  const [from, to] = weekRange(wk, scope);
   const build = (sc, w = wk) => E.buildReport(sc === "all" ? E.activeProjects().map((p) => p.id) : [sc], w);
   // 처음 글: 그 주에 고쳐 둔 글이 있으면 그것, 없으면 데이터로 만든 초안
   const load = (sc, end = to) => savedText(sc, end) ?? build(sc);
@@ -40,9 +40,9 @@ export default function ReportModal({ args: [wk = 0] }) {
   useEffect(() => { if (!dirty.current) return; const id = setTimeout(flush, 800); return () => clearTimeout(id); }, [txt]);
   useEffect(() => flush, []);
   const edit = (t) => { dirty.current = { sc: scope, end: to, t }; setTxt(t); };
-  const pickScope = (sc) => { flush(); setScope(sc); setTxt(load(sc)); };
-  // 한 주의 기준(최근 7일, 월~일, 수~화 …)은 여기서도 바로 고름. 설정과 같은 값(reportWeek)
-  const pickWeek = (v) => { flush(); S.settings.reportWeek = v; E.commit(); setTxt(load(scope, weekRange(wk)[1])); };
+  const pickScope = (sc) => { flush(); setScope(sc); setTxt(savedText(sc, weekRange(wk, sc)[1]) ?? build(sc)); };
+  // 한 주의 기준(최근 7일, 월~일, 수~화 …)은 프로젝트마다. 여기서 고르면 그 프로젝트 정보의 "주간보고 기준"이 바뀜 (전체 보기에선 안 보임)
+  const pickWeek = (v) => { const p = E.proj(scope); if (!p) return; flush(); p.reportWeek = v; E.commit(); setTxt(load(scope, weekRange(wk, scope)[1])); };
   // 초안 다시 만들기: 고친 글을 버리고 데이터로 새로 (두 번 눌러야)
   const [ask, setAsk] = useState(false);
   const rebuild = () => { if (!ask) { setAsk(true); setTimeout(() => setAsk(false), 3000); return; } setAsk(false); dirty.current = null; saveText(scope, to, null); setTxt(build(scope)); };
@@ -63,7 +63,7 @@ export default function ReportModal({ args: [wk = 0] }) {
   };
   // 지난주 가져오기: 지난주에 쓴 글(없으면 지난주 초안)을 불러와 이어서 고침
   const pullPrev = () => {
-    const prev = savedText(scope, weekRange(wk - 1)[1]);
+    const prev = savedText(scope, weekRange(wk - 1, scope)[1]);
     edit(prev || build(scope, wk - 1));
     E.toast(prev ? "지난주에 쓴 보고를 가져옴" : "지난주 초안을 가져옴");
   };
@@ -81,9 +81,9 @@ export default function ReportModal({ args: [wk = 0] }) {
         <b className="cal-title" style={{ minWidth: 190 }}>{E.shortD(from)} ~ {E.shortD(to)}</b>
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.openReport(wk + 1)} title="다음 주" aria-label="다음 주" html={E.ICO_NEXT} />{" "}
         <span className="chip-ref">{weekName(wk)}</span>{" "}
-        <select className="f-right" style={{ width: "auto" }} value={S.settings.reportWeek || "rolling"} onChange={(e) => pickWeek(e.target.value)} aria-label="한 주의 기준">
+        {scope !== "all" ? <select className="f-right" style={{ width: "auto" }} value={E.weekBasis(scope)} onChange={(e) => pickWeek(e.target.value)} aria-label="한 주의 기준">
           {E.REPORT_WEEKS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>{" "}
+        </select> : null}{" "}
         <select style={{ width: "auto" }} value={scope} onChange={(e) => pickScope(e.target.value)} aria-label="보고 범위">
           <option value="all">전체 프로젝트</option>
           {E.activeProjects().map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
