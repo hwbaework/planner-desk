@@ -54,18 +54,10 @@ export default function Timeline() {
   const title = one ? (
     <>타임라인 (WBS) <span className="proj-period" onClick={() => E.editProject(one.id)} title="사업 기간·차년도 설정">사업 기간 {one.start || one.end ? `${dot(one.start)} ~ ${dot(one.end)}` : "없음"}{yi >= 0 ? <> · <span className="on">{yi + 1}차년도</span></> : null}</span></>
   ) : "타임라인 (WBS)";
-  // 상태 개요: 프로젝트 하나를 볼 때 WBS 작업 수·평균 진척·지연
-  const wbsSum = () => {
-    const T = E.wbsTree(one.id), lv = S.wbs.filter((w) => w.projectId === one.id && w.code && !(T.kids[w.code] || []).length);
-    if (!lv.length) return "";
-    const pr = lv.map((w) => E.wbsLeafProg(w).progress);
-    return `작업 ${lv.length} · 진척 ${Math.round(pr.reduce((a, b) => a + b, 0) / lv.length)}% · 지연 ${lv.filter((w, i) => w.end && w.end < t && pr[i] < 100).length}`;
-  };
 
   return (
     <>
-      <PageHead title={title} meta={one ? wbsSum() : ""}
-        actions={<button className="btn primary" onClick={() => E.tlAdd()}>+ 추가</button>} />
+      <PageHead title={title} actions={<button className="btn primary" onClick={() => E.tlAdd()}>+ 추가</button>} />
       <div className="cal-bar">
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.tlShift(-1)} title="이전" aria-label="이전" html={E.ICO_PREV} />
         <MonthJump value={(S.ui.tlAnchor || t).slice(0, 7)} onPick={jump}><Raw tag="b" className="cal-title" html={tlTitle} /></MonthJump>

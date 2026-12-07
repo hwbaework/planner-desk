@@ -108,7 +108,7 @@ function OpenHO({ args: [id, presetType] }) {
   const setStatus = (st) => { E.setHOStatus(x.id, st, false); reset(); };
 
   return (
-    <Modal title={`[${x.code}] ${x.title}`} wide buttons={[
+    <Modal title={`[${x.code}] ${x.title}`} wide side buttons={[
       { l: "편집", cls: "left", fn: () => E.editHO(x.id) },
       { l: "독촉 문구 복사", fn: () => E.copyNudge(x.id) },
       { l: "독촉 메일", fn: () => E.mailNudge(x.id) },

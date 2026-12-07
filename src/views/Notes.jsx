@@ -88,8 +88,7 @@ export default function Notes() {
   const cur = S.notes.find((n) => n.id === S.ui.noteId && list.includes(n)) || list[0];
   return (
     <>
-      <PageHead title="메모 · 회의록" meta="자동 저장 · 결정사항/액션아이템은 전달 건이나 WBS로 바로 옮겨 관리"
-        actions={<button className="btn primary" onClick={() => E.newNote()}>＋ 새 메모</button>} />
+      <PageHead title="메모 · 회의록" actions={<button className="btn primary" onClick={() => E.newNote()}>＋ 새 메모</button>} />
       <div className="notes-wrap">
         <div className="card max-h-[72vh] overflow-y-auto">
           {list.length ? list.map((n) => (

@@ -44,10 +44,11 @@ export function EpicTag({ name }) {
 }
 
 // 오프라인판 pageHead
-export function PageHead({ title, meta, actions }) {
+// 화면 제목 줄: 제목과 버튼만. 제목 아래 설명·숫자 줄은 두지 않는다 (모든 화면 같게)
+export function PageHead({ title, actions }) {
   return (
     <div className="page-head">
-      <div><h2>{title}</h2>{meta ? <div className="meta">{meta}</div> : null}</div>
+      <div><h2>{title}</h2></div>
       <div className="actions">{actions}</div>
     </div>
   );

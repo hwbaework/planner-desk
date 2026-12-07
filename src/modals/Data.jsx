@@ -84,7 +84,7 @@ function OpenData({ args: [id] }) {
   };
 
   return (
-    <Modal title={`${x.org ? x.org + " · " : ""}${x.name}`} wide buttons={[
+    <Modal title={`${x.org ? x.org + " · " : ""}${x.name}`} wide side buttons={[
       { l: "편집", cls: "left", fn: () => E.editData(x.id) },
       ...(x.taskId && S.tasks.some((t) => t.id === x.taskId) ? [] : [{ l: `${E.flowSteps()[1]} →`, cls: "left", fn: () => { closeModal(); E.dataToPlan(x.id); } }]),
       { l: "수신 확인", fn: received },

@@ -81,7 +81,7 @@ export default function ProjectModal({ args: [id] }) {
         </div>
       ),
       btn: <span className="raw-btns"><button className="btn sm ghost" onClick={pyAdd}>＋ 추가</button><button className="btn sm ghost" onClick={pyAuto}>기간으로 채우기</button></span> },
-    { k: "memo", l: "메모", t: "textarea", side: true },
+    { k: "memo", l: "메모", t: "textarea", full: true, fold: true },
     { k: "_ln", l: "시스템 접속", t: "raw", side: true,
       html: (
         <div id="lnList">
@@ -123,7 +123,7 @@ export default function ProjectModal({ args: [id] }) {
   } }] : [];
 
   return (
-    <Modal title={id ? "프로젝트 정보" : "프로젝트 추가"} wide={isWide(fields)} buttons={formButtons(extraBtns, form.save)}>
+    <Modal title={id ? "프로젝트 정보" : "프로젝트 추가"} wide={isWide(fields)} side={!!id} buttons={formButtons(extraBtns, form.save)}>
       <FormBody form={form} fields={fields} />
     </Modal>
   );

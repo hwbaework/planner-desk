@@ -212,7 +212,7 @@ export default function Tasks() {
   const memoN = S.tasks.filter((x) => E.inScope(x) && E.memoDated(x.memo).length).length;
 
   const head = (
-    <PageHead title="업무 관리" meta={pid ? E.projName(pid) : "전체 프로젝트"} actions={<>
+    <PageHead title="업무 관리" actions={<>
       {memoN ? <button className="btn" onClick={() => E.splitAllMemos()} title="메모의 '6월 9일 기준 …' 줄을 날짜별 진행 기록으로">메모 → 진행 기록 ({memoN}건)</button> : null}
       {S.reqs.some(E.inScope) ? <button className="btn" onClick={() => E.selTab("reqs")}>요구사항 추적표</button> : null}
       <button className="btn primary" onClick={() => E.editTask()}>+ 업무 추가</button>

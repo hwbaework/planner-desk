@@ -8,7 +8,7 @@ export const tabs = ["reqs"];
 
 export default function Reqs() {
   const { S } = useStore();
-  if (S.ui.pid === "all") return <><PageHead title="요구사항 추적표" meta="" /><NeedProject what="요구사항" /></>;
+  if (S.ui.pid === "all") return <><PageHead title="요구사항 추적표" /><NeedProject what="요구사항" /></>;
   const pid = S.ui.pid, q = (S.ui.reqQ || "").toLowerCase();
   let list = E.reqTasks(pid).map((t) => ({ ...t, screenIds: E.reqScreens(t) }));
   if (q) list = list.filter((r) => ((r.code || "") + r.title + (r.memo || "") + (r.link || "")).toLowerCase().includes(q));
@@ -22,7 +22,7 @@ export default function Reqs() {
 
   return (
     <>
-      <PageHead title="요구사항 추적표" meta={E.projName(pid)} actions={<>
+      <PageHead title="요구사항 추적표" actions={<>
         <button className="btn" onClick={() => E.selTab("tasks")}>← 업무</button>
         <button className="btn" onClick={() => E.exportReqCsv()}>CSV</button>
         <button className="btn primary" onClick={() => E.editTask(null, { kind: "req" })}>+ 요구사항</button>

@@ -31,14 +31,16 @@ function initVals(fields, obj) {
   return v;
 }
 
-export function OpenForm({ title, fields, obj, onSave, extraBtns = [], extra = null }) {
+export function OpenForm({ title, fields, obj, onSave, extraBtns = [], extra = null, side: panel = false }) {
   const [vals, setVals] = useState(() => initVals(fields, obj));
   const set = (k, x) => setVals((o) => ({ ...o, [k]: x }));
   const val = (f, k = f.k) => (k in vals ? vals[k] : f.t === "period" ? String(obj[k] || "") : initVal(f, obj));
   const formRef = useRef(null);
+  const [opened, setOpened] = useState({});
   useEffect(() => { const t = setTimeout(() => formRef.current?.querySelector("[data-k]")?.focus(), 30); return () => clearTimeout(t); }, []);
 
   const cell = (f, i) => {
+    if (f.fold && !val(f) && !opened[f.k]) return <div key={i} className="full"><button type="button" className="btn sm ghost" onClick={() => setOpened((o) => ({ ...o, [f.k]: 1 }))}>＋ {f.l}</button></div>;
     let input;
     if (f.t === "textarea") input = <textarea data-k={f.k} placeholder={f.ph || ""} value={val(f)} onChange={(e) => set(f.k, e.target.value)} />;
     else if (f.t === "select") input = (
@@ -98,7 +100,7 @@ export function OpenForm({ title, fields, obj, onSave, extraBtns = [], extra = n
 
   const side = fields.filter((f) => f.side);
   return (
-    <Modal title={title} wide={fields.length > 9 || side.length > 0}
+    <Modal title={title} wide={fields.length > 9 || side.length > 0} side={panel}
       buttons={[...extraBtns, { l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }]}>
       {side.length
         ? <>

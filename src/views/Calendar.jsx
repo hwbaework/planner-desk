@@ -96,7 +96,7 @@ export default function Calendar() {
 
   return (
     <>
-      <PageHead title="캘린더" meta="" actions={<button className="btn primary" onClick={() => addOn(t)}>+ 일정 추가</button>} />
+      <PageHead title="캘린더" actions={<button className="btn primary" onClick={() => addOn(t)}>+ 일정 추가</button>} />
       <div className="cal-bar">
         <button className="btn sm icon-btn" onClick={() => E.calMove(-1)} title="이전 달" aria-label="이전 달"><Raw html={E.ICO_PREV} style={{ display: "contents" }} /></button>
         <MonthJump value={ym} onPick={(v) => { S.ui.calMonth = v; rerender(); }}><b className="cal-title">{y}년 {m}월</b></MonthJump>

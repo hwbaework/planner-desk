@@ -40,11 +40,10 @@ export default function Dashboard() {
 
   if (pid) {
     const p = E.proj(pid);
-    const span = p.start || p.end ? `${p.start || "?"} ~ ${p.end || "?"}${p.end ? ` · 종료 ${E.dday(p.end)}` : ""}` : "기간 미입력";
     return (
       <>
-        <PageHead title={p.name} meta={`${p.client || "고객사 미입력"} · ${span}${p.pm ? " · PM " + p.pm : ""}${p.devLead ? " · 개발업체 " + p.devLead : ""}`}
-          actions={<><button className="btn" onClick={() => E.editProject(pid)}>프로젝트 정보</button><button className="btn primary" onClick={() => E.editTask()}>＋ 업무 추가</button></>} />
+        <PageHead title={p.name}
+          actions={<>{p.memo ? <MemoBtn pid={pid} /> : null}<button className="btn" onClick={() => E.editProject(pid)}>프로젝트 정보</button><button className="btn primary" onClick={() => E.editTask()}>＋ 업무 추가</button></>} />
         {(p.links || []).length ? <AccessCard p={p} pid={pid} /> : null}
         <ConceptCard p={p} pid={pid} />
         <TodayCard pid={pid} alerts={alerts} />
@@ -66,7 +65,7 @@ export default function Dashboard() {
   // (오프라인판의 '수행방법론 진척' 칸은 pid가 있을 때만 그리는데, 그 경우 위에서 이미 끝나므로 전체 보기에서는 항상 프로젝트별 현황 표)
   return (
     <>
-      <PageHead title="전체 프로젝트 현황" meta={`진행 프로젝트 ${E.activeProjects().length}개`}
+      <PageHead title="전체 프로젝트 현황" 
         actions={<button className="btn primary" onClick={() => E.editProject()}>＋ 프로젝트</button>} />
       <TodayCard pid={pid} alerts={alerts} />
       {shown.length ? (
@@ -112,18 +111,20 @@ function AccessCard({ p, pid }) {
   );
 }
 
-// 사업 기본 개념: 매번 잊는 구조·출처·연락처를 프로젝트 첫 화면에
+// 사업 메모(프로젝트 정보의 메모): 적어 둔 게 있을 때만 제목 옆 "메모" 버튼, 누르면 위에 펼침. 기본은 접힘
+const memoOpen = (pid) => !!(E.S.ui.memoOpen || {})[pid];
+function MemoBtn({ pid }) {
+  const open = memoOpen(pid);
+  const flip = () => { E.S.ui.memoOpen = { ...(E.S.ui.memoOpen || {}), [pid]: open ? 0 : 1 }; E.persistUI(); E.render(); };
+  return <button className={`btn${open ? " on" : ""}`} onClick={flip}>메모</button>;
+}
 function ConceptCard({ p, pid }) {
-  const { S } = useStore();
-  const open = !(S.ui.conceptFold || {})[pid];
-  const fold = () => { S.ui.conceptFold = S.ui.conceptFold || {}; S.ui.conceptFold[pid] = open ? 1 : 0; E.persistUI(); E.render(); };
+  useStore();
+  if (!p.memo || !memoOpen(pid)) return null;
   return (
     <div className="card concept">
-      <div className="card-h">
-        <button className="tl-fold" onClick={fold} title={open ? "접기" : "펼치기"}><svg className="ico w-[14px] h-[14px] m-0" viewBox="0 0 24 24"><path d={open ? "m6 9 6 6 6-6" : "m9 18 6-6-6-6"} /></svg></button>
-        <h3>메모</h3><div className="actions"><IconBtn icon="edit" title="편집" onClick={() => E.editProject(pid)} /></div>
-      </div>
-      {open ? (p.memo ? <div className="concept-b"><Concept t={p.memo} /></div> : <div className="empty">메모 없음 · [편집]</div>) : null}
+      <div className="card-h"><h3>메모</h3><div className="actions"><IconBtn icon="edit" title="편집" onClick={() => E.editProject(pid)} /></div></div>
+      <div className="concept-b"><Concept t={p.memo} /></div>
     </div>
   );
 }

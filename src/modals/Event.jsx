@@ -65,17 +65,14 @@ function EventForm({ id, date }) {
 // 타임라인에서 바로 추가: 고르면 그 프로젝트로 맞추고 해당 창을 연다
 function TlAdd({ pid }) {
   const go = (fn) => () => { closeModal(); E.S.ui.pid = pid; fn(); };
-  const opt = (fn, l, d) => (
-    <button className="btn" style={{ display: "block", width: "100%", textAlign: "left", marginBottom: 8, padding: "10px 12px" }} onClick={go(fn)}>
-      <b>{l}</b><div className="small muted">{d}</div>
-    </button>
-  );
+  const opt = (fn, l) => <button className="btn" style={{ flex: 1, padding: "14px 8px" }} onClick={go(fn)}><b>{l}</b></button>;
   return (
-    <Modal title={`타임라인에 추가 · ${E.projName(pid)}`} buttons={[{ l: "취소", close: true }]}>
-      {opt(() => E.editWBS(null, ""), "WBS 작업", "단계별 작업 · 시작~종료 막대")}
-      {opt(() => E.editTask(null, { start: E.today(), due: E.addDays(E.today(), 7) }), "업무", "시작일~마감 막대")}
-      {opt(() => E.editData(), "데이터 협의", "요청일~수신 예정일")}
-      {opt(() => E.editProject(pid), "사업 기간", "프로젝트 줄의 전체 기간 막대 (시작·종료일)")}
+    <Modal title={`무엇을 추가할까 · ${E.projName(pid)}`} buttons={[{ l: "취소", close: true }]}>
+      <div style={{ display: "flex", gap: 8 }}>
+        {opt(() => E.editWBS(null, ""), "WBS 작업")}
+        {opt(() => E.editTask(), "업무·일정")}
+        {opt(() => E.editData(), "데이터 협의")}
+      </div>
     </Modal>
   );
 }

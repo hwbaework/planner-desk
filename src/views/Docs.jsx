@@ -114,7 +114,7 @@ function DocsMatrix() {
   const ps = E.activeProjects();
   return (
     <>
-      <PageHead title="산출물 현황 (전체)" meta="프로젝트 × 단계별 승인 현황 · 셀을 누르면 해당 프로젝트로 이동" />
+      <PageHead title="산출물 현황 (전체)" />
       <div className="card"><div className="tbl-wrap"><table className="t">
         <thead><tr><th>프로젝트</th>{E.PHASES.map((p) => <th key={p.id} style={{ boxShadow: `inset 0 -3px 0 ${p.color}` }}>P.{p.id.slice(1)} {p.name}</th>)}<th>합계</th></tr></thead>
         <tbody>
@@ -149,7 +149,7 @@ export default function Docs() {
   return (
     <>
       <PageHead title="산출물 관리"
-        meta={`수행방법론 단계별 산출물 · 작성 → 공유(검토요청) → 승인 · 전체 승인 ${s.ok}/${s.total} (${s.total ? Math.round((s.ok / s.total) * 100) : 0}%)`}
+        
         actions={S.docs.some((d) => d.projectId === pid) ? null : <button className="btn primary" onClick={() => { E.applyTemplate(E.proj(pid)); E.commit(); }}>방법론 템플릿 적용</button>} />
       {naN ? <div className="filters"><button className={`chip ${S.ui.showNA ? "active" : ""}`} onClick={() => { S.ui.showNA = S.ui.showNA ? 0 : 1; E.persistUI(); E.render(); }}>해당없음 {naN}개 {S.ui.showNA ? "숨기기" : "보기"}</button></div> : null}
       {E.PHASES.map((ph) => {

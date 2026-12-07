@@ -34,6 +34,7 @@ export function useForm(fields, obj, onSave) {
   const [vals, setVals] = useState(() => initVals(fields, obj));
   const set = (k, x) => setVals((o) => ({ ...o, [k]: x }));
   const formRef = useRef(null);
+  const [opened, setOpened] = useState({});
   useEffect(() => { const t = setTimeout(() => formRef.current?.querySelector("[data-k]")?.focus(), 30); return () => clearTimeout(t); }, []);
 
   // 조건 칸: 기준 칸 값이 맞을 때만 보임
@@ -42,6 +43,8 @@ export function useForm(fields, obj, onSave) {
 
   const cell = (f, i) => {
     const v = vals[f.k];
+    // fold: 비어 있으면 "＋ 이름" 버튼만, 누르거나 내용이 있으면 칸이 보임
+    if (f.fold && !v && !opened[f.k]) return <div key={f.k} className="full"><button type="button" className="btn sm ghost" onClick={() => setOpened((o) => ({ ...o, [f.k]: 1 }))}>＋ {f.l}</button></div>;
     let input;
     if (f.t === "textarea") input = <textarea data-k={f.k} placeholder={f.ph || ""} value={v} onChange={(e) => set(f.k, e.target.value)} />;
     else if (f.t === "select") input = (

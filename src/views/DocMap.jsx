@@ -24,10 +24,10 @@ function DocLinkCell({ o, k, coll }) {
 export default function DocMap() {
   const { S, version } = useStore();
   const [title, fileKey, doneKey, linkKey] = ARGS[S.ui.tab] || ARGS.funcs;
-  if (S.ui.pid === "all") return <><PageHead title={title} meta="" /><NeedProject what={title} /></>;
+  if (S.ui.pid === "all") return <><PageHead title={title} /><NeedProject what={title} /></>;
   const pid = S.ui.pid, p = E.proj(pid), path = p[fileKey] || "", T = E.wbsTree(pid);
   const grp = (w) => (T.kids[w.code] || []).length || T.level(w) === 1;   // 1뎁스(맨 위 메뉴)는 하위가 없어도 메뉴 줄
-  const leaves = T.coded.filter((w) => !grp(w)), leafOf = (w) => (grp(w) ? (T.kids[w.code] || []).flatMap(leafOf) : [w]);
+  const leafOf = (w) => (grp(w) ? (T.kids[w.code] || []).flatMap(leafOf) : [w]);
   const rows = [];
   const walk = (w) => {
     const ch = T.kids[w.code] || [], lv = T.level(w) - 1, g = grp(w), lf = g ? leafOf(w) : null;
@@ -47,7 +47,7 @@ export default function DocMap() {
   T.roots.forEach(walk);
   return (
     <>
-      <PageHead title={title} meta={`${E.projName(pid)} · 완료 ${leaves.filter((w) => w[doneKey]).length} / ${leaves.length}`} />
+      <PageHead title={title} />
       <PathCard label="위치" pid={pid} fileKey={fileKey} path={path} ver={version} />
       <div className="card"><div className="tbl-wrap"><table className="t">
         <thead><tr><th style={{ width: "1%" }}>ID</th><th style={{ width: "30%" }}>WBS</th><th style={{ width: "1%" }}>완료</th><th>위치</th></tr></thead>

@@ -89,7 +89,7 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
     ...(menuWbs ? [] : [{ k: "docIds", l: "이 작업의 산출물", t: "multi", opts: S.docs.filter((d) => d.projectId === w.projectId).map((d) => [d.id, `${d.phase || ""} ${d.name} (${d.status})`]) },
       { k: "newDoc", l: "산출물 새로 만들어 연결", t: "text" }]),
     ...(menuWbs || hasKids ? [] : [{ k: "screenIds", l: "연결 화면", t: "multi", full: true, opts: S.screens.filter((s) => s.projectId === w.projectId).map((s) => [s.id, `${s.code} ${s.name}${s.menu ? " · " + s.menu : ""}`]) }]),
-    { k: "memo", l: "메모", t: "textarea", side: true },
+    { k: "memo", l: "메모", t: "textarea", full: true, fold: true },
   ];
   const obj = Object.assign({}, w, { docIds: E.wbsDocs(w).filter((x) => x.doc).map((x) => x.doc.id), newDoc: "" });
 
@@ -144,7 +144,7 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
 
   const nTk = menuWbs && id ? E.wbsTasksOf(w).length : 0;
   return (
-    <OpenForm title={id ? "WBS 작업" : parentCode ? "하위 작업 추가" : "WBS 작업 추가"} fields={fields} obj={obj} onSave={onSave}
+    <OpenForm title={id ? "WBS 작업" : parentCode ? "하위 작업 추가" : "WBS 작업 추가"} fields={fields} obj={obj} onSave={onSave} side={!!id}
       extraBtns={id ? [{ l: "삭제", cls: "danger left", fn: del }] : []}
       extra={nTk ? <><div className="sec-t">관련 업무 {nTk}</div><TaskBoard w={w} /></> : null} />
   );

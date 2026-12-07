@@ -85,3 +85,9 @@
 .modal.side .form-split > *, .modal.side .log-split > * { width: auto; max-width: none; border-left: 0; padding-left: 0; margin-top: 14px; }
 .modal.side .form-split > *:first-child, .modal.side .log-split > *:first-child { margin-top: 0; }
 @keyframes side-in { from { transform: translateX(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+
+/* 상단 경로: 집 > 프로젝트 > 화면 */
+.tabs .crumb.home { display: inline-flex; }
+.tabs .crumb.home .ico { width: 15px; height: 15px; margin: 0; }
+.tabs .crumb.home:hover { text-decoration: none; }
+.tabs .ico.sep { width: 13px; height: 13px; margin: 0; color: var(--faint); }

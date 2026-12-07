@@ -69,14 +69,12 @@ function ScreenRow({ s, lv, pid, ver }) {
 
 export default function Screens() {
   const { S, version } = useStore();
-  if (S.ui.pid === "all") return <><PageHead title="화면 목록" meta="" /><NeedProject what="화면 목록" /></>;
+  if (S.ui.pid === "all") return <><PageHead title="화면 목록" /><NeedProject what="화면 목록" /></>;
   const pid = S.ui.pid;
   const q = (S.ui.scQ || "").toLowerCase();
   let list = S.screens.filter((s) => s.projectId === pid);
-  const total = list.length;
   if (q) list = list.filter((s) => (s.code + s.name + (s.menu || "")).toLowerCase().includes(q));
   list.sort((a, b) => String(a.code).localeCompare(String(b.code), "ko", { numeric: true }));
-  const by = (st) => S.screens.filter((s) => s.projectId === pid && s.status === st).length;
   const sent = S.screens.filter((s) => s.projectId === pid && s.hoId).length;
   const dir = E.proj(pid).screenDir || "";
 
@@ -103,7 +101,7 @@ export default function Screens() {
 
   return (
     <>
-      <PageHead title="화면 목록 (화면설계서)" meta={`총 ${total}개 · 확정 ${by("확정")} · 검토중 ${by("검토중")} · 작성중 ${by("작성중")} · 변경중 ${by("변경중")} · 개발 전달 ${sent}`} />
+      <PageHead title="화면 목록 (화면설계서)" />
       <PathCard label="화면설계서 위치" pid={pid} fileKey="screenDir" path={dir} ver={version} />
       <div className="filters">
         <input className="search" placeholder="화면ID·화면명 검색" defaultValue={S.ui.scQ || ""}

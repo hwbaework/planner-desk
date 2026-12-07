@@ -101,14 +101,17 @@ function Nav() {
 }
 
 // 본문 위 경로: 프로젝트 / 전체 보기(또는 프로젝트 이름) / 화면 이름
+const SEP = <svg className="ico sep" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg>;
 export function Crumbs() {
   const { S } = useStore();
   const pid = S.ui.pid === "all" ? null : S.ui.pid;
   const label = Object.fromEntries(E.TABS);
   return (
     <nav className="tabs" id="tabs">
-      <span className="crumb" onClick={() => E.selProject("all")}>프로젝트</span><span className="sep">/</span>
-      <span className="crumb" onClick={() => E.selTab("dash")}>{pid ? E.projName(pid) : "전체 보기"}</span><span className="sep">/</span>
+      <span className="crumb home" onClick={E.goHome} title="처음 화면">
+        <svg className="ico" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /></svg>
+      </span>{SEP}
+      <span className="crumb" onClick={() => E.selTab("dash")}>{pid ? E.projName(pid) : "전체"}</span>{SEP}
       <b>{label[S.ui.tab] || ""}</b>
     </nav>
   );
