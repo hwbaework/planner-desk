@@ -23,6 +23,7 @@ const META = ["v", "updatedAt", "settings", "seq"];
 //  관리자 비밀번호를 바꾸면 모든 쿠키가 무효가 된다 (서명 키).
 const COOKIE = "pd_auth";
 const SESSION_DAYS = 30;
+const TRASH_DAYS = 30;        // 휴지통에 두는 날 수 (지나면 자동으로 비움)
 const ADMIN_NAME = "관리자";   // 관리자 이름 기본값 (인원 관리에서 바꾸면 admin 표에)
 const enc = new TextEncoder();
 
@@ -172,6 +173,7 @@ export class Desk extends DurableObject {
         PRIMARY KEY (col, id)
       );
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS trash (col TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, by TEXT, at INTEGER, PRIMARY KEY (col, id));
       CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, uid TEXT NOT NULL, admin INTEGER DEFAULT 0, exp INTEGER, created INTEGER, seen INTEGER, ua TEXT);
       CREATE TABLE IF NOT EXISTS members (name TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL, active INTEGER DEFAULT 1, created INTEGER,
         role TEXT DEFAULT 'edit', projects TEXT);
@@ -388,6 +390,18 @@ export class Desk extends DurableObject {
       return json(this.users(me));
     }
 
+    // 관리자만: 휴지통 (지운 항목 목록 · 완전 삭제 · 비우기). 되살리기는 화면이 그 항목을 다시 저장하면 여기서 빠진다
+    if (url.pathname === "/api/trash") {
+      if (!me.admin) return json({ error: "관리자만 할 수 있습니다" }, 403);
+      if (request.method === "POST") {
+        const b = await request.json().catch(() => ({}));
+        if (b.act === "empty") this.sql.exec("DELETE FROM trash");
+        if (b.act === "purge") this.sql.exec("DELETE FROM trash WHERE col = ? AND id = ?", String(b.col || ""), String(b.id || ""));
+      }
+      this.sql.exec("DELETE FROM trash WHERE at < ?", Date.now() - TRASH_DAYS * 86400000);
+      return json({ days: TRASH_DAYS, items: this.sql.exec("SELECT col, id, data, by, at FROM trash ORDER BY at DESC").toArray().map((r) => ({ col: r.col, id: r.id, by: r.by, at: r.at, data: JSON.parse(r.data) })) });
+    }
+
     if (url.pathname === "/api/ws") {
       if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket only", { status: 426 });
       const pair = new WebSocketPair();
@@ -429,7 +443,7 @@ export class Desk extends DurableObject {
       // 한 번에 온 변경은 전부 저장되거나 전부 안 되거나
       this.ctx.storage.transactionSync(() => {
         if (m.type === "replace") this.replace(m.state || {});
-        else for (const op of m.ops || []) this.apply(op);
+        else for (const op of m.ops || []) this.apply(op, acc.uid || this.adminName());
         if (made.length) this.sql.exec("UPDATE members SET projects = ? WHERE name = ?", JSON.stringify([...acc.set, ...made]), acc.uid);
       });
       ws.send(JSON.stringify({ type: "ack", reqId: m.reqId }));
@@ -443,7 +457,7 @@ export class Desk extends DurableObject {
   }
 
   // op: { t: "put", col, id, ord, data } | { t: "del", col, id } | { t: "meta", key, data }
-  apply(op) {
+  apply(op, by = "") {
     if (op.t === "meta") {
       if (!META.includes(op.key)) throw new Error("알 수 없는 설정: " + op.key);
       this.sql.exec("INSERT INTO meta(key, data) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET data=excluded.data", op.key, JSON.stringify(op.data ?? null));
@@ -451,9 +465,16 @@ export class Desk extends DurableObject {
     }
     if (!COLS.includes(op.col)) throw new Error("알 수 없는 종류: " + op.col);
     if (typeof op.id !== "string" || !op.id) throw new Error("id 없음");
-    if (op.t === "del") { this.sql.exec("DELETE FROM items WHERE col=? AND id=?", op.col, op.id); return; }
+    if (op.t === "del") {
+      // 지운 항목은 휴지통에 남긴다 (누가·언제). 예전 일정(events)은 업무로 합쳐지며 사라지는 것이라 뺀다
+      const old = [...this.sql.exec("SELECT data FROM items WHERE col=? AND id=?", op.col, op.id)][0];
+      if (old && op.col !== "events") this.sql.exec("INSERT OR REPLACE INTO trash(col, id, data, by, at) VALUES (?, ?, ?, ?, ?)", op.col, op.id, old.data, by, Date.now());
+      this.sql.exec("DELETE FROM items WHERE col=? AND id=?", op.col, op.id);
+      return;
+    }
     if (op.t === "put") {
       if (!op.data || op.data.id !== op.id) throw new Error("내용과 id가 다름");
+      this.sql.exec("DELETE FROM trash WHERE col=? AND id=?", op.col, op.id);   // 되살리기·실행 취소로 돌아온 항목은 휴지통에서 뺌
       this.sql.exec(`INSERT INTO items(col, id, ord, data, updated_at) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(col, id) DO UPDATE SET ord=excluded.ord, data=excluded.data, updated_at=excluded.updated_at`,
         op.col, op.id, Number(op.ord) || 0, JSON.stringify(op.data), now());

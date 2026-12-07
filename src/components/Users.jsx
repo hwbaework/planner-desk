@@ -3,6 +3,7 @@ import * as E from "../legacy/engine.js";
 import { openModal } from "../lib/modal.js";
 import { Modal } from "./Modal.jsx";
 import { useStore } from "../lib/store.js";
+import { TrashButton } from "./Trash.jsx";
 
 // 상단바: 내 이름 · 로그아웃, (관리자만) "접속 N명" → 인원 관리
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "방금" : m < 60 ? m + "분 전" : m < 1440 ? Math.floor(m / 60) + "시간 전" : Math.floor(m / 1440) + "일 전"; };
@@ -15,6 +16,7 @@ export function Account() {
   if (!me || !me.id) return null;
   return (
     <>
+      {me.admin && <TrashButton />}
       {me.admin && <UsersButton />}
       <span className="me-name" style={{ fontSize: 13, color: "var(--dim)", whiteSpace: "nowrap" }}>{me.id}</span>
       <button className="btn ghost icon" title="로그아웃" onClick={() => (location.href = "/__logout")}>
