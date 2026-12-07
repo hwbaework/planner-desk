@@ -183,7 +183,6 @@ function TaskForm({ id, preset }) {
   };
 
   const risk = x.riskId && S.risks.find((r) => r.id === x.riskId);
-  const dated = id ? E.memoDated(x.memo).length : 0;
   const side = fields.filter((f) => f.side);
   // 다음 단계 버튼: "다음 →" 하나 (어디로 가는지는 마우스를 올리면)
   const nextName = id ? E.flowNextName("task", x) : "";
@@ -210,7 +209,6 @@ function TaskForm({ id, preset }) {
               <input type="text" id="tlLink" placeholder="메일 제목·링크" value={tlLink} onChange={(e) => setTlLink(e.target.value)} />
               <textarea id="tlText" placeholder="예: 자료 요청 메일 보냄, 금요일 회신 예정" value={tlText} onChange={(e) => setTlText(e.target.value)} />
             </div>
-            {dated ? <div className="small muted -mt-1.5 mb-2">메모에 날짜별 진행사항이 {dated}줄 있어. <a href="#" onClick={(e) => { e.preventDefault(); saveThen(() => E.splitMemoToLog(x.id)); }}>진행 기록으로 옮기기</a></div> : null}
           </div>
         </div>
         <div className="fs-mid">{side.map((f) => form.cell(f, true))}</div>
