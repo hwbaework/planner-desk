@@ -20,7 +20,7 @@ export function addWbs(pid, after) {
     code = join(parent, noOf(after) + 1);
   }
   const t = E.today();   // 시작은 늘 오늘 (막대를 끌어 옮김)
-  E.S.wbs.push({ id: E.uid("w"), projectId: pid, phase: "", code, title: "", owner: "", start: t, end: t, progress: 0, memo: "" });
+  E.S.wbs.push({ id: E.uid("w"), projectId: pid, phase: "", code, title: "", owner: E.myName(), start: t, end: t, progress: 0, memo: "" });
   // 보이게: WBS 켜고, 프로젝트·상위 묶음 펼침
   const ui = E.S.ui;
   ui.tlKinds.wbs = 1;

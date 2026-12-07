@@ -102,7 +102,7 @@ function NameCell({ row }) {
   return (
     <div className="gt-name" style={{ paddingLeft: typeof r.indent === "number" ? 4 + r.indent * 16 : r.indent ? 20 : 0 }}>
       <TypeIcon kind={K.icon ? K.icon(it) : kind} />
-      {typing ? <><span className="gt-code">{it.code}</span><input className="gt-new" autoFocus placeholder="작업 이름"
+      {typing ? <><span className="gt-code">{it.code}</span><input type="text" className="gt-new" autoFocus placeholder="작업 이름"
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = ""; e.currentTarget.blur(); } }}
           onMouseDown={(e) => e.stopPropagation()} onBlur={(e) => finishWbs(it.id, e.currentTarget.value)} /></>
         : <span className="nm cursor-pointer" onClick={() => OPEN[kind](it)} title={title}>{title}</span>}

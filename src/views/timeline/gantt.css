@@ -15,6 +15,9 @@
 .gt-name .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
 .gt-name .nm.cursor-pointer:hover { color: var(--accent); text-decoration: underline; }
 .gt-name.grp { font-weight: 700; }
+/* 새 WBS 줄의 이름 칸: 앱 입력칸 그대로(input[type=text]), 줄 높이에 맞춰 낮게 */
+.gt-name .gt-code { flex: none; color: var(--dim); font-size: 12px; }
+.gt-name input.gt-new[type=text] { flex: 1; min-width: 0; height: 26px; padding: 0 8px; font-size: 13px; }
 .gt-name.epic { font-weight: 600; }
 .gt-name .gt-dot { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .gt-name .gt-act { visibility: hidden; flex: none; margin-left: auto; }
