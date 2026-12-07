@@ -16,6 +16,18 @@ export const samples = (S) => [
   ["tlAdd", S.projects[1]?.id],
 ];
 
+// 일정 = 업무: 일정을 저장하면 같은 제목·날짜(마감 = 끝나는 날)의 업무를 만들거나 맞춰 둠 (업무 목록·D-day·알림에 나오게)
+// 캘린더에는 일정 하나만 보이고(연결된 업무는 숨김), 업무 창에서 날짜·제목을 고치면 일정도 따라감 (Task.jsx)
+export function syncEventTask(S, ev) {
+  let t = ev.taskId && S.tasks.find((x) => x.id === ev.taskId);
+  const due = ev.end && ev.end > ev.start ? ev.end : ev.start, at = new Date().toISOString();
+  if (!t) {
+    t = { id: E.uid("t"), status: "진행중", priority: "mid", stage: "", owner: "", memo: [ev.location, ev.memo].filter(Boolean).join("\n") };
+    S.tasks.push(t); ev.taskId = t.id; E.logTask(t, "comment", `캘린더 일정(${ev.type || "일정"})에서 추가`);
+  }
+  Object.assign(t, { title: ev.title, projectId: ev.projectId, start: ev.start, due, eventId: ev.id, updatedAt: at });
+}
+
 function EventForm({ id, date }) {
   const { S } = useStore();
   const e = id ? S.events.find((x) => x.id === id) : { start: date || E.today(), type: "회의", projectId: S.ui.pid !== "all" ? S.ui.pid : E.activeProjects()[0]?.id };
@@ -29,10 +41,12 @@ function EventForm({ id, date }) {
     { k: "memo", l: "메모 (시간·참석자·준비사항)", t: "textarea", side: true },
   ];
   const form = useForm(fields, e, (v) => {
-    if (id) Object.assign(e, v); else S.events.push(Object.assign({ id: E.uid("ev") }, v));
+    const ev = id ? Object.assign(e, v) : Object.assign({ id: E.uid("ev") }, v);
+    if (!id) S.events.push(ev);
+    syncEventTask(S, ev);
     S.ui.calSel = v.start; E.commit();
   });
-  const extraBtns = id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("일정을 삭제할까?")) { S.events = S.events.filter((x) => x.id !== id); E.commit(); closeModal(); E.toast("삭제했어", true); } } }] : [];
+  const extraBtns = id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("일정을 삭제할까? (연결된 업무도 같이)")) { S.events = S.events.filter((x) => x.id !== id); S.tasks = S.tasks.filter((t) => !(e.taskId && t.id === e.taskId)); E.commit(); closeModal(); E.toast("삭제했어", true); } } }] : [];
   return (
     <Modal title={id ? "일정" : "일정 추가"} wide={isWide(fields)} buttons={formButtons(extraBtns, form.save)}>
       <FormBody form={form} fields={fields} />

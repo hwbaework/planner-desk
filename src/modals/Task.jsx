@@ -154,6 +154,9 @@ function TaskForm({ id, preset }) {
       Object.assign(x, v); E.markDone(x, prev); if (prev !== x.status) E.logTask(x, "status", `${prev} → ${x.status}`); if (pend) E.logTask(x, "comment", pend, tlAt || E.today(), tlExtra());
     } else { const n = Object.assign({ id: E.uid("t") }, v); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, tlAt || E.today(), tlExtra()); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
+    // 캘린더 일정에서 온 업무: 제목·프로젝트·날짜를 일정에도 맞춤
+    const ev = id && x.eventId && S.events.find((e) => e.id === x.eventId);
+    if (ev) { const st = x.start || x.due || ev.start; Object.assign(ev, { title: x.title, projectId: x.projectId, start: st, end: x.due && x.due > st ? x.due : "" }); }
     E.commit();
   };
   const save = () => form.submit(onSave);
@@ -177,7 +180,7 @@ function TaskForm({ id, preset }) {
   const risk = x.riskId && S.risks.find((r) => r.id === x.riskId);
   const dated = id ? E.memoDated(x.memo).length : 0;
   const side = fields.filter((f) => f.side);
-  const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("업무를 삭제할까?")) { S.tasks = S.tasks.filter((t) => t.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
+  const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm(x.eventId ? "업무를 삭제할까? (캘린더 일정도 같이)" : "업무를 삭제할까?")) { S.tasks = S.tasks.filter((t) => t.id !== id); if (x.eventId) S.events = S.events.filter((e) => e.id !== x.eventId); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }]);
 
   return (
