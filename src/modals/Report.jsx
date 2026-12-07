@@ -42,7 +42,7 @@ export default function ReportModal({ args: [wk = 0] }) {
   };
   return (
     <Modal title="주간보고 초안" wide buttons={[
-      { l: "인쇄·PDF", cls: "left", fn: () => { done(); E.printReport(txt); } },
+      { l: "인쇄·PDF", cls: "left", fn: () => { done(); E.printReport(txt, `주간 보고 (${from} ~ ${to})`); } },
       { l: ".txt 저장", cls: "left", fn: () => { done(); E.download(E.fileName("txt", "주간보고"), txt, "text/plain"); } },
       { l: "복사", cls: "primary", fn: () => { done(); E.copyText(txt); } },
     ]}>
@@ -52,7 +52,6 @@ export default function ReportModal({ args: [wk = 0] }) {
         <b className="cal-title" style={{ minWidth: 190 }}>{E.shortD(from)} ~ {E.shortD(to)}</b>
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.openReport(wk + 1)} title="다음 주" aria-label="다음 주" html={E.ICO_NEXT} />{" "}
         <span className="chip-ref">{weekName(wk)}</span>{" "}
-        {wk !== 0 ? <button className="btn sm ghost" onClick={() => E.openReport(0)}>이번 주로</button> : null}
         <select className="f-right" style={{ width: "auto" }} value={S.settings.reportWeek || "rolling"} onChange={(e) => pickWeek(e.target.value)} aria-label="한 주의 기준">
           {E.REPORT_WEEKS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>{" "}

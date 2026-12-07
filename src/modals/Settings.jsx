@@ -1,8 +1,11 @@
+import { useState } from "react";
 import * as E from "../legacy/engine.js";
+import { Avatar, Icon } from "../components/ui.jsx";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { exportOffline } from "../lib/offlineExport.js";
 import { Modal } from "../components/Modal.jsx";
+import { useMe } from "../components/Users.jsx";
 import { useForm, FormBody, isWide, formButtons } from "./kit/form.jsx";
 
 // 설정 (오프라인판 openSettings, 웹판: 다른 이름으로 저장 없음)
@@ -21,42 +24,93 @@ function DataInfo({ S }) {
   );
 }
 
+// 이름은 로그인한 계정 이름을 쓰고(메일 문구), 저장 폴더·추가 휴일은 웹판에선 안 씀(예전 값은 그대로 둠).
+// 업무 흐름 단계는 모두가 같이 쓰는 값이라 관리자만 고침.
+// 업무 흐름 단계: 협의·기획·개발·완료는 고정, 그 사이에 단계를 추가·삭제(삭제는 두 번 눌러야). 바로 저장
+function FlowSteps() {
+  const { S } = useStore();
+  const steps = E.flowSteps();
+  const [name, setName] = useState("");
+  const [after, setAfter] = useState("개발");
+  const [ask, setAsk] = useState("");
+  const save = (st) => { S.settings.flowSteps = st; E.commit(); };
+  const add = () => {
+    const n = name.trim();
+    if (!n) return;
+    if (steps.includes(n)) { E.toast("이미 있는 단계"); return; }
+    const st = [...steps], i = st.indexOf(after);
+    st.splice(i < 0 ? st.length - 1 : i + 1, 0, n); save(st); setName("");
+  };
+  // 추가한 단계는 끌어서 순서를 옮김: 놓은 단계 앞에(협의 앞은 안 되고 그 다음으로)
+  const [drag, setDrag] = useState("");
+  const drop = (to) => {
+    if (!drag || drag === to) return setDrag("");
+    const st = steps.filter((x) => x !== drag);
+    st.splice(Math.max(1, st.indexOf(to)), 0, drag); save(st); setDrag("");
+  };
+  const del = (s) => {
+    if (ask !== s) { setAsk(s); return; }
+    const n = S.tasks.filter((t) => t.stage === s && t.status !== "완료").length;
+    if (n) { E.toast(`이 단계에 진행 중인 업무 ${n}건이 있어 지울 수 없음`); setAsk(""); return; }
+    save(steps.filter((x) => x !== s)); setAsk("");
+  };
+  return (
+    <div className="flow-steps">
+      <div className="flow-row">
+        {steps.map((s, i) => (
+          <span key={s} className="flow-item">
+            {i ? <Icon n="right" /> : null}
+            <span className={"badge" + (E.FLOW_FIXED.includes(s) ? "" : " flow-own") + (ask === s ? " danger" : "") + (drag === s ? " dragging" : "")}
+              draggable={!E.FLOW_FIXED.includes(s)} title={E.FLOW_FIXED.includes(s) ? undefined : "끌어서 순서 바꾸기"}
+              onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; setDrag(s); }} onDragEnd={() => setDrag("")}
+              onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); drop(s); }}>
+              {s}
+              {E.FLOW_FIXED.includes(s) ? null : <button type="button" title={ask === s ? "한 번 더 누르면 삭제" : "삭제"} onClick={() => del(s)}><Icon n="close" /></button>}
+            </span>
+          </span>
+        ))}
+      </div>
+      <div className="flow-add">
+        <select value={after} onChange={(e) => setAfter(e.target.value)} aria-label="넣을 자리">
+          {steps.slice(0, -1).map((s) => <option key={s} value={s}>{s} 다음</option>)}
+        </select>
+        <input type="text" value={name} placeholder="단계 이름" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+        <button type="button" className="btn sm" onClick={add}><Icon n="add" />추가</button>
+      </div>
+    </div>
+  );
+}
+
 export default function SettingsModal() {
+  const me = useMe();
+  return me ? <SettingsForm admin={!!me.admin} name={me.id || ""} /> : null;   // 관리자 여부를 안 뒤에 칸을 정함
+}
+
+// 승인 회신·진행 공유 없음·테스트 대기 일수는 화면에서 고치지 않음(기본값 그대로)
+function SettingsForm({ admin, name }) {
   const { S } = useStore();
   const fields = [
-    { k: "me", l: "내 이름 (메일 문구에 사용)", t: "text", ph: "예: 홍길동 매니저" },
-    { k: "sign", l: "메일 서명", t: "textarea", full: true, ph: "홍길동 | PMO\n010-0000-0000" },
-    { k: "approvalDays", l: "산출물 승인 회신 기준 (영업일)", t: "number" },
-    { k: "quietDays", l: "진행 공유 없음 기준 (영업일)", t: "number" },
-    { k: "verifyDays", l: "테스트 대기 알림 (개발 완료 후 일)", t: "number" },
+    { k: "who", l: "내 정보", t: "html", full: true, html: <span className="me-info"><Avatar name={name} size={24} />{name}{admin && name !== "관리자" ? <span className="badge cnt-b">관리자</span> : null}</span> },
     { k: "reportWeek", l: "한 주의 기준 (주간보고)", t: "select", opts: E.REPORT_WEEKS },
-    { k: "saveDir", l: "저장 폴더", t: "text", full: true },
     { k: "fontScale", l: "글자 크기", t: "select", opts: [["1", "보통"], ["1.1", "크게"], ["1.2", "아주 크게"]] },
     { k: "theme", l: "화면 테마", t: "select", opts: [["light", "화이트"], ["dark", "다크"]] },
-    { k: "flowText", l: "업무 흐름 단계 (협의·기획·개발·완료는 고정, 사이에 추가)", t: "text", full: true, v: E.flowSteps().join(" > ") },
-    { k: "extraHolidays", l: "추가 휴일 (회사 휴무·임시공휴일)", t: "textarea", full: true, ph: "2026-12-31 종무식\n2027-01-02 회사 휴무", hint: "줄마다 날짜와 이름. 공휴일·대체공휴일(2023~2027)은 이미 들어 있어. 영업일 계산·캘린더·타임라인에 반영" },
-    { k: "desktopNotify", l: "바탕화면 알림", t: "select", opts: [["off", "끄기"], ["on", "켜기 — 노티 미수신·기한 지남을 윈도우 알림으로"]] },
-  ];
+    { k: "desktopNotify", l: "알림", t: "select", opts: [["off", "끄기"], ["on", "켜기"]] },
+    admin ? { k: "flow", l: "업무 흐름 단계", t: "raw", full: true, html: <FlowSteps /> } : null,
+  ].filter(Boolean);
   const form = useForm(fields, S.settings, (v) => {
-    ["ackDays", "approvalDays", "quietDays", "verifyDays"].forEach((k) => (v[k] = Number(v[k]) || E.emptyState().settings[k]));
-    if (v.flowText !== undefined) {
-      const st = String(v.flowText).split(/[>,·\s]+/).map((x) => x.trim()).filter(Boolean);
-      if (st.filter((x) => E.FLOW_FIXED.includes(x)).join() !== E.FLOW_FIXED.join() || st[0] !== "협의" || st[st.length - 1] !== "완료" || new Set(st).size !== st.length) { E.toast("협의 > 기획 > 개발 > 완료 순서는 그대로 두고 사이에만 넣어줘"); return false; }
-      v.flowSteps = st; delete v.flowText;
-    }
-    if (v.saveDir !== undefined) v.saveDir = String(v.saveDir).trim().replace(/^"|"$/g, "").replace(/\\+$/, "");
     const turnOn = v.desktopNotify === "on" && S.settings.desktopNotify !== "on";
     Object.assign(S.settings, v); E.commit();
     if (turnOn) E.enableNotify();
   });
   const extraBtns = [
     { l: "사용 안내", cls: "left", fn: () => { closeModal(); E.openHelp(); } },
-    { l: "불러오기", cls: "left", fn: () => { closeModal(); E.$("importFile").click(); } },
-    { l: "JSON 내보내기", cls: "left", fn: () => E.download(E.fileName("json", E.projShortNames(), "업무관리 데이터"), JSON.stringify(S, null, 1), "application/json") },
+    // 백업 불러오기 = 백업 파일(.json)로 모든 데이터를 통째로 바꿈 → 관리자만
+    admin ? { l: "백업 불러오기", cls: "left", fn: () => { closeModal(); E.$("importFile").click(); } } : null,
+    { l: "백업 내보내기", cls: "left", fn: () => E.download(E.fileName("json", E.projShortNames(), "업무관리 데이터"), JSON.stringify(S, null, 1), "application/json") },
     { l: "오프라인 HTML 내보내기", cls: "left", fn: () => exportOffline() },
-  ];
+  ].filter(Boolean);
   return (
-    <Modal title="설정" wide={isWide(fields)} buttons={formButtons(extraBtns, form.save)}>
+    <Modal title="설정" wide buttons={formButtons(extraBtns, form.save)}>
       <FormBody form={form} fields={fields} extra={<DataInfo S={S} />} />
     </Modal>
   );

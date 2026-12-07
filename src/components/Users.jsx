@@ -28,7 +28,7 @@ export function Account() {
 let meP = null;
 export function useMe() {
   const [me, setMe] = useState(null);
-  useEffect(() => { (meP ||= fetch("/api/me", { cache: "no-store" }).then((r) => r.json()).catch(() => null)).then(setMe); }, []);
+  useEffect(() => { (meP ||= fetch("/api/me", { cache: "no-store" }).then((r) => r.json()).then((m) => { E.setAccount(m?.id); return m; }).catch(() => null)).then(setMe); }, []);
   return me;
 }
 

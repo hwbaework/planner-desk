@@ -12,7 +12,7 @@ export const samples = (S) => [["editScreen", S.screens[0]?.id], ["editScreen", 
 function EditScreen({ id }) {
   const { S } = useStore();
   const pid = S.ui.pid;
-  const [init] = useState(() => (id ? null : { status: "작성중", owner: S.settings.me }));
+  const [init] = useState(() => (id ? null : { status: "작성중", owner: E.me() }));
   const s = id ? S.screens.find((x) => x.id === id) : init;
   if (!s) return null;
   const w = id ? S.wbs.find((x) => (x.screenIds || []).includes(id)) : null;
@@ -55,7 +55,7 @@ function BulkScreens() {
     text.split(/\r?\n/).map((l) => l.split("\t").map((c) => c.trim())).filter((r) => r[0] && r[1]).forEach(([code, name, menu, owner, dev]) => {
       const ex = S.screens.find((s) => s.projectId === pid && s.code === code);
       if (ex) { Object.assign(ex, { name, menu: menu || ex.menu, owner: owner || ex.owner, dev: dev || ex.dev }); upd++; }
-      else { S.screens.push({ id: E.uid("s"), projectId: pid, code, name, menu: menu || "", owner: owner || S.settings.me, dev: dev || "", status: "작성중", version: "v0.1" }); add++; }
+      else { S.screens.push({ id: E.uid("s"), projectId: pid, code, name, menu: menu || "", owner: owner || E.me(), dev: dev || "", status: "작성중", version: "v0.1" }); add++; }
     });
     E.commit(); E.closeModal(); E.toast(`추가 ${add} · 갱신 ${upd}`);
   };

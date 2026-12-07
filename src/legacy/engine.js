@@ -1171,30 +1171,36 @@ function quickCreate() { if (window.__reactModals?.quickCreate) return window.__
 }
 let quickOpen = false;
 
-// ───────────── 바탕화면 알림 ─────────────
-// 앱이 열려 있는 동안 30분마다 '빨간 경고'를 확인해서, 오늘 아직 알리지 않은 것만 윈도우 알림으로 띄운다.
+// ───────────── 알림 ─────────────
+// 설정에서 알림을 켜면, 앱이 열려 있는 동안 '빨간 경고' 중 오늘 아직 알리지 않은 것을
+// 오른쪽 아래 알림 카드(Sonner 모양)로 띄우고, 브라우저가 허락했으면 윈도우 알림으로도 보낸다.
 const NOTIFY_KINDS = ["개발 기한 지남", "데이터 미수신", "승인 회신 없음", "이슈·리스크 기한 지남", "마감 지연"];
+const goDash = () => { window.focus(); S.ui.tab = "dash"; persistUI(); render(); };
+function sendNotify(title, body) {
+  desk.toast(body, { title, ms: 10000, onClick: goDash });
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try { const n = new Notification(title, { body, tag: "planner-desk" }); n.onclick = () => { goDash(); n.close(); }; } catch (e) {}
+}
+// 켤 때: 윈도우 알림 권한을 묻고, 어떻게 오는지 시험 알림을 하나 보냄
 function enableNotify() {
-  if (!("Notification" in window)) { toast("이 브라우저는 바탕화면 알림을 지원하지 않아"); return; }
-  Notification.requestPermission().then((p) => { toast(p === "granted" ? "바탕화면 알림 켜짐" : "알림 권한이 거부됐어 — 브라우저 사이트 설정에서 허용해줘"); if (p === "granted") checkNotify(true); });
+  const test = () => { sendNotify("Planner Desk · 알림 켜짐", "확인할 것이 생기면 이렇게 알려 줍니다"); setTimeout(() => checkNotify(true), 1500); };
+  if (!("Notification" in window) || Notification.permission !== "default") { test(); return; }
+  Notification.requestPermission().then(test, test);
 }
 function notifiedLog() { try { return JSON.parse(localStorage.getItem(STORE_KEY + ":notified")) || { date: "", keys: [] }; } catch (e) { return { date: "", keys: [] }; } }
 function pendingNotifications() {
   const t = today(), nf = notifiedLog(), sent = nf.date === t ? nf.keys : [];
   return computeAlerts(null).filter((a) => NOTIFY_KINDS.includes(a.kind) && !sent.includes(a.kind + ":" + a.ref[1]));
 }
-function checkNotify(force) {
-  if (S.settings.desktopNotify !== "on" || !("Notification" in window) || Notification.permission !== "granted") return [];
+function checkNotify() {
+  if (S.settings.desktopNotify !== "on") return [];
   const list = pendingNotifications(); if (!list.length) return [];
   const t = today();
   const nf = notifiedLog(); if (nf.date !== t) { nf.date = t; nf.keys = []; }
   nf.keys.push(...list.map((a) => a.kind + ":" + a.ref[1]));
   try { localStorage.setItem(STORE_KEY + ":notified", JSON.stringify(nf)); } catch (e) {}
   const head = list.slice(0, 3).map((a) => `${a.kind}: ${a.title}`).join("\n");
-  try {
-    const n = new Notification(`Planner Desk · 확인 필요 ${list.length}건`, { body: head + (list.length > 3 ? `\n외 ${list.length - 3}건` : ""), tag: "planner-desk" });
-    n.onclick = () => { window.focus(); S.ui.tab = "dash"; persistUI(); render(); n.close(); };
-  } catch (e) {}
+  sendNotify(`확인 필요 ${list.length}건`, head + (list.length > 3 ? `\n외 ${list.length - 3}건` : ""));
   return list;
 }
 
@@ -2503,7 +2509,7 @@ function syncScreens() {
   S.wbs.forEach((w) => {
     if (!w.code || !w.code.includes(".") || (w.screenIds || []).length) return;
     if (S.wbs.some((x) => x.projectId === w.projectId && x.code && x.code.startsWith(w.code + "."))) return;
-    const sc = { id: uid("s"), projectId: w.projectId, code: w.wid || "", name: w.title || "", status: "작성중", owner: S.settings.me || "", history: [] };
+    const sc = { id: uid("s"), projectId: w.projectId, code: w.wid || "", name: w.title || "", status: "작성중", owner: me(), history: [] };
     S.screens.push(sc); w.screenIds = [sc.id];
   });
   S.wbs.forEach((w) => {
@@ -2650,7 +2656,10 @@ function setHOStatus(hid, st, reopen) {
   if (st === "sent" && !x.sentAt) x.sentAt = today();
   noteStatus(x, st, "상태 직접 변경"); commit(); if (reopen) openHO(hid);
 }
-function me() { return S.settings.me || "기획 담당"; }
+// 내 이름 = 로그인한 계정 이름(설정에 따로 적지 않음). 예전 설정값은 계정을 모를 때만
+let ACCOUNT = "";
+function setAccount(n) { ACCOUNT = n || ""; }
+function me() { return ACCOUNT || S.settings.me || "기획 담당"; }
 function nudgeText(x) {
   const reason = ["sent", "ack"].includes(x.status) && !(x.dueDate && x.dueDate < today()) ? `진행 상황 확인차 연락드립니다.`
     : x.dueDate && x.dueDate < today() ? `완료 예정일(${x.dueDate})이 지나 진행 상황 확인차 연락드립니다.`
@@ -2663,7 +2672,7 @@ ${x.sentAt}에 전달드린 「${x.title}」 건 관련하여 ${reason}
 회신 시 메일 제목의 [${x.code}]는 그대로 유지해 주세요.
 
 감사합니다.
-${S.settings.sign || me()}`;
+${me()}`;
 }
 function sendText(x) {
   const docs = x.docIds.map((i) => S.docs.find((d) => d.id === i)).filter(Boolean).map((d) => `- ${d.name} ${d.version || ""}`.trim());
@@ -2676,7 +2685,7 @@ ${x.dueDate ? `완료 예정일은 ${x.dueDate}(${wd(x.dueDate)})로 생각하�
 (회신 시 메일 제목의 [${x.code}] 유지 부탁드립니다.)
 
 감사합니다.
-${S.settings.sign || me()}`;
+${me()}`;
 }
 function mailto(x, subject, body) {
   const q = [`subject=${encodeURIComponent(subject)}`, `body=${encodeURIComponent(body)}`];
@@ -3093,7 +3102,7 @@ function setScreen(id, k, v) { const s = S.screens.find((x) => x.id === id); s[k
 // 화면은 메뉴(WBS) 아래에만 있음: 새 화면 = 고른 메뉴 아래 WBS 항목 + 화면, ID는 WBS ID 그대로
 function editScreen(id) { if (window.__reactModals?.editScreen) return window.__reactModals.editScreen(...arguments);
   const pid = S.ui.pid;
-  const s = id ? S.screens.find((x) => x.id === id) : { status: "작성중", owner: S.settings.me };
+  const s = id ? S.screens.find((x) => x.id === id) : { status: "작성중", owner: me() };
   const w = id ? S.wbs.find((x) => (x.screenIds || []).includes(id)) : null;
   const parents = wbsSelectOpts(pid).filter(([wid]) => { const x = S.wbs.find((y) => y.id === wid); return x && x.code.split(".").length < WBS_MAX_DEPTH; });
   openForm(id ? "화면" : "화면 추가", [
@@ -3128,7 +3137,7 @@ function bulkScreens() { if (window.__reactModals?.bulkScreens) return window.__
       $("bulkText").value.split(/\r?\n/).map((l) => l.split("\t").map((c) => c.trim())).filter((r) => r[0] && r[1]).forEach(([code, name, menu, owner, dev]) => {
         const ex = S.screens.find((s) => s.projectId === pid && s.code === code);
         if (ex) { Object.assign(ex, { name, menu: menu || ex.menu, owner: owner || ex.owner, dev: dev || ex.dev }); upd++; }
-        else { S.screens.push({ id: uid("s"), projectId: pid, code, name, menu: menu || "", owner: owner || S.settings.me, dev: dev || "", status: "작성중", version: "v0.1" }); add++; }
+        else { S.screens.push({ id: uid("s"), projectId: pid, code, name, menu: menu || "", owner: owner || me(), dev: dev || "", status: "작성중", version: "v0.1" }); add++; }
       });
       commit(); closeModal(); toast(`추가 ${add} · 갱신 ${upd}`);
     } },
@@ -3672,7 +3681,7 @@ function editTcFile(td, id, k) {
 function delTcFile(id) { const p = proj(S.ui.pid); p.tcFiles = tcFilesOf(p.id).filter((x) => x.id !== id); commit(); toast("삭제했어", true); }
 function renderTC() { return renderDocMap("테스트 케이스", "tcFile", "tcDone", "tcLink"); }
 function tcResultChanged(c) {
-  c.testedAt = c.result === "미수행" ? "" : today(); c.tester = c.tester || S.settings.me || "";
+  c.testedAt = c.result === "미수행" ? "" : today(); c.tester = c.tester || me();
   const ho = c.hoId && S.handoffs.find((h) => h.id === c.hoId);
   if (c.result !== "미수행") {
     // 같은 날 같은 수행자가 연달아 바꾼 것은 마지막 것만 (잘못 고른 결과 정정)
@@ -4159,12 +4168,12 @@ function buildReport(pids, wk) {
     if (C.length) L.push(`3. 차주 계획 (${shortD(addDays(t, 1))} ~ ${shortD(nx)})${pFrom < t ? ` · 이번 주 남은 일정 ${shortD(addDays(pFrom, 1))}~ 포함` : ""}`, ...C);
     return L.join("\n");
   }).filter(Boolean).join("\n\n");
-  return `주간 보고 (${ws} ~ ${t})${S.settings.me ? " · " + S.settings.me : ""}\n\n` + (body || "이번 주 내용 없음");
+  return body || "이번 주 내용 없음";
 }
 // 주간보고 텍스트를 보고서 모양으로 인쇄 (브라우저 인쇄 창에서 PDF로 저장 가능)
-function printReport(text) {
+function printReport(text, title) {
   const lines = text.split("\n");
-  const body = lines.map((l) => {
+  const body = (title ? `<h1>${esc(title)}</h1>` : "") + lines.map((l) => {
     if (/^주간 보고/.test(l)) return `<h1>${esc(l)}</h1>`;
     if (/^■ /.test(l)) return `<h2>${esc(l.slice(2))}</h2>`;
     if (/^\d\. /.test(l)) return `<h3>${esc(l)}</h3>`;
@@ -4458,6 +4467,7 @@ const _G = {
   calDays: { get: () => calDays },
   HOLIDAYS: { get: () => HOLIDAYS },
   extraHolidays: { get: () => extraHolidays },
+  setAccount: { get: () => setAccount },
   holidayName: { get: () => holidayName },
   isOffDay: { get: () => isOffDay },
   bizDays: { get: () => bizDays },
@@ -4870,4 +4880,4 @@ const _G = {
 };
 for (const k in _G) Object.defineProperty(window, k, { ..._G[k], configurable: true });
 
-export { flowNextTip, calUniq, reportWeekEnd, REPORT_WEEKS, setTopH, EMBEDDED_DATA, PRISTINE, EMBED_RE, STORE_KEY, ACT_DOCS, PHASES, DOC_ST, DOC_CLS, DOC_OLD, HO_ST, HO_CLS, EV_TYPES, EV_TO_ST, RESP_EV, MINE_EV, SCREEN_ST, SCREEN_ROW, SCREEN_CLS, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, TASK_VIA, taskViaHtml, TASK_CLS, PRI, EVENT_TYPES, DATA_ST, DATA_CLS, DATA_METHOD, DATA_CYCLE, DATA_LOG, REQ_ST, RISK_TYPE, RISK_ST, DEV_IMPACT, RISK_LV, devImpactBadge, LVL, LVL_N, REQ_CLS, REQ_KIND, TC_RES, TC_CLS, TC_TEMPLATES, CAL_KINDS, calViewKinds, CAL_TAG, S, fileHandle, fileTimer, lastFileSave, dirty, modalOnClose, TYPE_ICON, typeIcon, EPIC_COLORS, epicTag, epicsOf, workDone, workDoneAt, stageIcon, hoKind, priIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, openPath, ICO_LINK, ICO_FOLDER, download, badge, phase, phaseColor, emptyState, normalize, load, lastJson, undoStack, lastPushAt, lastCount, suppressUndo, snapshot, itemCount, writeLocal, undo, syncFuncTCs, persist, commit, buildHtml, idb, HANDLE_KEY, rememberHandle, restoreHandle, savedHandle, markFileSaved, writeToHandle, saveFile, updateSaveInd, toggleSide, updateSaveDir, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, projTag, activeProjects, inScope, ackDaysOf, hoStLabel, evLabel, lastEvent, isOpenHO, wbsDocs, docSource, wbsDocChips, wbsMakeDoc, applyTemplate, computeAlerts, currentPhase, docStats, render, renderBanner, useEmbedded, renderSide, NAV_SHORT, NAV_GROUPS, NAV_ALERT, renderTabs, selProject, selTab, goWork, goHome, persistUI, pageHead, needProject, renderDash, projDash, weekSummary, donut, statusOverview3, statusOverview, todayCard, missingDates, missingCard, alertRow, recentActivity, BOARDS, boardTitle, avatar, renderBoard, boardDrop, boardMove, boardAdd, QUICK, quickCreate, quickOpen, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, gSel, gList, gSearch, gKey, gOpen, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFoldBtn, tlFold, tlPids, tlFitPx, tlRange, tlRows, renderTimeline, tlSpan, tlMilestone, tlShift, tlAdd, tlDel, tlSet, calItems, projSet, toggleProjSet, projChips, calProjSet, ICO_PREV, ICO_NEXT, renderCal, calPill, itemList, upcomingList, calMove, calPick, CAL_SRC, calDrag, calDrop, calIssueBtn, calToIssue, editEvent, renderData, setData, dataFields, editData, openData, addDataLog, delDataLog, bulkData, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, hoFlow, flowAdvance, flowNextName, flowNextBtn, HO_SIMPLE, hoSimple, hoTcChip, taskOfHO, dataOfTask, flowPipe, flowOrigin, flowNextLabel, flowNext, setHOStep, hoBack, reqToDev, wbsReqCode, workAddIssue, workAddAs, adoptHO, flowToPlan, dataToPlan, flowToDev, dataWait, reqChips, WORK_KINDS, workItems, flowMove, flowDropBefore, boardSort, flowBoard, renderTasks, markDone, parseCsv, CSV_COLS, csvToTasks, decodeText, pickTaskCsv, importTaskCsv, logTask, tlExtra, setTask, editTask, taskLogHtml, ICO_EDIT, ICO_DEL, logObj, editTaskLog, saveTaskLog, addTaskLog, delTaskLog, memoScan, memoDated, removeLines, memoPick, splitAllMemos, splitMemoToLog, formSaveThen, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, renderHO, nextTaskCode, nextHOCode, syncScreens, syncCodes, codeTag, hoFields, editHO, openHO, addEvent, pushEvent, quickEvent, recomputeHOStatus, noteStatus, delEvent, setHOStatus, me, nudgeText, sendText, mailto, copyNudge, mailNudge, mailSend, DOC_COLS, docRow, setDocDate, renderDocs, renderDocsMatrix, docPathHtml, setDocStatus, reviseDoc, applyRevise, editDoc, exportDocsCsv, riskScore, riskLevel, nextRiskCode, renderRisks, setRisk, editRisk, riskBoard, riskTask, riskTaskState, riskTaskChip, riskToTask, riskTaskDone, syncReqSeq, nextReqCode, reqTrace, reqTasks, reqScreens, reqChip, renderReqs, setReq, editReq, bulkReqs, exportReqCsv, renderScreens, relinkScreens, rowClick, dblEdit, setScreen, editScreen, bulkScreens, wbsCodeKey, wbsParentCode, FUNC_REVIEW, funcTC, funcPass, wbsFuncs, SCR_ST, SCR_PCT, wbsLeafProg, scrStSel, nextFuncCode, setFunc, delFunc, toggleFuncs, wbsTree, wbsSelectOpts, wbsScreenChips, wbsFoldKey, openFuncs, editFunc, addFuncRow, setFuncResult, placeFunc, docLinkCell, renderDocMap, renderFuncs, renderWBS, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsAddChild, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsAddCol, wbsRenameCol, wbsMoveCol, wbsDelCol, wbsFreeze, wbsTasksOf, wbsTaskBoard, wbsFold, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, wbsLinkDoc, normDate, tcStats, tcChip, nextTCCode, tcFilesOf, addTcFile, editTcFile, delTcFile, renderTC, tcResultChanged, setTC, editTC, tcDefect, tcDefectSend, genTCs, genReqTCs, bulkTC, exportTCCsv, renderNotes, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, findDate, noteActions, noteSuggestions, noteSections, noteToTasks, noteTasksHtml, delNote, editProject, applyNotLead, conceptHtml, lnRow, pyRow, pyRenum, pyAdd, pyAuto, dataInfo, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, memoSplit, setMemo, openModal, modalSnap, tryCloseModal, closeModal, closeModalInner, toggleLogPane, openForm, seedDemo, lastTick, tick, DATA_FILES, autoLoadDataFile, reidPending, boot };
+export { setAccount, flowNextTip, calUniq, reportWeekEnd, REPORT_WEEKS, setTopH, EMBEDDED_DATA, PRISTINE, EMBED_RE, STORE_KEY, ACT_DOCS, PHASES, DOC_ST, DOC_CLS, DOC_OLD, HO_ST, HO_CLS, EV_TYPES, EV_TO_ST, RESP_EV, MINE_EV, SCREEN_ST, SCREEN_ROW, SCREEN_CLS, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, TASK_VIA, taskViaHtml, TASK_CLS, PRI, EVENT_TYPES, DATA_ST, DATA_CLS, DATA_METHOD, DATA_CYCLE, DATA_LOG, REQ_ST, RISK_TYPE, RISK_ST, DEV_IMPACT, RISK_LV, devImpactBadge, LVL, LVL_N, REQ_CLS, REQ_KIND, TC_RES, TC_CLS, TC_TEMPLATES, CAL_KINDS, calViewKinds, CAL_TAG, S, fileHandle, fileTimer, lastFileSave, dirty, modalOnClose, TYPE_ICON, typeIcon, EPIC_COLORS, epicTag, epicsOf, workDone, workDoneAt, stageIcon, hoKind, priIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, openPath, ICO_LINK, ICO_FOLDER, download, badge, phase, phaseColor, emptyState, normalize, load, lastJson, undoStack, lastPushAt, lastCount, suppressUndo, snapshot, itemCount, writeLocal, undo, syncFuncTCs, persist, commit, buildHtml, idb, HANDLE_KEY, rememberHandle, restoreHandle, savedHandle, markFileSaved, writeToHandle, saveFile, updateSaveInd, toggleSide, updateSaveDir, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, projTag, activeProjects, inScope, ackDaysOf, hoStLabel, evLabel, lastEvent, isOpenHO, wbsDocs, docSource, wbsDocChips, wbsMakeDoc, applyTemplate, computeAlerts, currentPhase, docStats, render, renderBanner, useEmbedded, renderSide, NAV_SHORT, NAV_GROUPS, NAV_ALERT, renderTabs, selProject, selTab, goWork, goHome, persistUI, pageHead, needProject, renderDash, projDash, weekSummary, donut, statusOverview3, statusOverview, todayCard, missingDates, missingCard, alertRow, recentActivity, BOARDS, boardTitle, avatar, renderBoard, boardDrop, boardMove, boardAdd, QUICK, quickCreate, quickOpen, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, gSel, gList, gSearch, gKey, gOpen, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFoldBtn, tlFold, tlPids, tlFitPx, tlRange, tlRows, renderTimeline, tlSpan, tlMilestone, tlShift, tlAdd, tlDel, tlSet, calItems, projSet, toggleProjSet, projChips, calProjSet, ICO_PREV, ICO_NEXT, renderCal, calPill, itemList, upcomingList, calMove, calPick, CAL_SRC, calDrag, calDrop, calIssueBtn, calToIssue, editEvent, renderData, setData, dataFields, editData, openData, addDataLog, delDataLog, bulkData, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, hoFlow, flowAdvance, flowNextName, flowNextBtn, HO_SIMPLE, hoSimple, hoTcChip, taskOfHO, dataOfTask, flowPipe, flowOrigin, flowNextLabel, flowNext, setHOStep, hoBack, reqToDev, wbsReqCode, workAddIssue, workAddAs, adoptHO, flowToPlan, dataToPlan, flowToDev, dataWait, reqChips, WORK_KINDS, workItems, flowMove, flowDropBefore, boardSort, flowBoard, renderTasks, markDone, parseCsv, CSV_COLS, csvToTasks, decodeText, pickTaskCsv, importTaskCsv, logTask, tlExtra, setTask, editTask, taskLogHtml, ICO_EDIT, ICO_DEL, logObj, editTaskLog, saveTaskLog, addTaskLog, delTaskLog, memoScan, memoDated, removeLines, memoPick, splitAllMemos, splitMemoToLog, formSaveThen, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, renderHO, nextTaskCode, nextHOCode, syncScreens, syncCodes, codeTag, hoFields, editHO, openHO, addEvent, pushEvent, quickEvent, recomputeHOStatus, noteStatus, delEvent, setHOStatus, me, nudgeText, sendText, mailto, copyNudge, mailNudge, mailSend, DOC_COLS, docRow, setDocDate, renderDocs, renderDocsMatrix, docPathHtml, setDocStatus, reviseDoc, applyRevise, editDoc, exportDocsCsv, riskScore, riskLevel, nextRiskCode, renderRisks, setRisk, editRisk, riskBoard, riskTask, riskTaskState, riskTaskChip, riskToTask, riskTaskDone, syncReqSeq, nextReqCode, reqTrace, reqTasks, reqScreens, reqChip, renderReqs, setReq, editReq, bulkReqs, exportReqCsv, renderScreens, relinkScreens, rowClick, dblEdit, setScreen, editScreen, bulkScreens, wbsCodeKey, wbsParentCode, FUNC_REVIEW, funcTC, funcPass, wbsFuncs, SCR_ST, SCR_PCT, wbsLeafProg, scrStSel, nextFuncCode, setFunc, delFunc, toggleFuncs, wbsTree, wbsSelectOpts, wbsScreenChips, wbsFoldKey, openFuncs, editFunc, addFuncRow, setFuncResult, placeFunc, docLinkCell, renderDocMap, renderFuncs, renderWBS, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsAddChild, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsAddCol, wbsRenameCol, wbsMoveCol, wbsDelCol, wbsFreeze, wbsTasksOf, wbsTaskBoard, wbsFold, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, wbsLinkDoc, normDate, tcStats, tcChip, nextTCCode, tcFilesOf, addTcFile, editTcFile, delTcFile, renderTC, tcResultChanged, setTC, editTC, tcDefect, tcDefectSend, genTCs, genReqTCs, bulkTC, exportTCCsv, renderNotes, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, findDate, noteActions, noteSuggestions, noteSections, noteToTasks, noteTasksHtml, delNote, editProject, applyNotLead, conceptHtml, lnRow, pyRow, pyRenum, pyAdd, pyAuto, dataInfo, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, memoSplit, setMemo, openModal, modalSnap, tryCloseModal, closeModal, closeModalInner, toggleLogPane, openForm, seedDemo, lastTick, tick, DATA_FILES, autoLoadDataFile, reidPending, boot };
