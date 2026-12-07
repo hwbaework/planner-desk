@@ -307,7 +307,7 @@ function MissingCard({ pid }) {
     <div className="card" id="missingCard"><div className="card-h"><h3>날짜 없는 항목</h3><span className="badge cnt-b">{total}</span></div><div className="card-b">
       {sec("마감일 없는 업무", m.task, (x) => row("task", x, x.title, () => { go(x, "tasks"); E.editTask(x.id); }), "tasks", "업무")}
       {sec("일정 없는 WBS", m.wbs, (x) => row("wbs", x, `${x.wid ? x.wid + " " : ""}${x.title}`, () => go(x, "wbs")), "wbs", "WBS")}
-      {sec("계획일 없는 산출물", m.doc, (x) => row("doc", x, `${x.phase} ${x.name}`, () => go(x, "docs")), "docs", "산출물")}
+      {sec("마감일 없는 산출물", m.doc, (x) => row("doc", x, `${x.phase} ${x.name}`, () => go(x, "docs")), "docs", "산출물")}
     </div></div>
   );
 }

@@ -198,9 +198,11 @@ export default function Docs() {
             <div className="mx-body">
               <div className="tbl-wrap"><table className="t doc-t">
                 <colgroup><col /><col style={{ width: 92 }} /><col style={{ width: 50 }} /><col style={{ width: 76 }} /><col style={{ width: 118 }} /><col style={{ width: 150 }} /><col style={{ width: 80 }} /><col style={{ width: 110 }} /><col style={{ width: 96 }} /></colgroup>
-                <thead><tr><th>산출물 <button className="btn sm ghost doc-add" onClick={() => E.editDoc(null, ph.id)}><Icon n="add" />추가</button></th><th>상태</th><th>버전</th><th>담당</th><th>계획일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th></th></tr></thead>
+                <thead><tr><th>산출물</th><th>상태</th><th>버전</th><th>담당</th><th>마감일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th></th></tr></thead>
                 <tbody>
-                  {ds.length ? ds.map((d) => <DocRow key={d.id} d={d} />) : <tr><td colSpan={9} className="empty">산출물 없음</td></tr>}
+                  {ds.map((d) => <DocRow key={d.id} d={d} />)}
+                  {/* 추가는 표 맨 아래 줄 (머리 줄에 두지 않음) */}
+                  <tr className="doc-add-row"><td colSpan={9}><button className="btn sm ghost" onClick={() => E.editDoc(null, ph.id)}><Icon n="add" />추가</button></td></tr>
                 </tbody>
               </table></div>
             </div>

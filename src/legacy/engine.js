@@ -574,13 +574,13 @@ function importFile(ev) {
       const txt = r.result;
       let m = txt.match(/var EMBEDDED_DATA = ([\s\S]+?); \/\*EMBEDDED_DATA_PLACEHOLDER\*\//);
       if (m && m[1].trim() !== "null") {
-        const d = JSON.parse(m[1]);
+        const d = JSON.parse(m[1]);
         desk.replaceAll(d); boot(); render(); toast("불러오기 완료"); return;
       }
       m = txt.match(/var EMBEDDED_BACKUP_DATA = ([\s\S]+?); \/\*EMBEDDED_BACKUP_PLACEHOLDER\*\//);
       if (m && m[1].trim() !== "null") { importLegacy(JSON.parse(m[1])); return; }
       const d = JSON.parse(txt);
-      if (d.tasks && !d.handoffs) { importLegacy(d); return; }
+      if (d.tasks && !d.handoffs) { importLegacy(d); return; }
       desk.replaceAll(d); boot(); render(); toast("불러오기 완료");
     } catch (e) { alert("불러오기 실패: " + e.message); }
   };
@@ -590,7 +590,7 @@ function importFile(ev) {
 function importLegacy(d) {
   const ps = (d.projects || []).filter((p) => p.name);
   const ts = Array.isArray(d) ? d : d.tasks || [];
-  const ns = d.notes || [];
+  const ns = d.notes || [];
   const byName = {};
   S.projects.forEach((p) => (byName[p.name] = p.id));
   const ensure = (name) => {
@@ -651,7 +651,7 @@ function wbsMakeDoc(wid, name) {
   const w = S.wbs.find((x) => x.id === wid);
   const d = { id: uid("d"), projectId: w.projectId, phase: w.phase || "", name, status: "미착수", version: "v0.1", owner: w.owner || "", plan: w.end || "", requestedAt: "", approvedAt: "", approver: "", path: "", memo: "", history: [], order: 99 };
   S.docs.push(d); if (Array.isArray(w.docIds)) w.docIds.push(d.id);
-  commit(); toast(`산출물 '${name}' 추가 — 계획일은 작업 종료일로 잡았어`);
+  commit(); toast(`산출물 '${name}' 추가 — 마감일은 작업 종료일로 잡았어`);
 }
 function applyTemplate(p) {
   PHASES.forEach((ph) => {
@@ -697,7 +697,7 @@ function computeAlerts(pid) {
       if (bd > Number(st.approvalDays)) out.push({ level: "danger", kind: "승인 회신 없음", ref: ["doc", d.id], pid: d.projectId, days: bd, title: d.name, desc: `${shortD(d.requestedAt)} 검토요청 후 영업일 ${bd}일 · 승인자 ${d.approver || "미지정"}` });
     }
     if (d.plan && d.plan < t && !["완료", "해당없음", "검토중"].includes(d.status)) {
-      out.push({ level: "warn", kind: "산출물 일정 지연", ref: ["doc", d.id], pid: d.projectId, due: d.plan, dueL: "계획", days: calDays(d.plan), title: `${d.phase} ${d.name}`, desc: `계획 ${shortD(d.plan)} (${dday(d.plan)}) · ${d.status}` });
+      out.push({ level: "warn", kind: "산출물 일정 지연", ref: ["doc", d.id], pid: d.projectId, due: d.plan, dueL: "마감", days: calDays(d.plan), title: `${d.phase} ${d.name}`, desc: `계획 ${shortD(d.plan)} (${dday(d.plan)}) · ${d.status}` });
     }
   });
   S.wbs.filter(scope).forEach((w) => {
@@ -1024,7 +1024,7 @@ function missingCard(pid) {
   return `<div class="card" id="missingCard"><div class="card-h"><h3>날짜 없는 항목</h3><span class="sub">${total}건</span></div><div class="card-b">` +
     sec("마감일 없는 업무", m.task, (x) => row("task", x, x.title, `${go(x, "tasks")};editTask('${x.id}')`), "tasks", "업무") +
     sec("일정 없는 WBS", m.wbs, (x) => row("wbs", x, `${x.wid ? x.wid + " " : ""}${x.title}`, go(x, "wbs")), "wbs", "WBS") +
-    sec("계획일 없는 산출물", m.doc, (x) => row("doc", x, `${x.phase} ${x.name}`, go(x, "docs")), "docs", "산출물") +
+    sec("마감일 없는 산출물", m.doc, (x) => row("doc", x, `${x.phase} ${x.name}`, go(x, "docs")), "docs", "산출물") +
     `</div></div>`;
 }
 function alertRow(a) {
@@ -1424,7 +1424,7 @@ function renderTimeline() {
     const icon = typeIcon(K.icon ? K.icon(it) : kind), color = TYPE_ICON[K.icon ? K.icon(it) : kind][0];
     L += `<div class="tl-r" style="padding-left:${typeof r.indent === "number" ? 14 + r.indent * 16 : r.indent ? 30 : 10}px">${icon}<span class="nm" onclick="${K.open(it)}" title="${esc(K.title(it))}">${esc(K.title(it))}</span><span class="who">${esc(K.st(it))}${K.who(it) ? " · " + esc(K.who(it)) : ""}</span><button class="tl-del" title="삭제" onclick="tlDel('${kind}','${it.id}')">×</button></div>`;
     let bar = "";
-    if (!e0) bar = `<div class="tl-fill"><span>${s0 ? "마감 없음" : "날짜 없음"}</span>${K.s && !s0 && !K.noStartFill ? `<input type="date" title="시작" onchange="tlSet('${kind}','${it.id}','${K.s}',this.value)">` : ""}<input type="date" title="${K.s ? (kind === "ho" ? "완료 예정" : "종료·마감") : "계획일"}" onchange="tlSet('${kind}','${it.id}','${K.e}',this.value)"></div>`;
+    if (!e0) bar = `<div class="tl-fill"><span>${s0 ? "마감 없음" : "날짜 없음"}</span>${K.s && !s0 && !K.noStartFill ? `<input type="date" title="시작" onchange="tlSet('${kind}','${it.id}','${K.s}',this.value)">` : ""}<input type="date" title="${K.s ? (kind === "ho" ? "완료 예정" : "종료·마감") : "마감일"}" onchange="tlSet('${kind}','${it.id}','${K.e}',this.value)"></div>`;
     else if (!K.s || !s0) bar = tlMilestone(e0, x, r0, r1, color, K.open(it), K.title(it), done, `data-k="${kind}" data-id="${it.id}" data-e="${K.e}"`);
     else bar = tlSpan(s0, e0, x, z, r0, r1, color, K.open(it), done ? "done" : !done && e0 < t ? "late" : "", K.title(it), `data-k="${kind}" data-id="${it.id}" data-s="${K.s}" data-e="${K.e}"`);
     R += `<div class="tl-r" style="width:${W}px">${gridBody}${bar}${todayLine}</div>`;
@@ -2638,7 +2638,7 @@ function mailNudge(hid) {
 function mailSend(hid) { const x = S.handoffs.find((h) => h.id === hid); mailto(x, `[${x.code}] ${x.title}`, sendText(x)); }
 
 // ───────────── 산출물 ─────────────
-const DOC_COLS = `<colgroup><col style="width:260px"><col style="width:118px"><col style="width:64px"><col style="width:90px"><col style="width:82px"><col style="width:100px"><col style="width:100px"><col style="width:180px"><col style="width:80px"></colgroup><thead><tr><th>산출물</th><th>상태</th><th>버전</th><th>담당</th><th>계획일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th></th></tr></thead>`;
+const DOC_COLS = `<colgroup><col style="width:260px"><col style="width:118px"><col style="width:64px"><col style="width:90px"><col style="width:82px"><col style="width:100px"><col style="width:100px"><col style="width:180px"><col style="width:80px"></colgroup><thead><tr><th>산출물</th><th>상태</th><th>버전</th><th>담당</th><th>마감일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th></th></tr></thead>`;
 // WBS 기준 표의 산출물 한 줄
 function docRow(d, pid, indent) {
   const late = d.plan && d.plan < today() && !["완료", "해당없음", "검토중"].includes(d.status);
@@ -2653,7 +2653,7 @@ function docRow(d, pid, indent) {
 }
 function setDocDate(id, k, v) {
   const d = S.docs.find((x) => x.id === id); if (!d) return;
-  d[k] = v; d.history = d.history || []; d.history.push({ at: today(), ts: new Date().toISOString(), text: `${k === "plan" ? "계획일" : "공유(검토요청)일"} ${v || "지움"}` });
+  d[k] = v; d.history = d.history || []; d.history.push({ at: today(), ts: new Date().toISOString(), text: `${k === "plan" ? "마감일" : "공유(검토요청)일"} ${v || "지움"}` });
   commit();
 }
 function renderDocs() {
@@ -2672,7 +2672,7 @@ function renderDocs() {
     h += `<div class="mx"><div class="mx-ph" style="background:${ph.color}">
       <div class="id">P.${ph.id.slice(1)}${cur === ph.id ? " · 현재 단계" : ""}</div><div class="nm">${ph.name}</div>
       <ul>${ph.acts.map((a) => `<li>${esc(a)}</li>`).join("")}</ul><div class="prog">승인 ${st.ok}/${st.total}</div></div>
-      <div class="mx-body"><div class="tbl-wrap"><table class="t doc-t"><colgroup><col style="width:260px"><col style="width:118px"><col style="width:64px"><col style="width:90px"><col style="width:124px"><col style="width:170px"><col style="width:100px"><col style="width:180px"><col style="width:80px"></colgroup><thead><tr><th>산출물</th><th>상태</th><th>버전</th><th>담당</th><th>계획일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th></th></tr></thead><tbody>` +
+      <div class="mx-body"><div class="tbl-wrap"><table class="t doc-t"><colgroup><col style="width:260px"><col style="width:118px"><col style="width:64px"><col style="width:90px"><col style="width:124px"><col style="width:170px"><col style="width:100px"><col style="width:180px"><col style="width:80px"></colgroup><thead><tr><th>산출물</th><th>상태</th><th>버전</th><th>담당</th><th>마감일</th><th>공유(검토요청)</th><th>승인</th><th>파일 위치</th><th></th></tr></thead><tbody>` +
       (ds.map((d) => {
         const late = d.plan && d.plan < today() && !["완료", "해당없음", "검토중"].includes(d.status);
         const waiting = d.status === "검토중" && d.requestedAt ? bizDays(d.requestedAt) : null;
@@ -2767,7 +2767,7 @@ function editDoc(id, phaseId, status) { if (window.__reactModals?.editDoc) retur
 }
 function exportDocsCsv() {
   const pid = S.ui.pid;
-  const rows = [["단계", "산출물", "상태", "버전", "담당", "계획일", "검토요청일", "승인자", "승인일", "경로", "메모"]];
+  const rows = [["단계", "산출물", "상태", "버전", "담당", "마감일", "검토요청일", "승인자", "승인일", "경로", "메모"]];
   S.docs.filter((d) => d.projectId === pid).forEach((d) => rows.push([d.phase, d.name, d.status, d.version, d.owner, d.plan, d.requestedAt, d.approver, d.approvedAt, d.path, d.memo]));
   download(fileName("csv", projName(pid), "산출물"), "﻿" + rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n"), "text/csv");
 }
