@@ -245,8 +245,11 @@ textarea.memo-long { min-height: max(240px, calc(100vh - 680px)); field-sizing: 
 .flow-board .col-del svg { width: 14px; height: 14px; }
 .flow-board .col:hover .col-del, .flow-board .col-del.on { opacity: 1; }
 .flow-board .col-del.on { color: var(--danger); background: color-mix(in oklab, var(--danger) 12%, transparent); }
-.flow-board .col-add { background: transparent; border: 1px dashed var(--line2); }
-.flow-board .col-add input { height: 32px; margin: 4px 0 6px; }
+.flow-board .step-plus { align-self: start; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--r-md); background: var(--sub); color: var(--dim); cursor: pointer; }
+.flow-board .step-plus:hover { background: var(--line); color: var(--text); }
+.flow-board .step-plus svg { width: 16px; height: 16px; }
+.flow-board .step-plus-open { align-self: start; display: flex; flex-direction: column; gap: 6px; }
+.flow-board .step-plus-open input { height: 32px; }
 
 /* 설정 > 업무 흐름 단계: 고정 단계는 secondary 배지, 추가한 단계는 outline 배지 + x */
 .flow-steps { display: flex; flex-direction: column; gap: 10px; }

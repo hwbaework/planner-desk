@@ -101,15 +101,18 @@ function workOpen(w) {
 const dragData = (e) => e.dataTransfer.getData("text/plain").split(":");
 
 // ── 단계 보드 (오프라인판 flowBoard) ──
-// 관리자는 보드에서 바로 단계를 추가(맨 끝 칸)·삭제(추가한 단계 칸 머리 x, 두 번 눌러야). 설정 창과 같은 규칙(step.js)
-function StepAdd() {
+// 관리자는 보드에서 바로 단계를 추가·삭제(추가한 단계 칸 머리 x, 두 번 눌러야). 설정 창과 같은 규칙(step.js)
+// 추가는 맨 끝의 좁은 "+" 하나(지라 보드처럼). 누르면 그 자리에서 이름 칸이 열리고 Enter 로 추가, Esc·밖을 누르면 닫힘
+function StepAdd({ open, setOpen }) {
   const [name, setName] = useState("");
-  const add = () => { if (addFlowStep(name)) setName(""); };
+  const add = () => { if (addFlowStep(name)) { setName(""); setOpen(false); } };
+  if (!open) return <button className="step-plus" title="단계 추가" aria-label="단계 추가" onClick={() => setOpen(true)}><Icon n="add" /></button>;
   return (
-    <div className="col col-add">
-      <div className="col-h"><b>단계 추가</b></div>
-      <input type="text" value={name} placeholder="단계 이름" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
-      <button className="add" onClick={add}><Icon n="add" />추가</button>
+    <div className="step-plus-open">
+      <input type="text" autoFocus value={name} placeholder="단계 이름" onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }}
+        onBlur={() => !name.trim() && setOpen(false)} />
+      <button className="btn sm" onMouseDown={(e) => e.preventDefault()} onClick={add}>추가</button>
     </div>
   );
 }
@@ -117,10 +120,11 @@ function StepAdd() {
 function FlowBoard({ list, pid }) {
   const admin = !!useMe()?.admin;
   const [ask, setAsk] = useState("");
+  const [adding, setAdding] = useState(false);
   const FL = E.flowSteps(), cols = [[-2, "정기 업무"], [-1, "일반 업무"], ...FL.map((l, i) => [i, stageLabel(l)])], t = E.today();
   const delStep = (s) => { if (ask !== s) { setAsk(s); return; } delFlowStep(s); setAsk(""); };
   return (
-    <div className="board flow-board" style={{ gridTemplateColumns: `repeat(${cols.length + (admin ? 1 : 0)}, minmax(118px, 1fr))` }}>
+    <div className="board flow-board" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(118px, 1fr))${admin ? (adding ? " 180px" : " 32px") : ""}` }}>
       {cols.map(([i, l]) => {
         const last = FL.length - 1, colOf = (w) => (E.workDone(w) ? last : w.flow);
         let items = i === -2 ? [] : E.boardSort(list.filter((w) => (i === -1 ? w.flow < 0 && w.open : colOf(w) === i)));
@@ -178,7 +182,7 @@ function FlowBoard({ list, pid }) {
           </div>
         );
       })}
-      {admin ? <StepAdd /> : null}
+      {admin ? <StepAdd open={adding} setOpen={setAdding} /> : null}
     </div>
   );
 }
