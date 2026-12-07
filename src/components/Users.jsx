@@ -77,7 +77,7 @@ const randPw = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; return Array
 function MemberForm({ init, projects, onSave, onCancel }) {
   const isAdmin = !!init?.admin;   // 관리자는 이름만 (비밀번호는 화면에서 못 바꿈, 프로젝트는 늘 전부)
   const edit = !!init;
-  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init && init.name !== init.id ? init.name : "", pw: "", role: init?.role === "admin" ? "admin" : "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
+  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "",   // 고칠 때는 지금 이름을 채워 둠 → 아이디만 바꿔도 이름은 그대로 pw: "", role: init?.role === "admin" ? "admin" : "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const all = projects.length > 0 && projects.every((p) => v.projects.includes(p.id));
   const toggle = (id) => set("projects", v.projects.includes(id) ? v.projects.filter((x) => x !== id) : [...v.projects, id]);
