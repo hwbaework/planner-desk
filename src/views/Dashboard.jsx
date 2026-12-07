@@ -53,39 +53,31 @@ export default function Dashboard() {
     );
   }
 
-  const kpis = [
-    [noNoti, "danger", () => E.goWork("ho"), "개발 기한 지남", "완료 예정일이 지난 개발"],
-    [openHo, "", () => E.goWork("ho"), "진행 중 개발 전달", "검수완료 전 건"],
-    [reqDocs, "warn", () => selTab("docs"), "승인 대기 산출물", "검토요청 상태"],
-    [mine, "ok", () => E.goWork("ho"), "테스트 대기", "개발이 끝나 테스트할 건"],
-    [openTasks, "", () => { S.ui.taskFilter = "open"; selTab("tasks"); }, "진행 중 업무", "완료 전 업무"],
-  ];
-  const shown = kpis.filter((k) => k[0]), zero = kpis.filter((k) => !k[0]);
   const wk = E.weekSummary(pid);
-  // (오프라인판의 '수행방법론 진척' 칸은 pid가 있을 때만 그리는데, 그 경우 위에서 이미 끝나므로 전체 보기에서는 항상 프로젝트별 현황 표)
+  // 숫자 카드 한 줄 (shadcn 대시보드 Section Cards): 늘 보이는 3개 + 챙길 것(0이면 안 보임). 누르면 그 화면으로
+  const stats = [
+    [openTasks, "", () => { S.ui.taskFilter = "open"; selTab("tasks"); }, "진행 중 업무", 1],
+    [wk.done, "", () => { S.ui.taskFilter = "done"; selTab("tasks"); }, "완료 · 지난 7일", 1],
+    [wk.due, "", () => selTab("cal"), "마감 예정 · 7일", 1],
+    [noNoti, "danger", () => E.goWork("ho"), "개발 기한 지남"],
+    [mine, "", () => E.goWork("ho"), "테스트 대기"],
+    [reqDocs, "", () => selTab("docs"), "승인 대기 산출물"],
+    [openHo, "", () => E.goWork("ho"), "진행 중 개발 전달"],
+  ].filter((k) => k[4] || k[0]);
   return (
     <>
-      <PageHead title="전체 프로젝트 현황" 
+      <PageHead title="전체 프로젝트 현황"
         actions={<button className="btn primary" onClick={() => E.editProject()}>＋ 프로젝트</button>} />
       <TodayCard pid={pid} alerts={alerts} />
-      {shown.length ? (
-        <div className="kpis grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
-          {shown.map(([v, c, on, l, hh]) => <div key={l} className={`kpi ${c}`} onClick={on}><div className="l">{l}</div><div className="v">{v}</div><div className="h">{hh}</div></div>)}
-        </div>
-      ) : null}
-      {zero.length ? <div className="small muted mt-[-6px] mb-3">없음: {zero.map((k) => k[3]).join(" · ")}</div> : null}
-      <div className="week">
-        {" "}<div className="wk"><span className="wk-i"><TypeIcon kind="task" /></span><div><b>{wk.done}건 완료</b><div className="small muted">지난 7일간</div></div></div>
-        {" "}<div className="wk"><span className="wk-i"><TypeIcon kind="wbs" /></span><div><b>{wk.upd}건 업데이트</b><div className="small muted">지난 7일간</div></div></div>
-        {" "}<div className="wk"><span className="wk-i"><TypeIcon kind="doc" /></span><div><b>{wk.made}건 생성</b><div className="small muted">지난 7일간</div></div></div>
-        {" "}<div className="wk cursor-pointer" onClick={() => selTab("cal")}><span className="wk-i"><TypeIcon kind="event" /></span><div><b>{wk.due}건 마감 예정</b><div className="small muted">다음 7일 이내</div></div></div>
+      <div className="stats">
+        {stats.map(([v, c, on, l]) => <div key={l} className={`stat ${c}`} onClick={on}><div className="stat-l">{l}</div><div className="stat-v">{v}</div></div>)}
       </div>
       <ProjTable />
       <div className="grid2 mt-[14px]">
-        {" "}<div className="card"><div className="card-h"><h3>확인 필요</h3><span className="sub">{alerts.length}건 · 노티가 안 온 건 / 내가 처리할 건</span></div>
+        {" "}<div className="card"><div className="card-h"><h3>확인 필요</h3>{alerts.length ? <span className="badge cnt-b">{alerts.length}</span> : null}</div>
           {" "}{alerts.length ? alerts.slice(0, 30).map((a, i) => <AlertRow key={i} a={a} />) : <div className="empty">지금은 확인할 게 없어</div>}</div>
-        {" "}<div><div className="card"><div className="card-h"><h3>다가오는 일정</h3><span className="sub">오늘부터 14일</span><div className="actions"><IconBtn icon="calendar" title="캘린더 보기" onClick={() => selTab("cal")} /></div></div><UpcomingList pid={pid} n={14} /></div>
-          {" "}<div className="card"><div className="card-h"><h3>상태 개요</h3><span className="sub">업무 상태 · 항목 유형</span><div className="actions"><button className="btn sm" onClick={() => selTab("tasks")}>모든 업무 보기</button></div></div><div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview pid={pid} /></Suspense></div></div>
+        {" "}<div><div className="card"><div className="card-h"><h3>다가오는 일정</h3><div className="actions"><IconBtn icon="calendar" title="캘린더 보기" onClick={() => selTab("cal")} /></div></div><UpcomingList pid={pid} n={14} /></div>
+          {" "}<div className="card"><div className="card-h"><h3>상태 개요</h3><div className="actions"><button className="btn sm" onClick={() => selTab("tasks")}>모든 업무 보기</button></div></div><div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview pid={pid} /></Suspense></div></div>
           {" "}<div className="card"><div className="card-h"><h3>최근 활동</h3></div><div className="card-b"><RecentActivity pid={pid} /></div></div></div>
         {" "}
       </div>
@@ -99,7 +91,7 @@ function AccessCard({ p, pid }) {
   const [shown, setShown] = useState({});
   return (
     <div className="card access">
-      <div className="card-h"><h3>시스템 접속</h3><span className="sub">{p.links.length}개</span><div className="actions"><IconBtn icon="edit" title="편집" onClick={() => E.editProject(pid)} /></div></div>
+      <div className="card-h"><h3>시스템 접속</h3><div className="actions"><IconBtn icon="edit" title="편집" onClick={() => E.editProject(pid)} /></div></div>
       {p.links.map((l, i) => (
         <div key={i} className="acc-row"><b className="acc-n">{l.name || "시스템"}</b>
           {" "}{l.url ? <a className="acc-url" href={l.url} target="_blank" rel="noopener">{l.url}</a> : null}
@@ -163,7 +155,7 @@ function TodayCard({ pid, alerts }) {
   );
   return (
     <div className="card td">
-      <div className="card-h"><h3>오늘 할 일</h3><span className="sub">{t} ({E.wd(t)})</span>
+      <div className="card-h"><h3>오늘 할 일</h3>
         {" "}{miss ? <div className="actions"><button className="btn sm" onClick={() => document.getElementById("missingCard")?.scrollIntoView({ behavior: "smooth" })}>날짜 없는 항목 {miss}건</button></div> : null}</div>
       {" "}<div className="td-grid">
         {col("지난 것 · 확인 필요", overdue.length, overdue.slice(0, 8).map(al), overdue.length > 8 ? <div className="small muted">외 {overdue.length - 8}건</div> : null, "밀린 일 없음")}
@@ -186,7 +178,7 @@ function ProjDash({ pid }) {
     <>
       <div className="card"><div className="card-h"><h3>상태 개요</h3></div><div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview3 pid={pid} /></Suspense></div></div>
       <div className="card mt-[14px]">
-        <div className="card-h"><h3>메뉴별 화면</h3><span className="sub">{all.length}개 화면</span><div className="actions"><button className="btn sm" onClick={() => selTab("timeline")}>타임라인</button></div></div>
+        <div className="card-h"><h3>메뉴별 화면</h3><div className="actions"><button className="btn sm" onClick={() => selTab("timeline")}>타임라인</button></div></div>
         {" "}<div className="tbl-wrap"><table className="t"><thead><tr><th className="w-[1%]">ID</th><th>메뉴</th><th className="w-[30%]">진척</th><th className="nowrap w-[1%]">화면설계 확정</th><th className="nowrap w-[1%]">기능정의서</th><th className="nowrap w-[1%]">테스트 케이스</th></tr></thead><tbody>
           {T.roots.length ? T.roots.map((w) => {
             const l = leafOf(w), pc = avg(l);
@@ -306,7 +298,7 @@ function MissingCard({ pid }) {
     </>
   ) : null;
   return (
-    <div className="card" id="missingCard"><div className="card-h"><h3>날짜 없는 항목</h3><span className="sub">{total}건</span></div><div className="card-b">
+    <div className="card" id="missingCard"><div className="card-h"><h3>날짜 없는 항목</h3><span className="badge cnt-b">{total}</span></div><div className="card-b">
       {sec("마감일 없는 업무", m.task, (x) => row("task", x, x.title, () => { go(x, "tasks"); E.editTask(x.id); }), "tasks", "업무")}
       {sec("일정 없는 WBS", m.wbs, (x) => row("wbs", x, `${x.wid ? x.wid + " " : ""}${x.title}`, () => go(x, "wbs")), "wbs", "WBS")}
       {sec("계획일 없는 산출물", m.doc, (x) => row("doc", x, `${x.phase} ${x.name}`, () => go(x, "docs")), "docs", "산출물")}

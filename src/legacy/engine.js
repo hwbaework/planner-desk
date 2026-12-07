@@ -2221,7 +2221,9 @@ function importTaskCsv(text) { if (window.__reactModals?.importTaskCsv) return w
     } },
   ], true);
 }
-function logTask(x, type, text, at, extra) { x.log = x.log || []; x.log.push(Object.assign({ id: uid("l"), at: at || today(), ts: new Date().toISOString(), type, text }, extra || {})); }
+// 기록에는 사람이 쓴 것만 남긴다. 상태·단계가 바뀔 때 자동으로 쓰던 줄("기획(으)로", "진행중 → 완료")은 왔다갔다 할 때마다 쌓여 쓸모없어 남기지 않음
+const AUTO_LOG = /\(으\)로( 되돌림.*)?$|^협의 결정 → 기획으로$/;
+function logTask(x, type, text, at, extra) { if (type === "status" || AUTO_LOG.test(text || "")) return; x.log = x.log || []; x.log.push(Object.assign({ id: uid("l"), at: at || today(), ts: new Date().toISOString(), type, text }, extra || {})); }
 // 진행 기록 입력칸의 '누구에게'·'링크'
 function tlExtra() { const to = $("tlTo")?.value.trim(), link = $("tlLink")?.value.trim(); return Object.assign({}, to ? { to } : {}, link ? { link } : {}); }
 function setTask(id, k, v) { const x = S.tasks.find((t) => t.id === id); const prev = x.status; x[k] = v; x.updatedAt = new Date().toISOString(); if (k === "status") { markDone(x, prev); if (prev !== v) logTask(x, "status", `${prev} → ${v}`); } commit(); if (k === "status" && v === "완료") toast("완료 처리"); }

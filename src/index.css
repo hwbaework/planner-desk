@@ -321,3 +321,12 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 .form .lab-row { display: flex; align-items: center; } .form .lab-row > label:first-child { flex: 1; }
 .form .lab-aside { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--dim); cursor: pointer; }
 .form .lab-aside input { width: 14px; height: 14px; }
+
+/* 대시보드 숫자 카드 한 줄 (shadcn Section Cards): 작은 이름 + 큰 숫자, 누르면 그 화면 */
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
+.stat { border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel); box-shadow: var(--shadow); padding: 16px 20px; cursor: pointer; transition: box-shadow .15s; }
+.stat:hover { box-shadow: var(--shadow-md); }
+.stat-l { font-size: 13px; color: var(--dim); }
+.stat-v { font-size: 28px; font-weight: 600; letter-spacing: -.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.stat.danger .stat-v { color: var(--danger); }
+.badge.cnt-b { background: var(--sub); color: var(--text); margin-left: 6px; }
