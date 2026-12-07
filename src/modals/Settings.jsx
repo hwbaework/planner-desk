@@ -73,9 +73,7 @@ function MyName({ name }) {
   const [v, setV] = useState(name);
   const save = () => { const t = v.trim(); if (!t) { setV(name); return; } if (t !== name) renameMe(t); };
   return (
-    <div className="me-info" data-nosnap><Avatar name={v || name} size={24} />
-      <input type="text" value={v} maxLength={20} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
-    </div>
+    <input type="text" data-nosnap value={v} maxLength={20} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
   );
 }
 
