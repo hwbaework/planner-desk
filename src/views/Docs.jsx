@@ -181,9 +181,8 @@ export default function Docs() {
   const naN = S.docs.filter((d) => d.projectId === pid && d.status === "해당없음").length;
   return (
     <>
-      {/* 추가는 위 오른쪽 하나 (업무 관리의 "업무 추가"와 같은 자리). 단계는 지금 단계로 열리고 창에서 고름 */}
       <PageHead title="산출물 관리"
-        actions={<><DocTools pid={pid} /><button className="btn primary" onClick={() => E.editDoc(null, cur)}><Icon n="add" />산출물 추가</button></>} />
+        actions={<DocTools pid={pid} />} />
       {naN ? <div className="filters"><button className={`chip ${S.ui.showNA ? "active" : ""}`} onClick={() => { S.ui.showNA = S.ui.showNA ? 0 : 1; E.persistUI(); E.render(); }}>해당없음 {naN}개 {S.ui.showNA ? "숨기기" : "보기"}</button></div> : null}
       {E.PHASES.map((ph) => {
         const ds = S.docs.filter((d) => d.projectId === pid && d.phase === ph.id && (S.ui.showNA || d.status !== "해당없음")).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
@@ -192,7 +191,8 @@ export default function Docs() {
         return (
           <div className="mx" key={ph.id}>
             <div className="mx-ph" style={{ background: ph.color }}>
-              <div className="id">P.{ph.id.slice(1)}{cur === ph.id ? " · 현재 단계" : ""}</div><div className="nm">{ph.name}</div>
+              {/* 추가는 단계마다: 왼쪽 단계 칸 맨 위 "P.n" 줄 오른쪽 (그 단계로 열림) */}
+              <div className="id"><span>P.{ph.id.slice(1)}{cur === ph.id ? " · 현재 단계" : ""}</span><button className="ph-add" onClick={() => E.editDoc(null, ph.id)} title={`${ph.name} 산출물 추가`}><Icon n="add" />추가</button></div><div className="nm">{ph.name}</div>
               <ul>{ph.acts.map((a, i) => <li key={i}>{a}</li>)}</ul><div className="prog">승인 {st.ok}/{st.total}</div>
             </div>
             <div className="mx-body">

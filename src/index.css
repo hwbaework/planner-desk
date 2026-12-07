@@ -194,6 +194,11 @@ body { background: var(--bg); color: var(--text); }
 .btn:focus-visible, .chip:focus-visible, .seg button:focus-visible, .ico-btn:focus-visible, .navi:focus-visible { outline: none; border-color: var(--ring-b); box-shadow: 0 0 0 3px var(--ring-c); }
 .ico-btn { border-radius: var(--r-md); }
 .ico-btn:hover { background: var(--accentw); }
+/* 산출물 단계 칸(색 바탕) 맨 위 줄 오른쪽 "추가" */
+.mx-ph .id { display: flex; align-items: center; gap: 8px; }
+.mx-ph .ph-add { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: rgb(255 255 255 / .18); color: #fff; font-size: 12px; font-weight: 500; cursor: pointer; opacity: 1; }
+.mx-ph .ph-add:hover { background: rgb(255 255 255 / .3); }
+.mx-ph .ph-add .ico { width: 14px; height: 14px; }
 .ico-btn.del.on { color: var(--danger); background: color-mix(in oklab, var(--danger) 12%, transparent); }   /* 두 번 눌러 지우기: 한 번 누른 상태 */
 
 /* Input · Textarea · NativeSelect: h-9 rounded-md border-input px-3 text-sm shadow-xs, 포커스 링 3px */
