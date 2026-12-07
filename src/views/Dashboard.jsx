@@ -186,7 +186,7 @@ function ProjDash({ pid }) {
     <>
       <div className="card"><div className="card-h"><h3>상태 개요</h3></div><div className="card-b"><StatusOverview3 pid={pid} /></div></div>
       <div className="card mt-[14px]">
-        <div className="card-h"><h3>메뉴별 화면</h3><span className="sub">{all.length}개 화면</span><div className="actions"><button className="btn sm" onClick={() => selTab("wbs")}>WBS</button></div></div>
+        <div className="card-h"><h3>메뉴별 화면</h3><span className="sub">{all.length}개 화면</span><div className="actions"><button className="btn sm" onClick={() => selTab("timeline")}>타임라인</button></div></div>
         {" "}<div className="tbl-wrap"><table className="t"><thead><tr><th className="w-[1%]">ID</th><th>메뉴</th><th className="w-[30%]">진척</th><th className="nowrap w-[1%]">화면설계 확정</th><th className="nowrap w-[1%]">기능정의서</th><th className="nowrap w-[1%]">테스트 케이스</th></tr></thead><tbody>
           {T.roots.length ? T.roots.map((w) => {
             const l = leafOf(w), pc = avg(l);
@@ -234,49 +234,52 @@ function ProjTable() {
 }
 
 // 상태 개요 도넛 (업무 상태 분포)
-function Donut({ parts, center, sub }) {
-  const total = parts.reduce((a, p) => a + p[1], 0), R = 52, C = 2 * Math.PI * R;
-  let off = 0;
-  const arcs = total ? parts.filter((p) => p[1]).map(([l, v, color]) => {
-    const len = (v / total) * C;
-    const a = <circle key={l} r={R} cx="70" cy="70" fill="none" stroke={color} strokeWidth="18" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-off} transform="rotate(-90 70 70)" />;
-    off += len; return a;
-  }) : <circle r={R} cx="70" cy="70" fill="none" stroke="var(--line)" strokeWidth="18" />;
+// 상태 색 (모든 상태 개요가 같은 색을 씀)
+const ST_COLOR = { 진행: "#3b82f6", 대기: "#f59e0b", 예정: "#a3adbd", 완료: "#10b981", 오픈: "#ef4444", 미착수: "#a3adbd", 작성중: "#3b82f6", 검토중: "#f59e0b" };
+
+// 상태 한 묶음: 남은 수(크게) · 완료율 · 한 줄 막대 · 상태별 수. 누르면 그 화면으로
+function StatBlock({ title, parts, onOpen }) {
+  const total = parts.reduce((x, p) => x + p[1], 0), done = parts.find(([l]) => l === "완료")?.[1] || 0;
+  const pct = total ? Math.round((done / total) * 100) : 0;
   return (
-    <div className="donut"><svg viewBox="0 0 140 140" width="140" height="140">{arcs}<text x="70" y="68" textAnchor="middle" className="dn-v">{center}</text><text x="70" y="88" textAnchor="middle" className="dn-l">{sub}</text></svg>
-      {" "}<div className="dn-legend">{parts.map(([l, v, c]) => <div key={l}><i style={{ background: c }}></i>{l} <b>{v}</b></div>)}</div></div>
-  );
-}
-function StatusOverview3({ pid }) {
-  const { S } = useStore();
-  const of = (list, sts) => sts.map(([l, c, f]) => [l, list.filter(f).length, c]);
-  const ts = S.tasks.filter((x) => x.projectId === pid), rs = S.risks.filter((x) => x.projectId === pid), ds = S.docs.filter((x) => x.projectId === pid && x.status !== "해당없음");
-  // 가운데는 아직 안 끝난 수, 제목 옆에 전체 수
-  const box = (title, tab, parts, n) => {
-    const left = parts.filter(([l]) => l !== "완료").reduce((x, p) => x + p[1], 0);
-    return <div className="ov3 cursor-pointer" onClick={() => selTab(tab)}><div className="ov3-h">{title} <span className="muted font-medium">전체 {n}</span></div><Donut parts={parts} center={left} sub="남음" /></div>;
-  };
-  return (
-    <div className="ov3-wrap">
-      {box("업무", "tasks", of(ts, [["진행중", "#1d7afc", (x) => x.status === "진행중" && !E.isFutureTask(x)], ["대기", "#f18d13", (x) => x.status === "대기"], ["예정", "#8590a2", E.isFutureTask], ["완료", "#22a06b", (x) => x.status === "완료"]]), ts.length)}
-      {box("이슈 · 리스크", "risks", of(rs, [["오픈", "#e2483d", (x) => (x.status || "오픈") === "오픈"], ["진행", "#1d7afc", (x) => x.status === "진행"], ["완료", "#22a06b", (x) => x.status === "완료"]]), rs.length)}
-      {box("산출물", "docs", of(ds, E.DOC_ST.filter((k) => k !== "해당없음").map((k) => [k, { 미착수: "#8590a2", 작성중: "#1d7afc", 검토중: "#f18d13", 완료: "#22a06b" }[k] || "#8590a2", (x) => x.status === k])), ds.length)}
+    <div className="sb" onClick={onOpen}>
+      <div className="sb-h"><span>{title}</span><span className="sb-pct">완료 {pct}%</span></div>
+      <div className="sb-n">{total - done}<span>남음 / {total}</span></div>
+      <div className="sb-bar">{total ? parts.filter((p) => p[1]).map(([l, v]) => <i key={l} style={{ flex: v, background: ST_COLOR[l] }} title={`${l} ${v}`}></i>) : <i style={{ flex: 1 }}></i>}</div>
+      <div className="sb-leg">{parts.map(([l, v]) => <span key={l} className={v ? "" : "zero"}><i style={{ background: ST_COLOR[l] }}></i>{l}<b>{v}</b></span>)}</div>
     </div>
   );
 }
+
+// 업무 상태 나누기 (진행·대기·예정·완료)
+const taskParts = (ts) => [["진행", ts.filter((x) => x.status === "진행중" && !E.isFutureTask(x)).length], ["대기", ts.filter((x) => x.status === "대기").length],
+  ["예정", ts.filter(E.isFutureTask).length], ["완료", ts.filter((x) => x.status === "완료").length]];
+
+// 프로젝트 하나: 업무 · 이슈 · 산출물
+function StatusOverview3({ pid }) {
+  const { S } = useStore();
+  const mine = (l) => l.filter((x) => x.projectId === pid);
+  const rs = mine(S.risks), ds = mine(S.docs).filter((x) => x.status !== "해당없음");
+  const by = (l, k, f = (x) => x.status === k) => [k, l.filter(f).length];
+  return (
+    <div className="sb-wrap">
+      <StatBlock title="업무" parts={taskParts(mine(S.tasks))} onOpen={() => selTab("tasks")} />
+      <StatBlock title="이슈 · 리스크" parts={[by(rs, "오픈", (x) => (x.status || "오픈") === "오픈"), by(rs, "진행"), by(rs, "완료")]} onOpen={() => selTab("risks")} />
+      <StatBlock title="산출물" parts={E.DOC_ST.filter((k) => k !== "해당없음").map((k) => by(ds, k))} onOpen={() => selTab("docs")} />
+    </div>
+  );
+}
+// 전체 보기: 업무 상태 + 항목 수
 function StatusOverview({ pid }) {
   const { S } = useStore();
   const sc = (x) => (pid ? x.projectId === pid : !E.proj(x.projectId)?.archived);
-  const ts = S.tasks.filter(sc);
-  const parts = [["진행중", ts.filter((x) => x.status === "진행중" && !E.isFutureTask(x)).length, "#1d7afc"], ["대기", ts.filter((x) => x.status === "대기").length, "#f18d13"],
-    ["예정", ts.filter(E.isFutureTask).length, "#8590a2"], ["완료", ts.filter((x) => x.status === "완료").length, "#22a06b"]];
-  const types = [["task", "업무", ts.length], ["ho", "개발 전달", S.handoffs.filter(sc).length], ["doc", "산출물", S.docs.filter((d) => sc(d) && d.status !== "해당없음").length],
-    ["bug", "이슈", S.risks.filter(sc).length], ["wbs", "화면", S.screens.filter(sc).length]];
-  const max = Math.max(1, ...types.map((x) => x[2]));
+  const types = [["task", "업무", S.tasks.filter(sc).length, "tasks"], ["ho", "개발 전달", S.handoffs.filter(sc).length, "tasks"], ["doc", "산출물", S.docs.filter((d) => sc(d) && d.status !== "해당없음").length, "docs"],
+    ["bug", "이슈", S.risks.filter(sc).length, "risks"], ["wbs", "화면", S.screens.filter(sc).length, "screens"]];
   return (
-    <div className="ov"><Donut parts={parts} center={ts.length} sub={pid ? "업무" : "전체 업무"} />
-      {" "}<div className="ov-types"><div className="small muted mb-[6px]">항목 유형</div>
-        {types.map(([k, l, n]) => <div key={k} className="ov-row"><TypeIcon kind={k} /><span className="tlabel w-[78px]">{l}</span><span className="ov-bar"><i style={{ width: `${(n / max) * 100}%` }}></i></span><b>{n}</b></div>)}</div></div>
+    <div className="sb-wrap">
+      <StatBlock title="업무" parts={taskParts(S.tasks.filter(sc))} onOpen={() => selTab("tasks")} />
+      <div className="sb-types">{types.map(([k, l, n, tab]) => <span key={k} className="sb-type" onClick={() => selTab(tab)}><TypeIcon kind={k} />{l}<b>{n}</b></span>)}</div>
+    </div>
   );
 }
 
