@@ -19,7 +19,7 @@ const META = ["v", "updatedAt", "settings", "seq"];
 //  - 인원: 관리자가 상단바 "접속 N명" → 인원 관리에서 이름·비밀번호를 만들어 준다 (members 표, 비밀번호는 해시로만 저장)
 //  맞으면 30일짜리 쿠키(세션 번호 + 서명)를 준다. 세션은 서버(sessions 표)에 남아서
 //  관리자가 막거나 지우거나 비밀번호를 바꾸면 그 사람 세션을 지우고 열린 창도 끊는다.
-//  같은 이름(관리자는 관리자 칸)으로 5번 틀리면 1시간 잠긴다.
+//  틀려도 잠그지 않는다(틀릴 때마다 1초 늦추기만).
 //  관리자 비밀번호를 바꾸면 모든 쿠키가 무효가 된다 (서명 키).
 const COOKIE = "pd_auth";
 const SESSION_DAYS = 30;
@@ -71,7 +71,7 @@ async function readSession(request, env, desk) {
 const esc = (t) => String(t || "").replace(/[<>&"]/g, "");
 
 function loginPage(wrong, id = "") {
-  const msg = { locked: "여러 번 틀려서 잠겼습니다. 1시간 뒤에 다시 해 주세요", off: "관리자가 막은 이름입니다", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "이름이나 비밀번호가 맞지 않습니다" : "");
+  const msg = { off: "관리자가 막은 이름입니다", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "이름이나 비밀번호가 맞지 않습니다" : "");
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>기획 데스크</title><link rel="icon" href="/favicon.svg"><style>
 /* 앱과 같은 shadcn/ui neutral: Card + Input(h-9) + Button(primary, h-9) */
@@ -113,15 +113,11 @@ async function gate(request, env) {
     const given = String(form.get("pw") || "");
     const adminName = await desk.adminName();
     const asAdmin = !id || id === adminName;   // 이름이 비었거나 관리자 이름이면 관리자
-    const lockKey = asAdmin ? "#admin" : id;
-    if (await desk.authLocked(lockKey)) return { res: loginPage("locked", id) };
     const ok = asAdmin ? ((await samePw(given, env.ADMIN_PASSWORD)) || (await desk.adminCheck(given)) ? "ok" : "") : await desk.memberCheck(id, given);
     if (!ok) {
-      await desk.authFail(lockKey);
       await new Promise((r) => setTimeout(r, 1000));   // 마구 넣어 보기 늦추기
       return { res: loginPage(true, id) };
     }
-    await desk.authOk(lockKey);
     if (ok === "off") return { res: loginPage("off", id) };
     const exp = Date.now() + SESSION_DAYS * 86400000;
     const sid = crypto.randomUUID().replace(/-/g, "");
@@ -183,7 +179,7 @@ export class Desk extends DurableObject {
       CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, uid TEXT NOT NULL, admin INTEGER DEFAULT 0, exp INTEGER, created INTEGER, seen INTEGER, ua TEXT);
       CREATE TABLE IF NOT EXISTS members (name TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL, active INTEGER DEFAULT 1, created INTEGER,
         role TEXT DEFAULT 'edit', projects TEXT);
-      CREATE TABLE IF NOT EXISTS fails (key TEXT PRIMARY KEY, n INTEGER DEFAULT 0, until INTEGER DEFAULT 0);
+      DROP TABLE IF EXISTS fails;
       DROP TABLE IF EXISTS blocked;
       CREATE TABLE IF NOT EXISTS admin (k INTEGER PRIMARY KEY CHECK (k = 1), name TEXT, salt TEXT, hash TEXT);
     `);
@@ -192,23 +188,6 @@ export class Desk extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
-  // ── 틀린 횟수 (이름별, 관리자는 "#admin") ──
-  authRead(key) {
-    return [...this.sql.exec("SELECT n, until FROM fails WHERE key = ?", key)][0] || { n: 0, until: 0 };
-  }
-  authLocked(key) {
-    return this.authRead(key).until > Date.now();
-  }
-  authFail(key) {
-    const a = this.authRead(key);
-    if (a.until && a.until <= Date.now()) { a.n = 0; a.until = 0; }
-    a.n += 1;
-    if (a.n >= 5) a.until = Date.now() + 3600000;
-    this.sql.exec("INSERT OR REPLACE INTO fails (key, n, until) VALUES (?, ?, ?)", key, a.n, a.until);
-  }
-  authOk(key) {
-    this.sql.exec("DELETE FROM fails WHERE key = ?", key);
-  }
 
   // ── 권한 ──
   //  관리자: 전부. 인원: 기능은 다 쓰되, 보이는 프로젝트만 관리자가 고른 것(projects = [id…])으로 제한.
@@ -335,7 +314,6 @@ export class Desk extends DurableObject {
       if (nn !== name) {
         this.sql.exec("UPDATE members SET name = ? WHERE name = ?", nn, name);
         this.sql.exec("UPDATE sessions SET uid = ? WHERE uid = ? AND admin = 0", nn, name);
-        this.sql.exec("DELETE FROM fails WHERE key = ?", name);
       }
       this.resendTo(nn);
       return;
@@ -343,7 +321,7 @@ export class Desk extends DurableObject {
     if ((act === "off" || act === "del") && name === me.uid) throw new Error("나 자신은 막거나 지울 수 없습니다");
     if (act === "off") { this.sql.exec("UPDATE members SET active = 0 WHERE name = ?", name); this.endSessionsOf(name, true); return; }
     if (act === "on") { this.sql.exec("UPDATE members SET active = 1 WHERE name = ?", name); return; }
-    if (act === "del") { this.sql.exec("DELETE FROM members WHERE name = ?", name); this.sql.exec("DELETE FROM fails WHERE key = ?", name); this.endSessionsOf(name, true); return; }
+    if (act === "del") { this.sql.exec("DELETE FROM members WHERE name = ?", name); this.endSessionsOf(name, true); return; }
     throw new Error("알 수 없는 요청");
   }
 
