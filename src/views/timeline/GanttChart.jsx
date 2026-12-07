@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Gantt, Willow } from "@svar-ui/react-gantt";
 import "@svar-ui/react-gantt/all.css";
 import "./gantt.css";
@@ -84,15 +84,23 @@ function NameCell({ row }) {
 function StateCell({ row }) {
   const r = ROWS[row.id];
   if (!r) return null;
-  if (r.grp) return <span className="gt-who">{r.p.start && r.p.end ? `${E.shortD(r.p.start)} ~ ${E.shortD(r.p.end)}` : "사업 기간 없음"}</span>;
+  if (r.grp) return <span className="gt-who">{r.p.start && r.p.end ? "사업 기간" : "사업 기간 없음"}</span>;
   if (r.epic) return <span className="gt-who">{r.st}</span>;
   const who = r.K.who(r.x), noDate = !r.x[r.K.e];
   return <span className="gt-who">{noDate ? "날짜 없음 · " : ""}{r.K.st(r.x)}{who ? " · " + who : ""}</span>;
 }
 
-const GRID_W = 430;   // 왼쪽 표 폭
+// 시작·종료 날짜 칸 (월/일)
+const md = (d) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "");
+const datesOf = (r) => (r.grp ? [r.p.start, r.p.end] : r.epic ? [r.s, r.e] : [r.K.s ? r.x[r.K.s] : "", r.x[r.K.e]]);
+const StartCell = ({ row }) => { const r = ROWS[row.id]; return r ? <span className="gt-who">{md(datesOf(r)[0])}</span> : null; };
+const EndCell = ({ row }) => { const r = ROWS[row.id]; return r ? <span className="gt-who">{md(datesOf(r)[1])}</span> : null; };
+
+const GRID_W = 520;   // 왼쪽 표 폭
 const COLUMNS = [
   { id: "text", header: "항목", flexgrow: 1, cell: NameCell },
+  { id: "from", header: "시작", width: 56, cell: StartCell },
+  { id: "to", header: "종료", width: 56, cell: EndCell },
   { id: "state", header: "상태 · 담당", width: 140, cell: StateCell },
 ];
 
@@ -110,12 +118,19 @@ function saveDates(r, task) {
   E.commit(); E.toast("날짜 저장");
 }
 
-export default function GanttChart({ rows, r0, r1, zoom, note }) {
+export default function GanttChart({ rows, r0, r1, zoom }) {
   const today = E.today();
   const box = useRef(null);
+  // 창 폭이 바뀌면 년·전체 보기의 칸 폭을 다시 맞춘다
+  const [boxW, setBoxW] = useState(1100);
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setBoxW(Math.round(e.contentRect.width)));
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, []);
   ROWS = useMemo(() => Object.fromEntries(rows.map((r, i) => [String(i + 1), r])), [rows]);
   const tasks = useMemo(() => rows.map((r, i) => toTask(r, i, today)), [rows, today]);
-  const { scales, cellWidth } = scalesOf(zoom, r0, r1, (box.current?.clientWidth || 1100) - GRID_W);
+  const { scales, cellWidth } = scalesOf(zoom, r0, r1, boxW - GRID_W);
 
   const init = (api) => {
     const item = (id) => { const r = ROWS[id]; return r && !r.grp && !r.epic ? r : null; };
@@ -142,7 +157,6 @@ export default function GanttChart({ rows, r0, r1, zoom, note }) {
 
   return (
     <div className="gt-box" ref={box} onDoubleClick={openBar}>
-      {note ? <div className="gt-note">{note}</div> : null}
       <Willow fonts={false}>
         <Gantt tasks={tasks} links={[]} taskTypes={TASK_TYPES} columns={COLUMNS} scales={scales} cellWidth={cellWidth} cellHeight={34} scaleHeight={30} gridWidth={GRID_W}
           start={day(r0)} end={day(E.addDays(r1, 1))} unscheduledTasks highlightTime={mark} init={init} />

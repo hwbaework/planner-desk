@@ -1,7 +1,5 @@
 /* 타임라인 간트 (SVAR React Gantt) — 색·글자를 앱 테마에 맞춤 */
-.gt-box { position: relative; height: calc(100vh - 250px); min-height: 380px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
-/* 항목이 없을 때 눈금 위에 띄우는 한 줄 */
-.gt-note { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); z-index: 3; padding: 6px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--dim); font-size: 13px; pointer-events: none; }
+.gt-box { height: calc(100vh - 250px); min-height: 380px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
 /* 막대 모양: 모서리와 글자 */
 .gt-box .wx-bar { border-radius: 6px; font-size: 12px; font-weight: 600; }
 .gt-box .wx-bar.wx-milestone { border-radius: 2px; }

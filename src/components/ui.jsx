@@ -80,8 +80,8 @@ export function MonthJump({ value, onPick, children }) {
   );
 }
 
-// WBS와 타임라인은 같은 계획을 보는 두 모양 → 메뉴는 하나, 화면 위에서 바꿔 봄
-const PLAN_VIEWS = [["wbs", "WBS 표"], ["timeline", "타임라인"]];
+// 타임라인 화면 안의 두 보기: 간트(기본) / WBS 표(작업을 표로 고칠 때). 메뉴는 "타임라인" 하나
+const PLAN_VIEWS = [["timeline", "간트"], ["wbs", "WBS 표"]];
 export const PlanSwitch = ({ tab }) => (
   <span className="seg">
     {PLAN_VIEWS.map(([k, l]) => (

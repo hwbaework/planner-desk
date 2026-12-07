@@ -45,10 +45,18 @@ export default function Timeline() {
   // 고른 달로 이동. 사업 기간 보기는 날짜를 옮길 수 없으니 연도 보기로 바꿈
   const jump = (ym) => { S.ui.tlAnchor = ym + "-01"; if (S.ui.tlZoom === "all") S.ui.tlZoom = "year"; E.persistUI(); E.render(); };
   const empty = rows.length <= (pid ? pid.length : 0);
+  // 연도 보기의 기간은 프로젝트 정보에 적어 둔 사업 기간·차년도를 따른다 → 제목 옆에 보여 주고, 누르면 그 설정이 열림
+  const shown = pid ? pid.map((id) => E.proj(id)).filter(Boolean) : E.activeProjects();
+  const one = shown.length === 1 ? shown[0] : null;
+  const dot = (d) => (d || "?").replace(/-/g, ".");
+  const yi = one ? (one.years || []).findIndex((y) => y.start <= t && t <= y.end) : -1;
+  const title = one ? (
+    <>타임라인 <span className="proj-period" onClick={() => E.editProject(one.id)} title="사업 기간·차년도 설정">사업 기간 {one.start || one.end ? `${dot(one.start)} ~ ${dot(one.end)}` : "없음"}{yi >= 0 ? <> · <span className="on">{yi + 1}차년도</span></> : null}</span></>
+  ) : "타임라인";
 
   return (
     <>
-      <PageHead title="타임라인" meta=""
+      <PageHead title={title} meta={empty ? "이 기간에 표시할 항목 없음" : ""}
         actions={<><PlanSwitch tab="timeline" /><button className="btn primary" onClick={() => E.tlAdd()}>+ 추가</button></>} />
       <div className="cal-bar">
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.tlShift(-1)} title="이전" aria-label="이전" html={E.ICO_PREV} />
@@ -68,13 +76,13 @@ export default function Timeline() {
           <Tog key={k} on={S.ui.tlKinds[k]} onClick={(u) => { u.tlKinds[k] = u.tlKinds[k] ? 0 : 1; }} label={K.l} icon={<TypeIcon kind={k} />} />
         ))}{" "}
         <span className="f-right">
-          <Tog on={S.ui.tlHideDone} onClick={(u) => { u.tlHideDone = u.tlHideDone ? 0 : 1; }} label="완료 숨기기" />
-          <Tog on={S.ui.tlMissing} onClick={(u) => { u.tlMissing = u.tlMissing ? 0 : 1; }} label="날짜 없는 항목" />
+          <Tog on={S.ui.tlHideDone} onClick={(u) => { u.tlHideDone = u.tlHideDone ? 0 : 1; }} label="완료(제출)한 항목 빼고 보기" />
+          <Tog on={S.ui.tlMissing} onClick={(u) => { u.tlMissing = u.tlMissing ? 0 : 1; }} label="날짜 없는 항목도 보기" />
         </span>
       </div>
       {/* 항목이 없는 기간(예: 2030년)도 달력 눈금은 그대로 보여 준다 */}
       <Suspense fallback={<div className="card"><div className="empty">간트 차트 불러오는 중</div></div>}>
-        <GanttChart rows={rows} r0={r0} r1={r1} zoom={S.ui.tlZoom} note={empty ? "이 기간에 표시할 항목이 없어" : ""} />
+        <GanttChart rows={rows} r0={r0} r1={r1} zoom={S.ui.tlZoom} />
       </Suspense>
     </>
   );
