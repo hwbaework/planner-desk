@@ -75,7 +75,7 @@ const randPw = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; return Array
 // 사람 추가·수정 칸: 이름 · 역할(일반/관리자) · 비밀번호 · 볼 수 있는 프로젝트(하나씩 고름. 새 프로젝트는 여기 체크해야 보임)
 // 관리자 역할 = 인원 관리·휴지통·모든 프로젝트. 처음 관리자(비밀번호만으로 들어오는 사람)는 역할을 못 바꿈
 function MemberForm({ init, projects, onSave, onCancel }) {
-  const isAdmin = !!init?.admin;   // 관리자는 이름만 (비밀번호는 화면에서 못 바꿈, 프로젝트는 늘 전부)
+  const isAdmin = !!init?.admin;   // 처음 관리자는 이름만 (아이디·비밀번호는 화면에서 못 바꿈, 프로젝트는 늘 전부)
   const edit = !!init;
   const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "",   // 고칠 때는 지금 이름을 채워 둠 → 아이디만 바꿔도 이름은 그대로 pw: "", role: init?.role === "admin" ? "admin" : "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []) }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
@@ -86,7 +86,7 @@ function MemberForm({ init, projects, onSave, onCancel }) {
     <div className="note-box" style={{ marginBottom: 12 }} data-nosnap>
       {/* 한 줄: 이름 · 비밀번호(자동) · 취소 · 저장. 좁으면 아래로 넘어감 */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
-        <div style={{ flex: "1 1 130px", minWidth: 0 }}><label>아이디</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", e.target.value)} style={{ width: "100%" }} autoComplete="off" /></div>
+        <div style={{ flex: "1 1 130px", minWidth: 0 }}><label>아이디</label><input type="text" maxLength={20} value={v.name} disabled={isAdmin} title={isAdmin ? "관리자 아이디는 바꿀 수 없음" : undefined} onChange={(e) => set("name", e.target.value)} style={{ width: "100%" }} autoComplete="off" /></div>
         <div style={{ flex: "1 1 130px", minWidth: 0 }}><label>이름</label><input type="text" maxLength={20} value={v.disp} placeholder={v.name} onChange={(e) => set("disp", e.target.value)} style={{ width: "100%" }} /></div>
         {isAdmin ? null : <div style={{ flex: "0 0 110px" }}><label>역할</label>
           <select value={v.role} onChange={(e) => set("role", e.target.value)} style={{ width: "100%" }}>
@@ -143,7 +143,7 @@ function UsersModal({ onCount }) {
   const projName = (ids) => (ids == null ? "모두" : ids.map((id) => S.projects.find((p) => p.id === id)?.name).filter(Boolean).join(", ") || "없음");
   const save = async (v, old) => {
     const body = old === "#admin"
-      ? { act: "admin", newName: v.name, disp: v.disp || v.name }
+      ? { act: "admin", disp: v.disp || v.name }
       : old
       ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, projects: v.projects, disp: v.disp || v.name }
       : { act: "add", name: v.name, pw: v.pw, role: v.role, projects: v.projects, disp: v.disp || v.name };

@@ -294,16 +294,10 @@ export class Desk extends DurableObject {
     const roleV = role === "admin" ? "admin" : role === "view" ? "view" : "edit";   // admin = 관리자 역할(인원 관리·휴지통·모든 프로젝트)
     const projV = Array.isArray(projects) ? JSON.stringify(projects.filter((x) => typeof x === "string")) : null;
     if (act === "admin") {
-      // 관리자 이름 바꾸기. 비밀번호는 화면에서 못 바꾼다(실수로 바꿔 못 들어오는 일 막기) — 바꿀 때는 ADMIN_PASSWORD 시크릿으로
-      const nn = cleanName(newName);
-      if (!nn) throw new Error("이름을 넣어 주세요");
-      if ([...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nn)].length) throw new Error("인원 중에 같은 이름이 있습니다");
-      const a = this.adminRow() || {};
-      let salt = a.salt || null, hash = a.hash || null;
+      // 처음 관리자는 이름만 바꾼다. 아이디·비밀번호는 화면에서 못 바꿈(실수로 못 들어오는 일 막기) — 비밀번호는 ADMIN_PASSWORD 시크릿으로
       if (pw) throw new Error("관리자 비밀번호는 여기서 바꿀 수 없습니다");
-      this.sql.exec("INSERT OR REPLACE INTO admin (k, name, salt, hash, disp) VALUES (1, ?, ?, ?, ?)", nn, salt, hash, a.disp || null);
-      if (disp !== undefined) this.setDisp(nn, true, disp);
-      this.sql.exec("UPDATE sessions SET uid = ? WHERE admin = 1", nn);
+      if (newName !== undefined && cleanName(newName) !== this.adminName()) throw new Error("관리자 아이디는 바꿀 수 없습니다");
+      if (disp !== undefined) this.setDisp(this.adminName(), true, disp);
       return;
     }
     if (act === "add") {
