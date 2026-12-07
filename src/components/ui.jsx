@@ -66,3 +66,9 @@ export function ChangeInput({ value, onCommit, as: Tag = "input", ...rest }) {
       onKeyDown={(e) => { rest.onKeyDown?.(e); if (Tag === "input" && e.key === "Enter") e.currentTarget.blur(); }} />
   );
 }
+
+// 원하는 연도·월로 바로 가기 (캘린더·타임라인 공통). value·onPick 모두 "YYYY-MM"
+export const MonthJump = ({ value, onPick }) => (
+  <input type="month" className="search" style={{ width: 150 }} title="이동할 연도·월" aria-label="이동할 연도·월" min="2000-01" max="2099-12"
+    value={value} onChange={(e) => e.target.value && onPick(e.target.value)} />
+);

@@ -1,6 +1,6 @@
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, TypeIcon, Raw } from "../components/ui.jsx";
+import { PageHead, TypeIcon, Raw, MonthJump } from "../components/ui.jsx";
 
 export const tabs = ["cal"];
 
@@ -88,7 +88,7 @@ export default function Calendar() {
   const byDay = {};
   E.calItems(start, E.addDays(start, rows * 7 - 1), pid).forEach((i) => (byDay[i.date] = byDay[i.date] || []).push(i));
   const t = E.today(), sel = S.ui.calSel || t;
-  // 캘린더에서 추가 = 업무 추가 (업무 창 그대로, 그 날짜가 시작일·마감일로)
+  // 캘린더에서 추가 = 업무 추가 (업무 창 그대로). 위쪽 버튼은 오늘, 날짜 칸 더블클릭·그 날 카드의 버튼은 그 날짜가 시작일·마감일로
   const addOn = (d) => E.editTask(null, { start: d, due: d });
   const monthItems = E.calUniq(E.calItems(`${ym}-01`, E.fmtD(new Date(y, m, 0)), pid));
   const selItems = E.calItems(sel, sel, pid);
@@ -96,12 +96,13 @@ export default function Calendar() {
 
   return (
     <>
-      <PageHead title="캘린더" meta="" actions={<button className="btn primary" onClick={() => addOn(sel)}>+ 일정 추가</button>} />
+      <PageHead title="캘린더" meta="" actions={<button className="btn primary" onClick={() => addOn(t)}>+ 일정 추가</button>} />
       <div className="cal-bar">
         <button className="btn sm icon-btn" onClick={() => E.calMove(-1)} title="이전 달" aria-label="이전 달"><Raw html={E.ICO_PREV} style={{ display: "contents" }} /></button>
         <b className="cal-title">{y}년 {m}월</b>
         <button className="btn sm icon-btn" onClick={() => E.calMove(1)} title="다음 달" aria-label="다음 달"><Raw html={E.ICO_NEXT} style={{ display: "contents" }} /></button>
         {" "}<button className="btn sm ghost" onClick={() => { S.ui.calMonth = ""; S.ui.calSel = ""; E.render(); }}>오늘</button>
+        {" "}<MonthJump value={ym} onPick={(v) => { S.ui.calMonth = v; rerender(); }} />
       </div>
       <div className="filters">
         <ProjChips k="calProjs" />{" "}

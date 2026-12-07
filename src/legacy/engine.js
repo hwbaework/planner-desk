@@ -1267,7 +1267,8 @@ function tlYearSpan(pids) {
   const p = pids && pids.length === 1 ? proj(pids[0]) : null;
   const ys = (p?.years || []).filter((y) => y.start && y.end);
   const dot = (d) => d.replace(/-/g, ".");
-  if (ys.length) {
+  // 차년도 기간 안이면 그 차년도, 사업 기간 밖(예: 2030년)으로 가면 달력 연도로
+  if (ys.length && a >= ys[0].start && a <= ys[ys.length - 1].end) {
     let i = ys.findIndex((y) => a >= y.start && a <= y.end);
     if (i < 0) i = a < ys[0].start ? 0 : ys.findIndex((y) => y.start > a) > 0 ? ys.findIndex((y) => y.start > a) : ys.length - 1;
     return { r0: ys[i].start, r1: ys[i].end, title: `${i + 1}차년도 <span class="muted small">${dot(ys[i].start)} ~ ${dot(ys[i].end)}</span>`, ys, i };
@@ -1437,7 +1438,11 @@ function tlShift(k) {
   if (S.ui.tlZoom === "all") S.ui.tlZoom = "year";
   if (S.ui.tlZoom === "year") {
     const sp = tlYearSpan(tlPids());
-    if (sp.ys) { const j = Math.min(sp.ys.length - 1, Math.max(0, sp.i + k)); S.ui.tlAnchor = sp.ys[j].start; }
+    if (sp.ys) {
+      const j = sp.i + k, last = sp.ys[sp.ys.length - 1];
+      // 마지막(첫) 차년도를 넘어가면 그 다음(앞) 해로
+      S.ui.tlAnchor = j >= sp.ys.length ? addDays(last.end, 1) : j < 0 ? addDays(sp.ys[0].start, -1) : sp.ys[j].start;
+    }
     else { const d = parseD(a); S.ui.tlAnchor = `${d.getFullYear() + k}-${pad(d.getMonth() + 1)}-01`; }
   }
   else S.ui.tlAnchor = addDays(a, Math.round(TL_ZOOM[S.ui.tlZoom].days / 2) * k);

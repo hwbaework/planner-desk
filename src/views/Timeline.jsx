@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, TypeIcon, ChangeInput, Raw, IconBtn } from "../components/ui.jsx";
+import { PageHead, TypeIcon, ChangeInput, Raw, IconBtn, MonthJump } from "../components/ui.jsx";
 
 export const tabs = ["timeline"];
 
@@ -135,6 +135,8 @@ export default function Timeline() {
     R.push(<div key={k} className="tl-r" style={{ width: W }}>{gridBody}{bar}{todayLine}</div>);
   });
 
+  // 고른 달로 이동. 사업 기간 보기는 날짜를 옮길 수 없으니 연도 보기로 바꿈
+  const jump = (ym) => { S.ui.tlAnchor = ym + "-01"; if (S.ui.tlZoom === "all") S.ui.tlZoom = "year"; E.persistUI(); E.render(); };
   return (
     <>
       <PageHead title="타임라인"
@@ -145,6 +147,7 @@ export default function Timeline() {
         <Raw tag="b" className="cal-title" html={tlTitle} />
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.tlShift(1)} title="다음" aria-label="다음" html={E.ICO_NEXT} />{" "}
         <button className="btn sm ghost" onClick={() => { S.ui.tlAnchor = ""; E.render(); }}>오늘</button>{" "}
+        <MonthJump value={(S.ui.tlAnchor || t).slice(0, 7)} onPick={jump} />{" "}
         <span className="f-right items-center">
           <input className="search" placeholder="타임라인 검색" defaultValue={S.ui.tlQ || ""}
             onInput={(e) => { S.ui.tlQ = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(() => E.render(), 250); }} />{" "}
