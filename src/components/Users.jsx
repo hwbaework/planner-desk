@@ -157,7 +157,7 @@ function UsersModal({ onCount }) {
       {d && (
         <div className="tbl-wrap">
           <table className="t">
-            <thead><tr><th>이름 (아이디)</th><th>볼 수 있는 프로젝트</th><th>상태</th><th>마지막 활동</th><th></th></tr></thead>
+            <thead><tr><th>이름 (아이디)</th><th>볼 수 있는 프로젝트</th><th style={{ whiteSpace: "nowrap" }}>상태</th><th style={{ whiteSpace: "nowrap" }}>마지막 활동</th><th></th></tr></thead>
             <tbody>
               {users.map((u) => (
                 form === u.id ? (
@@ -166,7 +166,7 @@ function UsersModal({ onCount }) {
                   <tr key={u.id}>
                     <td style={{ whiteSpace: "nowrap" }}><Avatar name={u.name || u.id} withName />{u.name && u.name !== u.id ? <span className="muted small"> ({u.id})</span> : null}{u.admin || u.role === "admin" ? <span className="muted small"> 관리자</span> : null}{u.me ? <span className="muted small"> · 나</span> : null}</td>
                     <td style={{ whiteSpace: "normal", wordBreak: "keep-all" }}>{u.admin || u.role === "admin" ? "모두" : projName(u.projects)}</td>
-                    <td>{!u.active ? <span style={{ color: "var(--danger)" }}>막힘</span>
+                    <td style={{ whiteSpace: "nowrap" }}>{!u.active ? <span style={{ color: "var(--danger)" }}>막힘</span>
                       : u.windows ? <b style={{ color: "var(--accent)" }}>접속 중{u.windows > 1 ? ` · 창 ${u.windows}개` : ""}</b>
                       : <span style={{ color: "var(--dim)" }}>{u.seen ? "나감" : "-"}</span>}</td>
                     <td style={{ whiteSpace: "nowrap" }}>{u.seen ? ago(u.seen) : ""}</td>
