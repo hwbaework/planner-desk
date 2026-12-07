@@ -271,7 +271,7 @@ body.side-fold .navi .nm-s { display: none; }
 body.side-fold .navi { padding: 0 !important; justify-content: center; }
 /* 메뉴 접으면: 프로젝트 추가는 ＋ 아이콘만, 메뉴는 아이콘만 */
 @media (min-width: 901px) {
-  body.side-fold .side .btn.add { display: inline-flex; width: 32px; padding: 0; margin: 4px auto 0; }
+  body.side-fold .side .btn.add { display: flex; width: 32px; height: 32px; padding: 0; margin: 4px auto 0; }
   body.side-fold .side .btn.add span { display: none; }
   body.side-fold .side-admin-h { display: none; }
 }
