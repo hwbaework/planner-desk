@@ -11,19 +11,21 @@ const ST_COLOR = { 진행: "#3b82f6", 완료: "#10b981", 오픈: "#ef4444", 미�
 const isDone = (l) => l === "완료" || l === "완료(제출)";
 
 // 한 묶음(업무·이슈·산출물): 도넛 가운데 남은 수, 오른쪽에 상태별 수. 누르면 그 화면으로
+// 끝난 것은 도넛·목록에 넣지 않고(해야 할 일만) 제목 옆 "완료 76% (19/25)"로만 (업무 보드 완료 칸과 같게)
 export function StatDonut({ title, parts, onOpen }) {
   const total = parts.reduce((x, p) => x + p[1], 0), done = parts.find(([l]) => isDone(l))?.[1] || 0;
   const pct = total ? Math.round((done / total) * 100) : 0;
   const config = Object.fromEntries(parts.map(([l]) => [l, { label: l, color: ST_COLOR[l] || "#cbd5e1" }]));
-  const data = total ? parts.filter((p) => p[1]).map(([l, v]) => ({ key: l, name: l, value: v, fill: ST_COLOR[l] || "#cbd5e1" })) : [{ key: "_", name: "없음", value: 1, fill: "var(--sub)" }];
+  const left = parts.filter(([l]) => !isDone(l));
+  const data = total - done ? left.filter((p) => p[1]).map(([l, v]) => ({ key: l, name: l, value: v, fill: ST_COLOR[l] || "#cbd5e1" })) : [{ key: "_", name: "없음", value: 1, fill: "var(--sub)" }];
   return (
     <div className="sb" onClick={onOpen}>
-      <div className="sb-h"><span>{title}</span><span className="sb-pct">완료 {pct}%</span></div>
+      <div className="sb-h"><span>{title}</span><span className="sb-pct">{total ? `완료 ${pct}% (${done}/${total})` : ""}</span></div>
       <div className="sb-body">
         <ChartContainer config={config} className="sb-donut">
           <PieChart>
-            {total ? <ChartTooltip content={<ChartTooltipContent config={config} />} /> : null}
-            <Pie data={data} dataKey="value" nameKey="name" innerRadius={42} outerRadius={60} paddingAngle={total > 1 ? 2 : 0} cornerRadius={4} strokeWidth={0} isAnimationActive={false}>
+            {total - done ? <ChartTooltip content={<ChartTooltipContent config={config} />} /> : null}
+            <Pie data={data} dataKey="value" nameKey="name" innerRadius={42} outerRadius={60} paddingAngle={total - done > 1 ? 2 : 0} cornerRadius={4} strokeWidth={0} isAnimationActive={false}>
               <Label content={({ viewBox }) => (viewBox?.cx ? (
                 <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
                   <tspan x={viewBox.cx} y={viewBox.cy - 4} className="sb-dn-v">{total - done}</tspan>
@@ -34,7 +36,7 @@ export function StatDonut({ title, parts, onOpen }) {
           </PieChart>
         </ChartContainer>
         <div className="sb-leg">
-          {parts.map(([l, v]) => <div key={l} className={v ? "" : "zero"}><i style={{ background: ST_COLOR[l] || "#cbd5e1" }}></i><span>{l}</span><b>{v}</b></div>)}
+          {left.map(([l, v]) => <div key={l} className={v ? "" : "zero"}><i style={{ background: ST_COLOR[l] || "#cbd5e1" }}></i><span>{l}</span><b>{v}</b></div>)}
         </div>
       </div>
     </div>

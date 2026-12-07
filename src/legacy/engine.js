@@ -216,6 +216,9 @@ function dday(s) {
   return n === 0 ? "D-day" : n > 0 ? `D-${n}` : `D+${-n}`;
 }
 function toast(msg, withUndo) { desk.toast(String(msg), { withUndo: !!withUndo }); }
+// 브라우저 확인 창(confirm) 대신: 처음엔 알림만 띄우고, 같은 동작을 4초 안에 한 번 더 하면 true (앱 안 브라우저 창에서는 confirm 이 바로 "취소"가 됨)
+let _twice = null;
+function twice(q) { const now = Date.now(); if (_twice && _twice.q === q && now - _twice.t < 4000) { _twice = null; return true; } _twice = { q, t: now }; toast(`${q} 한 번 더 누르면 진행해`); return false; }
 async function copyText(text, msg = "클립보드에 복사됨") {
   try { await navigator.clipboard.writeText(text); }
   catch (e) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
@@ -571,15 +574,13 @@ function importFile(ev) {
       const txt = r.result;
       let m = txt.match(/var EMBEDDED_DATA = ([\s\S]+?); \/\*EMBEDDED_DATA_PLACEHOLDER\*\//);
       if (m && m[1].trim() !== "null") {
-        const d = JSON.parse(m[1]);
-        if (!confirm(`Planner Desk 백업을 불러올까?\n프로젝트 ${d.projects?.length || 0}개 · 업무 ${d.tasks?.length || 0}건 · 산출물 ${d.docs?.length || 0}건\n서버의 현재 데이터는 덮어씌워져.`)) return;
+        const d = JSON.parse(m[1]);
         desk.replaceAll(d); boot(); render(); toast("불러오기 완료"); return;
       }
       m = txt.match(/var EMBEDDED_BACKUP_DATA = ([\s\S]+?); \/\*EMBEDDED_BACKUP_PLACEHOLDER\*\//);
       if (m && m[1].trim() !== "null") { importLegacy(JSON.parse(m[1])); return; }
       const d = JSON.parse(txt);
-      if (d.tasks && !d.handoffs) { importLegacy(d); return; }
-      if (!confirm("JSON 데이터를 불러올까? 서버의 현재 데이터는 덮어씌워져.")) return;
+      if (d.tasks && !d.handoffs) { importLegacy(d); return; }
       desk.replaceAll(d); boot(); render(); toast("불러오기 완료");
     } catch (e) { alert("불러오기 실패: " + e.message); }
   };
@@ -589,8 +590,7 @@ function importFile(ev) {
 function importLegacy(d) {
   const ps = (d.projects || []).filter((p) => p.name);
   const ts = Array.isArray(d) ? d : d.tasks || [];
-  const ns = d.notes || [];
-  if (!confirm(`기존 사업관리 대시보드 백업을 '추가'로 가져올까?\n프로젝트 ${ps.length}개 · 업무 ${ts.length}개 · 일정 ${(d.events || []).length}개 · 정기 ${(d.recurring || []).length}개 · 메모 ${ns.length}개\n현재 데이터는 유지돼.`)) return;
+  const ns = d.notes || [];
   const byName = {};
   S.projects.forEach((p) => (byName[p.name] = p.id));
   const ensure = (name) => {
@@ -1499,7 +1499,7 @@ function tlAdd(pid) { if (window.__reactModals?.tlAdd) return window.__reactModa
 }
 function tlDel(kind, id) {
   const K = TL_KIND[kind], it = K.list().find((x) => x.id === id); if (!it) return;
-  if (!confirm(`'${K.title(it)}' (${K.l})을 삭제할까?`)) return;
+  if (!twice(`'${K.title(it)}' (${K.l})을 삭제할까?`)) return;
   S[TL_COL[kind]] = S[TL_COL[kind]].filter((x) => x.id !== id);
   commit(); toast("삭제했어", true);
 }
@@ -1668,7 +1668,7 @@ function editEvent(id, date) { if (window.__reactModals?.editEvent) return windo
   ], e, (v) => {
     if (id) Object.assign(e, v); else S.events.push(Object.assign({ id: uid("ev") }, v));
     S.ui.calSel = v.start; commit();
-  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("일정을 삭제할까?")) { S.events = S.events.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
+  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (twice("일정을 삭제할까?")) { S.events = S.events.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
 }
 
 // ───────────── 데이터 협의 (컨소시엄 데이터 수급) ─────────────
@@ -1738,7 +1738,7 @@ function editData(id, preset) { if (window.__reactModals?.editData) return windo
     if (id) Object.assign(x, v);
     else { const n = Object.assign({ id: uid("da"), log: [] }, v); S.datas.push(n); setTimeout(() => openData(n.id), 0); }
     commit();
-  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("데이터 항목을 삭제할까?")) { S.datas = S.datas.filter((d) => d.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
+  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (twice("데이터 항목을 삭제할까?")) { S.datas = S.datas.filter((d) => d.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
 }
 function openData(id) { if (window.__reactModals?.openData) return window.__reactModals.openData(...arguments);
   const x = S.datas.find((d) => d.id === id); if (!x) return;
@@ -1786,7 +1786,7 @@ function addDataLog(id) {
   if (x.status === "협의 전" && ["회의", "메일", "전화", "공문"].includes(type)) x.status = "협의 중";
   commit(); openData(id); toast("진행 기록 추가");
 }
-function delDataLog(id, lid) { const x = S.datas.find((d) => d.id === id); if (!confirm("이 기록을 지울까?")) return; x.log = x.log.filter((l) => l.id !== lid); commit(); openData(id); }
+function delDataLog(id, lid) { const x = S.datas.find((d) => d.id === id); if (!twice("이 기록을 지울까?")) return; x.log = x.log.filter((l) => l.id !== lid); commit(); openData(id); }
 function bulkData() { if (window.__reactModals?.bulkData) return window.__reactModals.bulkData(...arguments);
   if (!activeProjects().length) { toast("프로젝트를 먼저 만들어줘"); return; }
   const pid = S.ui.pid !== "all" ? S.ui.pid : activeProjects()[0].id;
@@ -2288,7 +2288,7 @@ function editTask(id, preset) { if (window.__reactModals?.editTask) return windo
       Object.assign(x, v); markDone(x, prev); if (prev !== x.status) logTask(x, "status", `${prev} → ${x.status}`); const pend = $("tlText")?.value.trim(); if (pend) logTask(x, "comment", pend, $("tlAt")?.value || today(), tlExtra()); } else { const n = Object.assign({ id: uid("t") }, v); markDone(n, ""); const pend = $("tlText")?.value.trim(); if (pend) logTask(n, "comment", pend, $("tlAt")?.value || today(), tlExtra()); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
     commit();
-  }, (window._modalBack ? [{ l: "← WBS로", cls: "left", fn: closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("업무를 삭제할까?")) { S.tasks = S.tasks.filter((t) => t.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : []),
+  }, (window._modalBack ? [{ l: "← WBS로", cls: "left", fn: closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", fn: () => { if (twice("업무를 삭제할까?")) { S.tasks = S.tasks.filter((t) => t.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : []),
   // 진행 기록: 입력은 왼쪽(업무 정보 아래), 쌓인 기록은 오른쪽 (길어져도 따로 스크롤)
   {
     main: (x.riskId && S.risks.some((r) => r.id === x.riskId) ? (() => { const r = S.risks.find((z) => z.id === x.riskId); return `<div class="small" style="margin-top:12px">출처 이슈: <a href="#" onclick="closeModal();editRisk('${r.id}');return false">${esc(r.code)} ${esc(r.title)}</a> ${devImpactBadge(r)}</div>`; })() : "") + (fromNote ? `<div class="small" style="margin-top:12px">출처 회의록: <a href="#" onclick="closeModal();S.ui.pid='${fromNote.projectId}';S.ui.noteId='${fromNote.id}';selTab('notes');return false">${esc(fromNote.title || fromNote.date)}</a></div>` : "") + `<div class="sec-t log-h">진행 기록${id ? `<button class="btn sm" onclick="toggleLogPane()" title="오른쪽 기록 접기/펴기">${S.ui.logFold ? "기록 펴기" : "기록 접기"}</button><button class="btn sm" onclick="addTaskLog('${x.id}')" title="적은 내용을 기록에 추가">+ 추가</button><button class="btn primary sm" onclick="formSaveThen(() => flowNext('${x.id}'))" title="저장하고 다음 단계로">${flowNextLabel(x)}</button>` : ""}</div>
@@ -2384,7 +2384,7 @@ function editRecur(id) { if (window.__reactModals?.editRecur) return window.__re
     if (!v.nextDue) v.nextDue = recurFirst(v);
     if (id) Object.assign(r, v); else S.recurring.push(Object.assign({ id: uid("r"), history: [], lastDone: "" }, v));
     commit();
-  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("정기 업무를 삭제할까?")) { S.recurring = S.recurring.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
+  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (twice("정기 업무를 삭제할까?")) { S.recurring = S.recurring.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
 }
 
 // ───────────── 개발 전달 · 노티 ─────────────
@@ -2497,7 +2497,7 @@ function editHO(id, preset) { if (window.__reactModals?.editHO) return window.__
       setTimeout(() => openHO(h.id), 0);
     }
     commit();
-  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("이 전달 건을 삭제할까?")) { S.handoffs = S.handoffs.filter((h) => h.id !== id); relinkScreens(); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
+  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (twice("이 전달 건을 삭제할까?")) { S.handoffs = S.handoffs.filter((h) => h.id !== id); relinkScreens(); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
 }
 function openHO(id, presetType) { if (window.__reactModals?.openHO) return window.__reactModals.openHO(...arguments);
   const x = S.handoffs.find((h) => h.id === id); if (!x) return;
@@ -2581,7 +2581,7 @@ function noteStatus(x, st, why) {
   x.events.push({ id: uid("e"), at: today(), ts: new Date().toISOString(), type: "note", toStatus: st, text: `${why} → ${hoStLabel(st)}` });
   x.status = st;
 }
-function delEvent(hid, eid) { const x = S.handoffs.find((h) => h.id === hid); if (!confirm("이 기록을 지울까?")) return; x.events = x.events.filter((e) => e.id !== eid); recomputeHOStatus(x); commit(); openHO(hid); }
+function delEvent(hid, eid) { const x = S.handoffs.find((h) => h.id === hid); if (!twice("이 기록을 지울까?")) return; x.events = x.events.filter((e) => e.id !== eid); recomputeHOStatus(x); commit(); openHO(hid); }
 function setHOStatus(hid, st, reopen) {
   const x = S.handoffs.find((h) => h.id === hid);
   if (st === "sent" && !x.sentAt) x.sentAt = today();
@@ -2763,7 +2763,7 @@ function editDoc(id, phaseId, status) { if (window.__reactModals?.editDoc) retur
     if (id) { if (v.status !== d.status) d.history.push({ at: today(), ts: new Date().toISOString(), text: `${d.status} → ${v.status}` }); Object.assign(d, v); }
     else S.docs.push(Object.assign({ id: uid("d"), history: [{ at: today(), ts: new Date().toISOString(), text: `추가 (${v.status})` }], order: 99 }, v));
     commit();
-  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("산출물을 삭제할까?")) { S.docs = S.docs.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : [], hist);
+  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (twice("산출물을 삭제할까?")) { S.docs = S.docs.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : [], hist);
 }
 function exportDocsCsv() {
   const pid = S.ui.pid;
@@ -2828,7 +2828,7 @@ function editRisk(id, preset) { if (window.__reactModals?.editRisk) return windo
     if (id) Object.assign(r, v); else { o = Object.assign({ id: uid("ri"), code: nextRiskCode(), log: [] }, r.srcRef ? { srcRef: r.srcRef } : {}, v); S.risks.push(o); }
     if (pend) logTask(o, "comment", pend, $("tlAt")?.value || today(), tlExtra());
     commit();
-  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("삭제할까?")) { S.risks = S.risks.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } },
+  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (twice("삭제할까?")) { S.risks = S.risks.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } },
     ...(riskTask(r) ? [] : [{ l: "업무로 넘기기 →", cls: "left", fn: () => formSaveThen(() => riskToTask(id)) }])] : [],
   {
     main: `<div class="sec-t log-h">진행 기록${id ? `<button class="btn sm" onclick="toggleLogPane()">${S.ui.logFold ? "기록 펴기" : "기록 접기"}</button><button class="btn sm" onclick="addTaskLog('${r.id}')">+ 추가</button>` : ""}</div>
@@ -3059,7 +3059,7 @@ function editScreen(id) { if (window.__reactModals?.editScreen) return window.__
       S.wbs.push(nw); wbsAutoIds(pid); sc.code = nw.wid || ""; S.screens.push(sc);
     }
     commit();
-  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("화면을 삭제할까?")) { S.screens = S.screens.filter((x) => x.id !== id); S.wbs.forEach((x) => { if (x.screenIds) x.screenIds = x.screenIds.filter((y) => y !== id); }); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
+  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (twice("화면을 삭제할까?")) { S.screens = S.screens.filter((x) => x.id !== id); S.wbs.forEach((x) => { if (x.screenIds) x.screenIds = x.screenIds.filter((y) => y !== id); }); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
 }
 function bulkScreens() { if (window.__reactModals?.bulkScreens) return window.__reactModals.bulkScreens(...arguments);
   openModal("화면 목록 붙여넣기", `<p class="small muted" style="margin-bottom:8px">엑셀에서 열 순서대로 복사해 붙여넣기 (탭 구분): <b>화면ID · 화면명 · 메뉴경로 · 기획담당 · 개발담당</b> — 뒤쪽 열은 생략 가능. 같은 화면ID는 갱신.</p>
@@ -3101,7 +3101,7 @@ function nextFuncCode(w) {
   return base + String((n.length ? Math.max(...n) : 0) + 1).padStart(3, "0");   // 기능은 많아서 3자리 (F001)
 }
 function setFunc(id, k, v) { const f = S.funcs.find((x) => x.id === id); if (!f) return; f[k] = v; f.updatedAt = new Date().toISOString(); commit(); }
-function delFunc(id) { const f = S.funcs.find((x) => x.id === id); if (!f || !confirm(`「${f.name}」 기능을 지울까?`)) return; S.funcs = S.funcs.filter((x) => x.id !== id); commit(); toast("삭제했어", true); }
+function delFunc(id) { const f = S.funcs.find((x) => x.id === id); if (!f || !twice(`「${f.name}」 기능을 지울까?`)) return; S.funcs = S.funcs.filter((x) => x.id !== id); commit(); toast("삭제했어", true); }
 function toggleFuncs(wid) { S.ui.funcOpen = Object.assign({}, S.ui.funcOpen); if (S.ui.funcOpen[wid]) delete S.ui.funcOpen[wid]; else S.ui.funcOpen[wid] = 1; persistUI(); render(); }
 function wbsTree(pid) {
   const coded = S.wbs.filter((w) => w.projectId === pid && w.code).sort((a, b) => wbsCodeKey(a.code).localeCompare(wbsCodeKey(b.code)));
@@ -3164,7 +3164,7 @@ function editFunc(id, wid) { if (window.__reactModals?.editFunc) return window._
     if (!id) S.funcs.push(o);
     if (o.wbsId) S.ui.funcWbs = o.wbsId;
     commit();
-  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm(`「${f.name}」 기능을 지울까?`)) { S.funcs = S.funcs.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
+  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (twice(`「${f.name}」 기능을 지울까?`)) { S.funcs = S.funcs.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } }] : []);
 }
 // [+ 기능]: 표 맨 아래 빈 줄을 만들고 기능명 칸에 바로 입력 (비운 채 나가면 그 줄은 지움)
 function addFuncRow(wid) {
@@ -3430,7 +3430,7 @@ function wbsMoveCol(fromId, toId) {
   const [m] = cs.splice(a, 1); cs.splice(b, 0, m); p.wbsCols = cs; commit();
 }
 function wbsDelCol(cid) {
-  const p = proj(S.ui.pid), c = wbsCols(p.id).find((x) => x.id === cid); if (!c || !confirm(`「${c.name}」 컬럼을 지울까? (적은 값도 같이)`)) return;
+  const p = proj(S.ui.pid), c = wbsCols(p.id).find((x) => x.id === cid); if (!c || !twice(`「${c.name}」 컬럼을 지울까? (적은 값도 같이)`)) return;
   p.wbsCols = wbsCols(p.id).filter((x) => x.id !== cid);
   S.wbs.forEach((w) => { if (w.cf) delete w.cf[cid]; }); commit(); toast("삭제했어", true);
 }
@@ -3548,7 +3548,7 @@ function editWBS(id, phaseId, pid, parentCode) { if (window.__reactModals?.editW
     commit();
   }, id ? [{ l: "삭제", cls: "danger left", fn: () => {
     const sub = w.code ? S.wbs.filter((x) => x.projectId === w.projectId && x.code && x.code.startsWith(w.code + ".")) : [];
-    if (!confirm(sub.length ? `이 작업과 하위 작업 ${sub.length}개를 함께 삭제할까?` : "작업을 삭제할까?")) return;
+    if (!twice(sub.length ? `이 작업과 하위 작업 ${sub.length}개를 함께 삭제할까?` : "작업을 삭제할까?")) return;
     const del = new Set([id, ...sub.map((x) => x.id)]);
     const goneSc = new Set(S.wbs.filter((x) => del.has(x.id)).flatMap((x) => x.screenIds || []));
     S.wbs = S.wbs.filter((x) => !del.has(x.id));
@@ -3669,7 +3669,7 @@ function editTC(id, preset) { if (window.__reactModals?.editTC) return window.__
     if (id) { const prev = c.result; Object.assign(c, v); if (v.result !== prev) tcResultChanged(c); }
     else { const n = Object.assign({ id: uid("tc"), code: nextTCCode() }, c, v); if (n.result !== "미수행") n.testedAt = n.testedAt || today(); S.tcs.push(n); }
     commit();
-  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (confirm("테스트 케이스를 삭제할까?")) { S.tcs = S.tcs.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } },
+  }, id ? [{ l: "삭제", cls: "danger left", fn: () => { if (twice("테스트 케이스를 삭제할까?")) { S.tcs = S.tcs.filter((x) => x.id !== id); commit(); closeModal(); toast("삭제했어", true); } } },
           ...(["Fail", "Block"].includes(c.result) && !c.hoId ? [{ l: "결함 전달", cls: "left", fn: () => { closeModal(); tcDefect(c.id); } }] : [])] : []);
 }
 // Fail TC → 개발 전달(결함) 생성. 수신자는 화면의 개발 담당자.
@@ -3701,7 +3701,7 @@ function genTCs() {
   if (!screens.length) { toast("화면 목록에 화면이 없어. 화면 목록부터 만들어줘"); return; }
   const target = screens.filter((x) => !S.tcs.some((c) => c.screenId === x.id && !c.reqId));
   if (!target.length) { toast("모든 화면에 TC가 이미 있어"); return; }
-  if (!confirm(`TC가 없는 화면 ${target.length}개에 기본 시나리오 ${TC_TEMPLATES.length}개씩, 총 ${target.length * TC_TEMPLATES.length}개를 만들까?`)) return;
+  if (!twice(`TC가 없는 화면 ${target.length}개에 기본 시나리오 ${TC_TEMPLATES.length}개씩, 총 ${target.length * TC_TEMPLATES.length}개를 만들까?`)) return;
   target.forEach((x) => TC_TEMPLATES.forEach(([scn, steps, exp]) => S.tcs.push({
     id: uid("tc"), code: nextTCCode(), projectId: pid, screenId: x.id, scenario: `${x.name} - ${scn}`, pre: "", steps: `${x.menu ? x.menu + " 진입\n" : ""}${steps}`, expected: exp, result: "미수행" })));
   commit(); toast(`${target.length * TC_TEMPLATES.length}개 생성 — 화면에 맞게 다듬어줘`);
@@ -3711,7 +3711,7 @@ function genReqTCs() {
   const pid = S.ui.pid;
   const target = reqTasks(pid).filter((r) => r.status !== "완료" && !S.tcs.some((c) => c.reqId === r.id)).map((r) => Object.assign({}, r, { screenIds: reqScreens(r), desc: r.memo }));
   if (!target.length) { toast(reqTasks(pid).length ? "모든 요구사항에 TC가 이미 있어" : "요구사항이 없어"); return; }
-  if (!confirm(`TC가 없는 기능 요구사항 ${target.length}건에 수용 기준 TC를 1개씩 만들까?`)) return;
+  if (!twice(`TC가 없는 기능 요구사항 ${target.length}건에 수용 기준 TC를 1개씩 만들까?`)) return;
   target.forEach((r) => S.tcs.push({ id: uid("tc"), code: nextTCCode(), projectId: pid, reqId: r.id, screenId: (r.screenIds || [])[0] || "", scenario: `${r.code} ${r.title}`,
     pre: "", steps: "", expected: r.desc || `${r.title} — 요구사항대로 동작`, result: "미수행" }));
   commit(); toast(`${target.length}개 생성 — 절차를 채워줘`);
@@ -3893,7 +3893,7 @@ function noteTasksHtml(n) {
   return (rs.length ? `<div class="sec-t">이 회의의 결정·리스크 ${rs.length}</div>` + rs.map((r) => `<div class="mrow" style="cursor:pointer" onclick="editRisk('${r.id}')">${typeIcon(r.type === "이슈" ? "bug" : r.type === "결정" ? "task" : "data")}<span class="nm">${esc(r.title)}</span>${badge(r.type, r.type === "결정" ? "green" : r.type === "이슈" ? "red" : "amber")}</div>`).join("") : "") +
     (ts.length ? `<div class="sec-t">이 회의에서 나온 업무 ${ts.length}</div>` : "") + ts.map((t) => `<div class="mrow" style="cursor:pointer" onclick="editTask('${t.id}')">${typeIcon("task")}<span class="nm" style="${t.status === "완료" ? "text-decoration:line-through;color:var(--faint)" : ""}">${esc(t.title)}</span><span class="small muted">${esc(t.owner || "")}</span>${badge(t.status, TASK_CLS[t.status] || "gray")}${t.due ? `<span class="small muted">${shortD(t.due)}</span>` : ""}</div>`).join("");
 }
-function delNote(id) { if (!confirm("메모를 삭제할까?")) return; S.notes = S.notes.filter((n) => n.id !== id); commit(); toast("메모를 삭제했어", true); }
+function delNote(id) { if (!twice("메모를 삭제할까?")) return; S.notes = S.notes.filter((n) => n.id !== id); commit(); toast("메모를 삭제했어", true); }
 
 // ───────────── 프로젝트 / 설정 / 보고 ─────────────
 function editProject(id) { if (window.__reactModals?.editProject) return window.__reactModals.editProject(...arguments);
@@ -3929,7 +3929,7 @@ function editProject(id) { if (window.__reactModals?.editProject) return window.
     }
     commit();
   }, id ? [{ l: "삭제", cls: "danger left", fn: () => {
-    if (!confirm(`「${p.name}」와 관련 데이터(업무·일정·산출물·전달·화면·WBS·메모)를 모두 삭제할까? 되돌릴 수 없어. (보관 처리를 추천)`)) return;
+    if (!twice(`「${p.name}」와 관련 데이터(업무·일정·산출물·전달·화면·WBS·메모)를 모두 삭제할까? 되돌릴 수 없어. (보관 처리를 추천)`)) return;
     ["tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"].forEach((k) => (S[k] = S[k].filter((x) => x.projectId !== id)));
     S.projects = S.projects.filter((x) => x.id !== id); commit(); closeModal();
   } }] : []);
@@ -4163,7 +4163,7 @@ function modalSnap() { return [...$("modalBody").querySelectorAll("input, textar
 // Esc · × · 바깥 클릭 · 취소: 고친 게 있을 때만 물어보고 닫음 (저장은 그대로)
 function tryCloseModal() {
   if (!$("modalBg").classList.contains("open")) return;
-  if (window._modalSnap != null && modalSnap() !== window._modalSnap && !confirm("작성 중인 내용이 있어. 저장하지 않고 닫을까?")) return;
+  if (window._modalSnap != null && modalSnap() !== window._modalSnap && !twice("작성 중인 내용이 있어. 저장하지 않고 닫을까?")) return;
   closeModal();
 }
 function closeModal() { window.__closeReactModal?.(); quickOpen = false; closeModalInner(); const b = window._modalBack; window._modalBack = null; if (b) setTimeout(b, 0); }

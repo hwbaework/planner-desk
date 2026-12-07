@@ -103,7 +103,7 @@ function SettingsForm({ admin, name, id }) {
   const extraBtns = [
     { l: "사용 안내", cls: "left", fn: () => { closeModal(); E.openHelp(); } },
     // 백업 불러오기 = 백업 파일(.json)로 모든 데이터를 통째로 바꿈 → 관리자만
-    admin ? { l: "백업 불러오기", cls: "left", fn: () => { closeModal(); E.$("importFile").click(); } } : null,
+    admin ? { l: "백업 불러오기", cls: "left", twice: true, ask: "한 번 더 누르면 파일 고르기 (지금 데이터를 바꿈)", fn: () => { closeModal(); E.$("importFile").click(); } } : null,
     { l: "백업 내보내기", cls: "left", fn: () => E.download(E.fileName("json", E.projShortNames(), "업무관리 데이터"), JSON.stringify(S, null, 1), "application/json") },
     { l: "오프라인 HTML 내보내기", cls: "left", fn: () => exportOffline() },
   ].filter(Boolean);

@@ -55,10 +55,9 @@ export default function Dashboard() {
   }
 
   const wk = E.weekSummary(pid);
-  // 숫자 카드 한 줄 (shadcn 대시보드 Section Cards): 늘 보이는 3개 + 챙길 것(0이면 안 보임). 누르면 그 화면으로
+  // 숫자 카드 한 줄 (shadcn 대시보드 Section Cards): 늘 보이는 2개(끝난 일 수는 두지 않음) + 챙길 것(0이면 안 보임). 누르면 그 화면으로
   const stats = [
     [openTasks, "", () => { S.ui.taskFilter = "open"; selTab("tasks"); }, "진행 중 업무", 1],
-    [wk.done, "", () => { S.ui.taskFilter = "done"; selTab("tasks"); }, "완료 · 지난 7일", 1],
     [wk.due, "", () => selTab("cal"), "마감 예정 · 7일", 1],
     [noNoti, "danger", () => E.goWork("ho"), "개발 기한 지남"],
     [mine, "", () => E.goWork("ho"), "테스트 대기"],
