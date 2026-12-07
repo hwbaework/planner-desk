@@ -117,19 +117,20 @@ function StepAdd({ open, setOpen }) {
   );
 }
 
-function FlowBoard({ list, pid }) {
+// 완료 칸은 카드를 늘어놓지 않고 머리에 "76% (19/25)"만 (끝난 일은 볼 필요 없음). 검색할 때만 끝난 카드도 보임. 끌어 놓으면 완료 처리는 그대로
+function FlowBoard({ list, pid, rate, q }) {
   const admin = !!useMe()?.admin;
   const [ask, setAsk] = useState("");
   const [adding, setAdding] = useState(false);
   const FL = E.flowSteps(), cols = [[-2, "정기 업무"], [-1, "일반 업무"], ...FL.map((l, i) => [i, stageLabel(l)])], t = E.today();
   const delStep = (s) => { if (ask !== s) { setAsk(s); return; } delFlowStep(s); setAsk(""); };
   return (
-    <div className="board flow-board" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(118px, 1fr))${admin ? (adding ? " 180px" : " 32px") : ""}` }}>
+    <div className="board flow-board" style={{ gridTemplateColumns: `${cols.map(([i]) => (i === FL.length - 1 && !q ? "150px" : "minmax(118px, 1fr)")).join(" ")}${admin ? (adding ? " 180px" : " 32px") : ""}` }}>
       {cols.map(([i, l]) => {
         const last = FL.length - 1, colOf = (w) => (E.workDone(w) ? last : w.flow);
         let items = i === -2 ? [] : E.boardSort(list.filter((w) => (i === -1 ? w.flow < 0 && w.open : colOf(w) === i)));
         const recs = i === -2 ? E.S.recurring.filter((r) => (pid ? r.projectId === pid : !E.proj(r.projectId)?.archived)).sort((a, b) => (E.recurNext(a) || "9").localeCompare(E.recurNext(b) || "9")) : [];
-        if (i === FL.length - 1) items = items.slice().sort((a, b) => E.workDoneAt(b).localeCompare(E.workDoneAt(a))).slice(0, 12);
+        if (i === FL.length - 1) items = q ? items.slice().sort((a, b) => E.workDoneAt(b).localeCompare(E.workDoneAt(a))) : [];
         return (
           <div key={i} className="col"
             onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add("drop-to"); }}
@@ -144,7 +145,7 @@ function FlowBoard({ list, pid }) {
               draggable={admin && i >= 0 && !E.FLOW_FIXED.includes(FL[i])}
               title={admin && i >= 0 && !E.FLOW_FIXED.includes(FL[i]) ? "끌어서 단계 자리 옮기기" : undefined}
               onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData("text/plain", `step:${FL[i]}`); }}>
-              <b>{l}</b> <span className="muted small">{items.length + recs.length}</span>
+              <b>{l}</b> <span className="muted small">{i === FL.length - 1 && !q ? (rate.total ? `${Math.round((rate.done / rate.total) * 100)}% (${rate.done}/${rate.total})` : "") : items.length + recs.length}</span>
               {admin && i >= 0 && !E.FLOW_FIXED.includes(FL[i])
                 ? <button className={"col-del" + (ask === FL[i] ? " on" : "")} title={ask === FL[i] ? "한 번 더 누르면 단계 삭제" : "단계 삭제"} onClick={() => delStep(FL[i])} onMouseLeave={() => ask === FL[i] && setAsk("")}><Icon n="close" /></button>
                 : null}
@@ -246,7 +247,7 @@ export default function Tasks() {
   let doneL = all.filter(E.workDone);
   if (q) doneL = doneL.filter(hit);
   doneL = doneL.sort((a, b) => E.workDoneAt(b).localeCompare(E.workDoneAt(a)));
-  list = list.concat(q ? doneL : doneL.slice(0, 12));
+  if (q) list = list.concat(doneL);   // 끝난 일은 검색할 때만 (평소엔 할 일만)
 
   const head = (
     <PageHead title="업무 관리" actions={<>
@@ -267,10 +268,10 @@ export default function Tasks() {
     </div>
   );
 
-  if (view === "flow") {   // 보드는 완료까지 보여줌 (검색만)
+  if (view === "flow") {   // 보드: 완료 칸은 비율만, 검색하면 끝난 카드도
     let bl = all;
     if (q) bl = bl.filter((w) => (w.title + (w.who || "") + w.text).toLowerCase().includes(q));
-    return <>{head}{filters}<FlowBoard list={bl} pid={pid} /></>;
+    return <>{head}{filters}<FlowBoard list={bl} pid={pid} q={q} rate={{ done: all.filter(E.workDone).length, total: all.length }} /></>;
   }
 
   const recs = S.recurring.filter(E.inScope).sort((a, b) => (E.recurNext(a) || "9").localeCompare(E.recurNext(b) || "9"));
