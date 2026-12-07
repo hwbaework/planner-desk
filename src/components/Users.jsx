@@ -56,32 +56,33 @@ function MemberForm({ init, projects, onSave, onCancel }) {
   const chk = { display: "inline-flex", gap: 5, alignItems: "center", fontWeight: 400, color: "var(--text)", margin: 0 };
   return (
     <div className="note-box" style={{ marginBottom: 12 }} data-nosnap>
-      <div className="form">
-        <div><label>이름</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", e.target.value)} /></div>
-        <div>
-          <label>비밀번호{edit ? " (바꿀 때만)" : ""}</label>
+      {/* 한 줄: 이름 · 비밀번호(자동) · 취소 · 저장. 좁으면 아래로 넘어감 */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
+        <div style={{ flex: "1 1 150px", minWidth: 0 }}><label>이름</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", e.target.value)} style={{ width: "100%" }} /></div>
+        <div style={{ flex: "1 1 190px", minWidth: 0 }}>
+          <label>{edit ? "새 비밀번호" : "비밀번호"}</label>
           <div style={{ display: "flex", gap: 6 }}>
-            <input type="text" value={v.pw} onChange={(e) => set("pw", e.target.value)} style={{ flex: 1 }} autoComplete="off" />
-            <button type="button" className="btn sm" onClick={() => set("pw", randPw())}>자동</button>
+            <input type="text" value={v.pw} onChange={(e) => set("pw", e.target.value)} style={{ flex: 1, minWidth: 0 }} autoComplete="off" placeholder={edit ? "안 바꾸면 비워 둠" : ""} />
+            <button type="button" className="btn" style={{ flex: "none" }} onClick={() => set("pw", randPw())}>자동</button>
           </div>
         </div>
-        {!isAdmin && <div className="full"><label>볼 수 있는 프로젝트</label>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px" }}>
-            <label style={{ ...chk, fontWeight: 600 }}>
-              <input type="checkbox" checked={all} onChange={() => set("projects", all ? [] : projects.map((p) => p.id))} />모두
+        <div style={{ display: "flex", gap: 6, flex: "none", marginLeft: "auto" }}>
+          <button type="button" className="btn" onClick={onCancel}>취소</button>
+          <button type="button" className="btn primary" onClick={() => onSave(v)}>{edit ? "저장" : "추가"}</button>
+        </div>
+      </div>
+      {!isAdmin && <div style={{ marginTop: 10 }}><label>볼 수 있는 프로젝트</label>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px" }}>
+          <label style={{ ...chk, fontWeight: 600 }}>
+            <input type="checkbox" checked={all} onChange={() => set("projects", all ? [] : projects.map((p) => p.id))} />모두
+          </label>
+          {projects.map((p) => (
+            <label key={p.id} style={chk}>
+              <input type="checkbox" checked={v.projects.includes(p.id)} onChange={() => toggle(p.id)} />{p.name}
             </label>
-            {projects.map((p) => (
-              <label key={p.id} style={chk}>
-                <input type="checkbox" checked={v.projects.includes(p.id)} onChange={() => toggle(p.id)} />{p.name}
-              </label>
-            ))}
-          </div>
-        </div>}
-      </div>
-      <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", marginTop: 10 }}>
-        <button type="button" className="btn sm" onClick={onCancel}>취소</button>
-        <button type="button" className="btn sm primary" onClick={() => onSave(v)}>{edit ? "저장" : "추가"}</button>
-      </div>
+          ))}
+        </div>
+      </div>}
     </div>
   );
 }
@@ -126,15 +127,15 @@ function UsersModal({ onCount }) {
             <tbody>
               {users.map((u) => (
                 form === u.id ? (
-                  <tr key={u.id}><td colSpan={5}><MemberForm init={u} projects={S.projects} onSave={(v) => save(v, u.admin ? "#admin" : u.id)} onCancel={() => setForm(null)} /></td></tr>
+                  <tr key={u.id}><td colSpan={5} style={{ padding: "8px 0" }}><MemberForm init={u} projects={S.projects} onSave={(v) => save(v, u.admin ? "#admin" : u.id)} onCancel={() => setForm(null)} /></td></tr>
                 ) : (
                   <tr key={u.id}>
-                    <td>{u.id}{u.admin ? " (관리자)" : ""}{u.me ? " · 나" : ""}</td>
-                    <td>{u.admin ? "모두" : projName(u.projects)}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{u.id}{u.admin ? " (관리자)" : ""}{u.me ? " · 나" : ""}</td>
+                    <td style={{ whiteSpace: "normal", wordBreak: "keep-all" }}>{u.admin ? "모두" : projName(u.projects)}</td>
                     <td>{!u.active ? <span style={{ color: "var(--danger)" }}>막힘</span>
                       : u.windows ? <b style={{ color: "var(--accent)" }}>접속 중{u.windows > 1 ? ` · 창 ${u.windows}개` : ""}</b>
                       : <span style={{ color: "var(--dim)" }}>{u.seen ? "나감" : "-"}</span>}</td>
-                    <td>{u.seen ? ago(u.seen) : ""}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{u.seen ? ago(u.seen) : ""}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }} onMouseLeave={() => setAsk(null)}>
                       <button type="button" className="btn sm" onClick={() => setForm(u.id)}>수정</button>
                       {!u.admin && <>{" "}
