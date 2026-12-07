@@ -59,7 +59,7 @@ const REPLACE = {
 };
 
 // React로 옮긴 창(src/modals)이 있으면 그쪽을 연다: 함수 맨 앞에 넘김 한 줄
-const MODAL_FNS = ["quickCreate", "tlAdd", "editEvent", "editData", "openData", "bulkData", "importTaskCsv", "editTask", "splitAllMemos", "editRecur", "editHO", "openHO", "editDoc", "editRisk", "bulkReqs", "editScreen", "bulkScreens", "editFunc", "editWBS", "editTC", "tcDefect", "bulkTC", "newNote", "noteToTasks", "editProject", "openSettings", "openHelp", "openReport"];
+const MODAL_FNS = ["quickCreate", "tlAdd", "editEvent", "editData", "openData", "bulkData", "importTaskCsv", "editTask", "editRecur", "editHO", "openHO", "editDoc", "editRisk", "bulkReqs", "editScreen", "bulkScreens", "editFunc", "editWBS", "editTC", "tcDefect", "bulkTC", "newNote", "noteToTasks", "editProject", "openSettings", "openHelp", "openReport"];
 
 // 맨 위에서 바로 실행되던 문장 중 뺄 것 (부팅은 boot()로, 화면 그리기는 React가)
 const DROP = [/^setTopH\(\)/, /^addEventListener\("resize", setTopH\)/, /^new ResizeObserver\(setTopH\)/, /^window\.addEventListener\("beforeunload"/,

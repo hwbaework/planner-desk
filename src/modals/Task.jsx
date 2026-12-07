@@ -16,7 +16,6 @@ export const samples = (S) => {
     ["editTask", has((t) => t.hoId && S.handoffs.some((h) => h.id === t.hoId))],
     ["editTask", has((t) => t.riskId && S.risks.some((r) => r.id === t.riskId))],
     ["editTask", has((t) => t.noteId && S.notes.some((n) => n.id === t.noteId))],
-    ["editTask", has((t) => E.memoDated(t.memo).length)],
     ["editTask", has((t) => t.kind === "req")],
     ["editTask", has((t) => (t.log || []).some((e) => e.link || e.to))],
     ["editTask"],
