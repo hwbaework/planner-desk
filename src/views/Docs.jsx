@@ -6,8 +6,8 @@ import { ColMenu } from "../components/ColMenu.jsx";
 
 // 표 칸: 처음엔 산출물·상태·담당·마감일만 (많으면 쓰기 힘듦). 나머지는 표 머리 오른쪽 버튼으로 켬, 값은 산출물 창에서도 고침
 // 숨긴 칸은 이 브라우저에 기억 (S.ui.docHide, 안 정했으면 DOC_HIDE)
-const DOC_COLS = [["status", "상태", 92], ["version", "버전", 50], ["owner", "담당", 76], ["plan", "마감일", 118], ["share", "공유(검토요청)", 150], ["approve", "승인", 80], ["path", "파일 위치", 110]];
-const DOC_HIDE = ["version", "share", "approve", "path"];
+const DOC_COLS = [["status", "상태", 92], ["owner", "담당", 76], ["plan", "마감일", 118], ["share", "공유(검토요청)", 150], ["approve", "승인", 80], ["path", "파일 위치", 110]];
+const DOC_HIDE = ["share", "approve", "path"];   // 버전은 표에 두지 않음 (산출물 창에만)
 
 export const tabs = ["docs"];
 
@@ -131,7 +131,6 @@ function DocRow({ d, hid }) {
         {hoCnt ? <>{" "}<span className="chip-ref" title="개발 전달 건">전달 {hoCnt}</span></> : null}
       </td>
       {on("status") ? <td><select className="inline" value={d.status} onChange={(e) => E.setDocStatus(d.id, e.target.value)}>{E.DOC_ST.map((x) => <option key={x}>{x}</option>)}</select></td> : null}
-      {on("version") ? <td className="mono nowrap">{d.version || ""}</td> : null}
       {on("owner") ? <OwnerCell d={d} /> : null}
       {on("plan") ? <td className="nowrap"><ChangeInput type="date" className="inline wdate" style={late ? { color: "var(--danger)", fontWeight: 600 } : undefined} value={d.plan || ""} onCommit={(v) => E.setDocDate(d.id, "plan", v)} /></td> : null}
       {on("share") ? <td className="nowrap">
