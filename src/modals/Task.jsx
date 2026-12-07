@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
+import { DONE, stepOf, stepOpts, stepValues } from "../lib/step.js";
 import { Raw, stLabel, stageLabel } from "../components/ui.jsx";
 import * as E from "../legacy/engine.js";
 
@@ -102,9 +103,10 @@ function TaskForm({ id, preset }) {
     ...(id ? [] : [{ k: "_issue", l: "이슈로도 등록", t: "check" }]),
     { k: "title", l: "업무", t: "text", full: true, req: true, ph: "예: 협력사 자료 회신 확인" },
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
-    { k: "status", l: "상태", t: "select", opts: E.TASK_ST.map((s) => [s, stLabel(s)]) },
     ...(devHO ? [{ k: "_hoSt", l: `단계 · ${devHO.code}`, t: "select", opts: [...E.flowSteps().map((n) => [n, stageLabel(n)]), ["보류", "보류"]] }] : []),
-    ...(devHO ? [] : [{ k: "stage", l: "단계", t: "select", opts: [["", "업무 (단계 없음)"], ...E.flowSteps().slice(0, E.flowIdx("개발") + 1).map((n) => [n, stageLabel(n)])] }]),
+    // 상태와 단계는 "단계" 하나로 고른다 (lib/step.js). 회신·자료를 기다리는 중이면 대기 표시
+    ...(devHO ? [] : [{ k: "_step", l: "단계", t: "select", opts: stepOpts() }]),
+    { k: "_wait", l: "대기 중 (회신·자료 기다림)", t: "check" },
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: [["", "-"], ...E.wbsSelectOpts(x.projectId)] },
     { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장" },
     { k: "start", l: "시작일", t: "date" },
@@ -117,8 +119,8 @@ function TaskForm({ id, preset }) {
       { k: "nextDue", l: "다음 예정일", t: "date", show: ["kind", "recur"] },
       { k: "recipient", l: "수신 / 보고 대상", t: "text", show: ["kind", "recur"] }]),
     { k: "memo", l: "받은 내용 / 메모", t: "textarea", side: true, ph: "받았을 때의 요청 내용, 배경, 참고사항" },
-  ].map((f) => (!id && ["_issue", "status", "stage", "priority", "wbsId", "owner", "start", "due"].includes(f.k) ? Object.assign({}, f, { show: ["kind", "!recur"] }) : f)));
-  const obj = devHO ? Object.assign({}, x, { _hoSt: devHO.status === "hold" ? "보류" : E.flowSteps()[E.hoFlow(devHO)] }) : x;
+  ].map((f) => (!id && ["_issue", "_step", "_wait", "wbsId", "owner", "start", "due"].includes(f.k) ? Object.assign({}, f, { show: ["kind", "!recur"] }) : f)));
+  const obj = Object.assign({}, x, { _step: stepOf(x), _wait: x.status === "대기" }, devHO ? { _hoSt: devHO.status === "hold" ? "보류" : E.flowSteps()[E.hoFlow(devHO)] } : {});
   const form = useForm(fields, obj);
   useFirstFocus(bodyRef);
   // 진행 기록 입력칸
@@ -141,6 +143,9 @@ function TaskForm({ id, preset }) {
       r.nextDue = v.nextDue || E.recurFirst(r); S.recurring.push(r); E.commit(); E.toast("정기 업무 추가했어"); return;
     }
     ["freq", "wday", "mday", "nextDue", "recipient"].forEach((k) => delete v[k]);
+    // 고른 단계 → 저장값(status, stage). 개발 전달과 묶인 업무는 단계를 전달 쪽이 갖고, 여기서는 완료·대기만 맞춘다
+    const step = v._step ?? "", wait = !!v._wait; delete v._step; delete v._wait;
+    Object.assign(v, devHO ? { status: hs === DONE ? DONE : wait ? "대기" : "진행중" } : stepValues(step, wait));
     // 이슈로도 등록: 이슈를 만들고 이 업무와 연결 (이슈에서 업무 단계·완료가 보이고, 업무에는 출처 이슈)
     const issueR = !id && v._issue ? E.workAddIssue(v) : null;
     if (issueR) { v.riskId = issueR.id; E.logTask(issueR, "comment", "업무 추가하면서 이슈로 등록"); }

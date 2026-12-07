@@ -1,5 +1,6 @@
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
+import { stepOf, stepOpts, setStep } from "../lib/step.js";
 import { PageHead, TypeIcon, Raw, IconBtn, stLabel, stageLabel } from "../components/ui.jsx";
 
 // 오프라인판 renderTasks (업무 · 정기 업무). 업무 창·정기 업무 창·CSV 가져오기는 오프라인판 창 그대로
@@ -64,8 +65,9 @@ function WorkStSel({ w }) {
   if (w.kind === "task") return (
     <>
       {E.isFutureTask(x) ? <span className="chip-ref" title="시작 전">예정 {E.shortD(x.start)}</span> : null}
-      <select className="inline" value={x.status} onChange={(e) => E.setTask(x.id, "status", e.target.value)}>
-        {E.TASK_ST.map((s) => <option key={s} value={s}>{stLabel(s)}</option>)}
+      {x.status === "대기" ? <span className="chip-ref" title="회신·자료 기다리는 중">대기</span> : null}
+      <select className="inline" value={stepOf(x)} onChange={(e) => setStep(x, e.target.value)}>
+        {stepOpts().map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
     </>
   );
@@ -240,7 +242,7 @@ export default function Tasks() {
     <>
       {head}{filters}
       <div className="card"><div className="tbl-wrap"><table className="t tcards">
-        <thead><tr>{pid ? null : <th>프로젝트</th>}<th>업무</th><th>상태</th><th>시작일</th><th>마감</th><th>담당</th></tr></thead>
+        <thead><tr>{pid ? null : <th>프로젝트</th>}<th>업무</th><th>단계</th><th>시작일</th><th>마감</th><th>담당</th></tr></thead>
         <tbody>
           {list.length ? list.map((w) => <WorkRow key={w.kind + w.x.id} w={w} pid={pid} alerts={alerts} t={t} />)
             : <tr><td colSpan={7} className="empty">해당하는 일이 없어</td></tr>}

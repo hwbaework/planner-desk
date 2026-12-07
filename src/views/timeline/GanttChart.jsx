@@ -110,7 +110,7 @@ function saveDates(r, task) {
   E.commit(); E.toast("날짜 저장");
 }
 
-export default function GanttChart({ rows, r0, r1, zoom }) {
+export default function GanttChart({ rows, r0, r1, zoom, note }) {
   const today = E.today();
   const box = useRef(null);
   ROWS = useMemo(() => Object.fromEntries(rows.map((r, i) => [String(i + 1), r])), [rows]);
@@ -142,6 +142,7 @@ export default function GanttChart({ rows, r0, r1, zoom }) {
 
   return (
     <div className="gt-box" ref={box} onDoubleClick={openBar}>
+      {note ? <div className="gt-note">{note}</div> : null}
       <Willow fonts={false}>
         <Gantt tasks={tasks} links={[]} taskTypes={TASK_TYPES} columns={COLUMNS} scales={scales} cellWidth={cellWidth} cellHeight={34} scaleHeight={30} gridWidth={GRID_W}
           start={day(r0)} end={day(E.addDays(r1, 1))} unscheduledTasks highlightTime={mark} init={init} />

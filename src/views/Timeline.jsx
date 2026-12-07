@@ -72,11 +72,10 @@ export default function Timeline() {
           <Tog on={S.ui.tlMissing} onClick={(u) => { u.tlMissing = u.tlMissing ? 0 : 1; }} label="날짜 없는 항목" />
         </span>
       </div>
-      {empty ? <div className="card"><div className="empty">표시할 항목이 없어</div></div> : (
-        <Suspense fallback={<div className="card"><div className="empty">간트 차트 불러오는 중</div></div>}>
-          <GanttChart rows={rows} r0={r0} r1={r1} zoom={S.ui.tlZoom} />
-        </Suspense>
-      )}
+      {/* 항목이 없는 기간(예: 2030년)도 달력 눈금은 그대로 보여 준다 */}
+      <Suspense fallback={<div className="card"><div className="empty">간트 차트 불러오는 중</div></div>}>
+        <GanttChart rows={rows} r0={r0} r1={r1} zoom={S.ui.tlZoom} note={empty ? "이 기간에 표시할 항목이 없어" : ""} />
+      </Suspense>
     </>
   );
 }
