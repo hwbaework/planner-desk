@@ -45,7 +45,7 @@ export default function Side() {
       <div className="proj-list">
         <Proj id="all" name="전체 보기 (PMO)" color="" n={danger(null)} />
         {E.activeProjects().map((p) => <Proj key={p.id} id={p.id} name={p.name} color={p.color} n={danger(p.id)} />)}
-        <button className="btn sm add" onClick={() => E.editProject()}>＋ 프로젝트 추가</button>
+        <button className="btn sm add" onClick={() => E.editProject()} title="프로젝트 추가"><Icon n="add" /><span>프로젝트 추가</span></button>
       </div>
       {archived.length > 0 && (
         <div className="archived">

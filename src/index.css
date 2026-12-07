@@ -269,3 +269,10 @@ table.t tr:last-child td { border-bottom: 0; }
 .side .btn.add { height: 32px; }
 body.side-fold .navi .nm-s { display: none; }
 body.side-fold .navi { padding: 0 !important; justify-content: center; }
+/* 메뉴 접으면: 프로젝트 추가는 ＋ 아이콘만, 메뉴는 아이콘만 */
+@media (min-width: 901px) {
+  body.side-fold .side .btn.add { display: inline-flex; width: 32px; padding: 0; margin: 4px auto 0; }
+  body.side-fold .side .btn.add span { display: none; }
+  body.side-fold .side-admin-h { display: none; }
+}
+@media print { .btn, .seg { display: none !important; } }
