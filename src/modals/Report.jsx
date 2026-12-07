@@ -14,6 +14,8 @@ function weekRange(wk) {
   const to = E.reportWeekEnd(E.addDays(E.today(), 7 * wk));
   return [E.addDays(to, -6), to];
 }
+// 쓴 주간보고 글(복사·인쇄·저장한 것)은 범위·주 끝 날짜별로 남김 (settings.reportTexts, 최근 20개)
+const textKey = (sc, end) => `${sc}|${end}`;
 const weekName = (wk) => (wk === 0 ? "이번 주" : wk === -1 ? "지난 주" : wk === 1 ? "다음 주" : wk < 0 ? `${-wk}주 전` : `${wk}주 뒤`);
 
 export default function ReportModal({ args: [wk = 0] }) {
@@ -21,13 +23,16 @@ export default function ReportModal({ args: [wk = 0] }) {
   const [from, to] = weekRange(wk);
   // 보고 범위: 전체 프로젝트 또는 프로젝트 하나 (처음엔 왼쪽 메뉴에서 보던 것)
   const [scope, setScope] = useState(S.ui.pid);
-  const build = (sc) => E.buildReport(sc === "all" ? E.activeProjects().map((p) => p.id) : [sc], wk);
+  const build = (sc, w = wk) => E.buildReport(sc === "all" ? E.activeProjects().map((p) => p.id) : [sc], w);
   const [txt, setTxt] = useState(() => build(scope));
   const pickScope = (sc) => { setScope(sc); setTxt(build(sc)); };
   // 한 주의 기준(최근 7일, 월~일, 수~화 …)은 여기서도 바로 고름. 설정과 같은 값(reportWeek)
   const pickWeek = (v) => { S.settings.reportWeek = v; E.commit(); setTxt(build(scope)); };
   // 주간보고를 쓰면(복사·인쇄·저장) 정기 업무 "주간보고"에 그날 한 것으로 남김. 없으면 매주 그 요일로 하나 만듦
   const done = () => {
+    const all = { ...(S.settings.reportTexts || {}), [textKey(scope, to)]: txt };
+    S.settings.reportTexts = Object.fromEntries(Object.entries(all).sort((a, b) => b[0].split("|")[1].localeCompare(a[0].split("|")[1])).slice(0, 20));
+    E.commit();
     const pids = scope === "all" ? E.activeProjects().map((p) => p.id) : [scope];
     const home = scope !== "all" ? scope : pids.includes(S.ui.pid) ? S.ui.pid : pids[0];
     if (!home || wk !== 0) return;
@@ -40,8 +45,15 @@ export default function ReportModal({ args: [wk = 0] }) {
     if ((r.history || []).includes(t)) return;
     r.history = [...(r.history || []), t]; r.lastDone = t; E.commit();
   };
+  // 지난주 가져오기: 지난주에 쓴 글(없으면 지난주 초안)을 불러와 이어서 고침
+  const pullPrev = () => {
+    const prev = (S.settings.reportTexts || {})[textKey(scope, weekRange(wk - 1)[1])];
+    setTxt(prev || build(scope, wk - 1));
+    E.toast(prev ? "지난주에 쓴 보고를 가져옴" : "지난주 초안을 가져옴");
+  };
   return (
     <Modal title="주간보고 초안" wide buttons={[
+      { l: "지난주 가져오기", cls: "left", fn: pullPrev },
       { l: "인쇄·PDF", cls: "left", fn: () => { done(); E.printReport(txt, `주간 보고 (${from} ~ ${to})`); } },
       { l: ".txt 저장", cls: "left", fn: () => { done(); E.download(E.fileName("txt", "주간보고"), txt, "text/plain"); } },
       { l: "복사", cls: "primary", fn: () => { done(); E.copyText(txt); } },
