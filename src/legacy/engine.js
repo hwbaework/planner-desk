@@ -4170,11 +4170,11 @@ function printReport(text) {
   const w = window.open("", "_blank");
   if (!w) { toast("팝업이 막혀 있어 — 이 사이트의 팝업을 허용해줘"); return; }
   w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>주간보고 ${today()}</title>
-    <style>body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;color:#172b4d;margin:28px 36px;font-size:13px;line-height:1.6}
-    h1{font-size:19px;border-bottom:2px solid #0c66e4;padding-bottom:6px;margin:0 0 14px}h2{font-size:15px;margin:18px 0 6px;color:#0c66e4}
+    <style>body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;color:#0a0a0a;margin:28px 36px;font-size:13px;line-height:1.6}
+    h1{font-size:19px;border-bottom:1px solid #e5e5e5;padding-bottom:6px;margin:0 0 14px}h2{font-size:15px;margin:18px 0 6px;color:#0a0a0a}
     h3{font-size:13.5px;margin:10px 0 4px}.l2{padding-left:14px;position:relative}.l2:before{content:"-";position:absolute;left:4px}
-    .l3{padding-left:30px;color:#44546f}@page{margin:16mm}</style></head><body>${body}
-    <div style="margin-top:24px;font-size:11px;color:#626f86">Planner Desk · ${new Date().toLocaleString("ko-KR")}</div></body></html>`);
+    .l3{padding-left:30px;color:#737373}@page{margin:16mm}</style></head><body>${body}
+    <div style="margin-top:24px;font-size:11px;color:#737373">Planner Desk · ${new Date().toLocaleString("ko-KR")}</div></body></html>`);
   w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
 }
 function openReport(wk = 0) { if (window.__reactModals?.openReport) return window.__reactModals.openReport(...arguments);
