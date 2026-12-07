@@ -81,6 +81,12 @@ function WorkStSel({ w }) {
       </select>
     );
   }
+  // 산출물(문서 작업): 아직 안 냄(일반 업무) / 완료(제출)
+  if (w.kind === "doc") return (
+    <select className="inline" value={x.status === "완료" ? "완료" : ""} onChange={(e) => E.setDocStatus(x.id, e.target.value || "작성중")}>
+      <option value="">일반 업무</option><option value="완료">{stageLabel("완료")}</option>
+    </select>
+  );
   if (w.kind === "data") return (
     <select className="inline" value={x.status} onChange={(e) => E.setData(x.id, "status", e.target.value)}>
       {E.DATA_ST.map((s) => <option key={s}>{s}</option>)}
@@ -96,6 +102,7 @@ function workOpen(w) {
   if (w.kind === "task") return E.editTask(x.id);
   if (w.kind === "ho") { const t = E.taskOfHO(x); return t ? E.editTask(t.id) : E.adoptHO(x.id); }
   if (w.kind === "data") return E.openData(x.id);
+  if (w.kind === "doc") return E.editDoc(x.id);
 }
 
 const dragData = (e) => e.dataTransfer.getData("text/plain").split(":");

@@ -6,7 +6,7 @@ import { ColMenu } from "../components/ColMenu.jsx";
 
 // 표 칸: 처음엔 산출물·담당·마감일만 (많으면 쓰기 힘듦). 나머지는 표 머리 오른쪽 버튼으로 켬, 값은 산출물 창에서도 고침
 // 숨긴 칸은 이 브라우저에 기억 (S.ui.docHide, 안 정했으면 DOC_HIDE)
-const DOC_COLS = [["owner", "담당", 76], ["plan", "마감일", 118], ["path", "파일 위치", 110]];   // 공유·승인 칸은 없음 (날짜는 상태로 자동, 승인자는 메모)
+const DOC_COLS = [["owner", "담당", 120], ["plan", "마감일", 150], ["path", "파일 위치", 140]];   // 담당·날짜가 잘리지 않는 폭. 공유·승인 칸은 없음 (날짜는 상태로 자동, 승인자는 메모)
 const DOC_HIDE = ["path"];   // 버전은 표에 두지 않음 (산출물 창에만)
 
 export const tabs = ["docs"];
@@ -195,7 +195,7 @@ export default function Docs() {
             <div className="mx-ph" style={{ background: ph.color }}>
               {/* 추가는 단계마다: 왼쪽 단계 칸 맨 위 "P.n" 줄 오른쪽 (그 단계로 열림) */}
               <div className="id"><span>P.{ph.id.slice(1)}{cur === ph.id ? " · 현재 단계" : ""}</span><button className="ph-add" onClick={() => E.editDoc(null, ph.id)} title={`${ph.name} 산출물 추가`}><Icon n="add" />추가</button></div><div className="nm">{ph.name}</div>
-              <ul>{ph.acts.map((a, i) => <li key={i}>{a}</li>)}</ul><div className="prog">승인 {st.ok}/{st.total}</div>
+              <ul>{ph.acts.map((a, i) => <li key={i}>{a}</li>)}</ul><div className="prog">제출 {st.ok}/{st.total}</div>
             </div>
             <div className="mx-body">
               <div className="tbl-wrap"><table className="t doc-t">

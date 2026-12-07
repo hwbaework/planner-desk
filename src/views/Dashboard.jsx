@@ -35,7 +35,6 @@ export default function Dashboard() {
   const docs = S.docs.filter(E.inScope);
   const noNoti = alerts.filter((a) => a.kind === "개발 기한 지남").length;
   const openHo = hos.filter(E.isOpenHO).length;
-  const reqDocs = docs.filter((d) => d.status === "검토중").length;
   const mine = alerts.filter((a) => a.kind === "테스트 대기").length;
   const openTasks = S.tasks.filter((x) => E.inScope(x) && E.isOpenTask(x)).length;
 
@@ -61,7 +60,6 @@ export default function Dashboard() {
     [wk.due, "", () => selTab("cal"), "마감 예정 · 7일", 1],
     [noNoti, "danger", () => E.goWork("ho"), "개발 기한 지남"],
     [mine, "", () => E.goWork("ho"), "테스트 대기"],
-    [reqDocs, "", () => selTab("docs"), "승인 대기 산출물"],
     [openHo, "", () => E.goWork("ho"), "진행 중 개발 전달"],
   ].filter((k) => k[4] || k[0]);
   return (
@@ -206,7 +204,7 @@ function ProjTable() {
   const ps = E.activeProjects();
   return (
     <div className="card"><div className="card-h"><h3>프로젝트별 현황</h3></div><div className="tbl-wrap"><table className="t"><thead><tr>
-      <th>{" "}프로젝트</th><th>현재 단계</th><th>산출물 승인</th><th className="nowrap">진행 업무</th><th className="nowrap">데이터 협의</th><th className="nowrap">진행 전달</th><th className="nowrap">노티 미수신</th><th>지연</th><th>종료</th></tr></thead><tbody>
+      <th>{" "}프로젝트</th><th>현재 단계</th><th>산출물 제출</th><th className="nowrap">진행 업무</th><th className="nowrap">데이터 협의</th><th className="nowrap">진행 전달</th><th className="nowrap">노티 미수신</th><th>지연</th><th>종료</th></tr></thead><tbody>
       {ps.length ? ps.map((p) => {
         const a = E.computeAlerts(p.id); const s = E.docStats(p.id); const ph = E.currentPhase(p.id);
         const pct = s.total ? Math.round((s.ok / s.total) * 100) : 0;
@@ -250,7 +248,7 @@ function StatusOverview3({ pid }) {
     <div className="sb-wrap">
       <StatDonut title="업무" parts={taskParts(mine(S.tasks))} onOpen={() => selTab("tasks")} />
       <StatDonut title="이슈 · 리스크" parts={[by(rs, "오픈", (x) => (x.status || "오픈") === "오픈"), by(rs, "진행"), by(rs, "완료")]} onOpen={() => selTab("risks")} />
-      <StatDonut title="산출물" parts={E.DOC_ST.filter((k) => k !== "해당없음").map((k) => by(ds, k))} onOpen={() => selTab("docs")} />
+      <StatDonut title="산출물" parts={[["안 냄", ds.filter((x) => x.status !== "완료").length], by(ds, "완료")]} onOpen={() => selTab("docs")} />
     </div>
   );
 }
@@ -319,7 +317,7 @@ function AlertRow({ a }) {
   if (type === "ho" && a.level !== "mine") acts = <><IconBtn icon="copy" title="독촉 문구 복사" onClick={() => E.copyNudge(id)} /><IconBtn icon="mail" title="메일 작성창 열기" onClick={() => E.mailNudge(id)} /><button className="btn sm" onClick={() => E.openHO(id, "ack")}>회신 기록</button></>;
   if (type === "ho" && a.level === "mine") acts = <><button className="btn sm" onClick={() => E.quickEvent(id, "verified")}>검수 완료</button><button className="btn sm" onClick={() => E.openHO(id, "reject")}>반려</button></>;
   if (type === "task") acts = <button className="btn sm" onClick={() => E.setTask(id, "status", "완료")}>완료(제출)</button>;
-  if (type === "doc" && a.kind === "승인 회신 없음") acts = <button className="btn sm" onClick={() => E.setDocStatus(id, "승인")}>승인 받음</button>;
+  if (type === "doc" && a.kind === "승인 회신 없음") acts = <button className="btn sm" onClick={() => E.setDocStatus(id, "완료")}>제출 완료</button>;
   return (
     <div className={`alert ${a.level}`}><span className="ic"></span><div className="body">
       {" "}<div className="k">{a.kind}{S.ui.pid === "all" ? <>{" · "}<span className="muted">{E.projName(a.pid)}</span></> : null}</div>

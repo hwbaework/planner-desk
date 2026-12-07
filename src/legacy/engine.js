@@ -163,8 +163,8 @@ function epicTag(name) {
 }
 function epicsOf(pid) { return [...new Set(S.tasks.filter((x) => (!pid || x.projectId === pid) && x.epic).map((x) => x.epic))].sort((a, b) => a.localeCompare(b, "ko")); }
 // 끝난 일 (보류는 아님): 단계와 상관없이 보드에서는 완료 칸
-const workDone = (w) => (w.kind === "task" && w.x.status === "완료") || (w.kind === "ho" && w.x.status === "verified") || (w.kind === "data" && w.x.status === "수신 완료");
-const workDoneAt = (w) => (w.kind === "ho" ? (w.x.events || []).map((e) => e.ts || e.at || "").sort().pop() || "" : w.x.completedAt || w.x.updatedAt || w.x.createdAt || "");
+const workDone = (w) => (w.kind === "task" && w.x.status === "완료") || (w.kind === "doc" && w.x.status === "완료") || (w.kind === "ho" && w.x.status === "verified") || (w.kind === "data" && w.x.status === "수신 완료");
+const workDoneAt = (w) => (w.kind === "ho" ? (w.x.events || []).map((e) => e.ts || e.at || "").sort().pop() || "" : w.kind === "doc" ? w.x.approvedAt || "" : w.x.completedAt || w.x.updatedAt || w.x.createdAt || "");
 // 업무 아이콘 = 그 항목의 종류 하나 (단계마다 바꾸지 않음). 결함·이슈는 빨강, 끝난 것은 초록 체크
 function stageIcon(w) {
   if (w.kind === "risk" || (w.kind === "ho" && hoKind(w.x) === "bug")) return "bug";
@@ -2012,6 +2012,10 @@ function workItems(pid) {
     next: `<button class="next" onclick="dataToPlan('${x.id}')">${flowSteps()[1]} →</button>`, st: x.status, open: !["수신 완료", "보류"].includes(x.status), pri: "", start: x.requestedAt, due: x.dueDate, who: x.contact,
     stage: "", stSel: `<select class="inline" onchange="setData('${x.id}','status',this.value)">${DATA_ST.map((s) => `<option ${s === x.status ? "selected" : ""}>${s}</option>`).join("")}</select>`,
     priSel: "", click: `openData('${x.id}')`, text: (x.memo || "") + (x.spec || "") }));
+  // 산출물 = 문서 작업 업무: 업무 목록·보드에도 같은 산출물 하나로 보임 (복사하지 않음). 안 낸 것은 일반 업무 칸, 낸 것(완료)은 완료(제출) 칸. 해당없음은 빠짐
+  S.docs.filter((x) => sc(x) && x.status !== "해당없음").forEach((x) => out.push({ kind: "doc", x, title: x.name, code: "", flow: x.status === "완료" ? flowLast() : -1,
+    next: "", st: x.status === "완료" ? "완료" : "", open: x.status !== "완료", pri: "", start: "", due: x.plan || "", who: x.owner || "",
+    stage: "", stSel: "", priSel: "", click: `editDoc('${x.id}')`, text: (x.memo || "") + (x.phase || "") }));
   // 이슈·리스크는 별도 메뉴 (업무 목록에 섞지 않음)
   return out;
 }
@@ -2020,6 +2024,8 @@ function flowMove(kind, id, target) {
   const FL = flowSteps(), dev = FL.indexOf("개발");
   if (kind === "recur") return [kind, id];
   if (target === -2) { toast("정기 업무 칸에는 정기 업무만 있어"); return [kind, id]; }
+  // 산출물(문서 작업)은 일반 업무 ↔ 완료(제출)만: 완료 칸에 놓으면 낸 것, 다른 칸이면 아직 안 낸 것
+  if (kind === "doc") { setDocStatus(id, target === FL.length - 1 ? "완료" : "작성중"); if (target >= 0 && target < FL.length - 1) toast("산출물은 일반 업무 칸과 완료(제출) 칸만"); return [kind, id]; }
   const locate = (k, i) => {   // 넘어가면서 다른 줄(데이터→업무→개발 전달)로 바뀐 걸 따라감
     if (k === "data") { const d = S.datas.find((x) => x.id === i); if (d?.taskId && S.tasks.some((t) => t.id === d.taskId)) return locate("task", d.taskId); }
     if (k === "task") { const t = S.tasks.find((x) => x.id === i); if (t?.hoId && S.handoffs.some((h) => h.id === t.hoId)) return locate("ho", t.hoId); }

@@ -22,7 +22,9 @@ function DocForm({ id, phaseId, status }) {
     { k: "name", l: "산출물명", t: "text", full: true, req: true },
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
     { k: "phase", l: "단계", t: "select", opts: E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`]) },
-    { k: "status", l: "상태", t: "select", opts: E.DOC_ST },
+    // 상태는 고르지 않음: 냈는지(제출함)만. 이 프로젝트에 필요 없으면 해당없음 (예전 미착수·작성중·검토중은 "안 냄"으로 그대로 둠)
+    { k: "_done", l: "제출함", t: "check" },
+    { k: "_na", l: "해당없음", t: "check" },
     { k: "owner", l: "작성 담당", t: "text", v: id ? undefined : E.myName() },
     { k: "plan", l: "마감일", t: "date" },
     // 버전은 칸 없이 "개정"을 누를 때 올라감. 공유(검토요청)일·승인일도 칸 없이 상태를 바꿀 때 자동으로 적힘 (검토중 → 공유일, 완료 → 승인일). 승인자는 메모에. 예전 값은 그대로
@@ -35,7 +37,9 @@ function DocForm({ id, phaseId, status }) {
       <ul className="tl">{[...d.history].reverse().map((e, i) => <li key={i}><div className="h">{e.at}</div><div className="x">{e.text}</div></li>)}</ul>
     </>
   ) : null;
-  const form = useForm(fields, d, (v) => {
+  const form = useForm(fields, Object.assign({}, d, { _done: d.status === "완료", _na: d.status === "해당없음" }), (v) => {
+    v.status = v._na ? "해당없음" : v._done ? "완료" : id && ["미착수", "작성중", "검토중"].includes(d.status) ? d.status : id ? "작성중" : "미착수";
+    delete v._done; delete v._na;
     v.requestedAt = d.requestedAt || ""; v.approvedAt = d.approvedAt || "";
     if (v.status === "검토중" && !v.requestedAt) v.requestedAt = E.today();
     if (v.status === "완료" && !v.approvedAt) v.approvedAt = E.today();
