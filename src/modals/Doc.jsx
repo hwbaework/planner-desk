@@ -24,7 +24,7 @@ function DocForm({ id, phaseId, status }) {
     { k: "phase", l: "단계", t: "select", opts: E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`]) },
     { k: "status", l: "상태", t: "select", opts: E.DOC_ST },
     { k: "version", l: "버전", t: "text" },
-    { k: "owner", l: "작성 담당", t: "text" },
+    { k: "owner", l: "작성 담당", t: "text", v: id ? undefined : E.myName() },
     { k: "plan", l: "계획(완료 목표)일", t: "date" },
     { k: "requestedAt", l: "공유(검토요청)일", t: "date" },
     { k: "approver", l: "승인자", t: "text", ph: "고객사 PM 등" },

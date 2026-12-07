@@ -77,7 +77,7 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
   const fields = [
     ...(roCode ? [{ k: "_code", l: "WBS 번호", t: "ro", v: roCode }, { k: "_wid", l: "ID", t: "ro", v: roWid }] : []),
     { k: "title", l: "작업 (메뉴·화면·업무)", t: "text", full: true, req: true },
-    { k: "owner", l: "담당", t: "text", full: !(menuWbs && id) },
+    { k: "owner", l: "담당", t: "text", full: !(menuWbs && id), v: id ? undefined : E.myName() },
     ...(menuWbs && id ? [{ k: "_prog", l: "진척", t: "ro", v: `${(E.wbsTree(w.projectId).roll.get(w.id) || {}).progress || 0}%` },
       { k: "_screens", l: "화면", t: "html", full: true, html: (w.screenIds || []).some((sid) => S.screens.some((s) => s.id === sid)) ? screens : null }] : []),
     ...(menuWbs ? [] : [{ k: "phase", l: "수행 단계", t: "select", opts: [["", "일반 업무 / 미분류"], ...E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`])] },

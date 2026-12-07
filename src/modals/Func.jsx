@@ -28,7 +28,7 @@ export default function FuncModal({ args: [id, wid] }) {
     ...(id && f.code ? [{ k: "_code", l: "번호", t: "ro", v: f.code }] : []),
     { k: "name", l: "기능명", t: "text", full: true, req: true },
     { k: "wbsId", l: "화면 배치", t: "select", opts: [["", "미배치"], ...leafOpts] },
-    { k: "owner", l: "담당자", t: "text" },
+    { k: "owner", l: "담당자", t: "text", v: id ? undefined : E.myName() },
     { k: "review", l: "개발 검토", t: "select", opts: E.FUNC_REVIEW },
     { k: "reviewNote", l: "개발 의견", t: "text" },
     { k: "desc", l: "기능 정의", t: "textarea", full: true },

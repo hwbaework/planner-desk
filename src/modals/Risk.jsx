@@ -83,7 +83,7 @@ function RiskForm({ id, preset }) {
     { k: "status", l: "상태", t: "select", opts: E.RISK_ST },
     { k: "level", l: "중요도", t: "select", opts: E.RISK_LV },
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: [["", "-"], ...E.wbsSelectOpts(r.projectId)] },
-    { k: "owner", l: "담당", t: "text" },
+    { k: "owner", l: "담당", t: "text", v: id ? undefined : E.myName() },
     { k: "due", l: "대응 기한", t: "date" },
     { k: "raisedAt", l: "등록일", t: "date" },
     ...(rt ? [{ k: "_task", l: "연결 업무", t: "html", full: true, html: (

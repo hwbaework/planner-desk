@@ -110,7 +110,7 @@ function TaskForm({ id, preset }) {
     ...(devHO ? [] : [{ k: "_step", l: "단계", t: "select", opts: stepOpts(), aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중" } }]),
     { k: "_wait", l: "대기 중", t: "check", inLabel: true },   // 단계 이름 줄 오른쪽에 작게 (aside)
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: [["", "-"], ...E.wbsSelectOpts(x.projectId)] },
-    { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장" },
+    { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장", v: id ? undefined : E.myName() },
     { k: "start", l: "시작일", t: "date" },
     { k: "due", l: "마감일", t: "date" },
     { k: "link", l: "링크 (메일·문서·폴더)", t: "text", full: true, ph: "메일 제목·주소, https://..., \\\\server\\폴더 — 붙여넣기" },
