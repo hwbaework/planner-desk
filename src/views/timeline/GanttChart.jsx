@@ -91,8 +91,8 @@ function NameCell({ row }) {
   );
   const w = wbsOf(r);
   if (r.epic) return (
-    <div className="gt-name epic" style={{ paddingLeft: (r.lvl || 0) * 16 }}><FoldBtn r={r} />
-      <i className="gt-dot" style={{ background: r.color }}></i>
+    <div className={"gt-name epic" + (r.wid ? " wbs-parent" : "")} style={{ paddingLeft: (r.lvl || 0) * 16 }}><FoldBtn r={r} />
+      {r.wid ? <TypeIcon kind="wbs" /> : <i className="gt-dot" style={{ background: r.color }}></i>}   {/* 하위가 생겨도 WBS 작업은 같은 아이콘 그대로 */}
       <span className={`nm${r.wid ? " cursor-pointer" : ""}`} onClick={r.wid ? () => E.editWBS(r.wid) : undefined}>{r.title}</span>
       <LevelBtns w={w} /></div>
   );

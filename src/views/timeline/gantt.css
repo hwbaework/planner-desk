@@ -9,6 +9,8 @@
 .gt-box .wx-bar .wx-progress-marker { display: none; }
 .gt-box .wx-bar.wx-milestone { border-radius: 2px; }
 .gt-box .wx-willow-theme { height: 100%; --wx-font-family: inherit; --wx-font-size: 13px; }
+/* 고른 줄 색: Willow 기본(옅은 파랑) 대신 앱 회색(shadcn muted). 새 WBS 이름 칸 뒤도 같은 회색 */
+.gt-box .wx-willow-theme { --wx-gantt-select-color: var(--sub); --wx-table-select-background: var(--sub); --wx-table-select-focus-background: var(--sub); }
 
 /* 왼쪽 표 */
 .gt-name { display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; }
@@ -19,6 +21,7 @@
 .gt-name .gt-code { flex: none; color: var(--dim); font-size: 12px; }
 .gt-name input.gt-new[type=text] { flex: 1; min-width: 0; height: 26px; padding: 0 8px; font-size: 13px; }
 .gt-name.epic { font-weight: 600; }
+.gt-name.epic.wbs-parent { font-weight: 400; }   /* 하위가 생긴 WBS 작업도 글씨·아이콘은 그대로 (접기 버튼만 붙음) */
 .gt-name .gt-dot { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .gt-name .gt-act { visibility: hidden; flex: none; margin-left: auto; }
 .gt-name:hover .gt-act { visibility: visible; }
@@ -53,3 +56,4 @@
 .gt-box .gt-add { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--dim); cursor: pointer; }
 .gt-box .gt-add:hover { background: var(--sub); color: var(--text); }
 .gt-box .gt-add svg { width: 14px; height: 14px; margin: 0; }
+.gt-box .wx-row:has(.gt-new) { background: transparent; }   /* 이름을 적는 줄은 칠하지 않음 */
