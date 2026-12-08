@@ -87,7 +87,7 @@ function NameCell({ row }) {
   const r = ROWS[row.id];
   if (!r) return null;
   if (r.grp) return (
-    <div className="gt-name grp"><FoldBtn r={r} /><span className="ptag"><i style={{ background: E.projColor(r.p.id) }}></i>{r.p.name}</span>
+    <div className="gt-name grp"><FoldBtn r={r} /><span className="ptag cursor-pointer" title="눌러서 프로젝트 정보·사업 기간" onClick={() => E.editProject(r.p.id)}><i style={{ background: E.projColor(r.p.id) }}></i>{r.p.name}</span>
       <span className="muted small">{r.n}</span></div>
   );
   const w = wbsOf(r);
@@ -251,11 +251,14 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [] }) {
     });
   };
 
-  // 막대를 두 번 누르면 그 항목의 창(업무·WBS·산출물…)을 연다
+  // 막대를 두 번 누르면 그 항목의 창(업무·WBS·산출물…)을 연다. 프로젝트 줄은 프로젝트 정보(사업 기간), 하위가 있는 WBS 줄은 그 WBS
   const openBar = (e) => {
     const id = e.target.closest?.(".wx-bar")?.getAttribute("data-task-id")?.replace(/^:/, "");
     const r = ROWS[id];
-    if (r && !r.grp && !r.epic) OPEN[r.kind](r.x);
+    if (!r) return;
+    if (r.grp) E.editProject(r.p.id);
+    else if (r.epic) { if (r.wid) E.editWBS(r.wid); }
+    else OPEN[r.kind](r.x);
   };
   // 오늘이 든 칸(일·주 보기는 그 날, 월 보기는 그 주)과 주말·공휴일 칸에 옅은 회색.
   // 년·전체 보기(달 칸)는 칠하지 않음 — 달 하나가 화면 대부분이라 전체가 칠해져 보임
