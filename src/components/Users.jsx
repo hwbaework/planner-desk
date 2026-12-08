@@ -11,16 +11,36 @@ const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 
 const getUsers = () => fetch("/api/users", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
 // 상단바 오른쪽: 내 이름 · 로그아웃 (관리자 메뉴는 왼쪽 맨 아래)
-// 지금 들어와 있는 다른 사람 (shadcn AvatarGroup + 초록 AvatarBadge): 겹친 동그라미 3개까지, 나머지는 +n. 마우스를 올리면 이름
+// 지금 들어와 있는 다른 사람 (shadcn AvatarGroup + 초록 AvatarBadge): 겹친 동그라미 3개까지, 나머지는 +n 하나.
+// 사람이 많아도 상단바엔 이 4칸뿐. 누르면 아래로 목록(이름순, 길면 스크롤)
+function useOutside(open, setOpen, sel) {
+  useEffect(() => {
+    if (!open) return;
+    const off = (e) => { if (!e.target.closest?.(sel)) setOpen(false); };
+    const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
+    document.addEventListener("mousedown", off, true); document.addEventListener("keydown", key, true);
+    return () => { document.removeEventListener("mousedown", off, true); document.removeEventListener("keydown", key, true); };
+  }, [open]);
+}
 export function Online() {
   const me = useMe(), { presence } = useStore();
-  const others = (presence || []).filter((u) => u.id !== me?.id);
+  const [open, setOpen] = useState(false);
+  useOutside(open, setOpen, ".on-wrap");
+  const others = (presence || []).filter((u) => u.id !== me?.id).map((u) => ({ id: u.id, name: u.name || u.id })).sort((a, b) => a.name.localeCompare(b.name, "ko"));
   if (!me || !others.length) return null;
-  const names = others.map((u) => u.name || u.id).join(", ");
   return (
-    <span className="av-group" title={"지금 들어와 있음: " + names}>
-      {others.slice(0, 3).map((u) => <Avatar key={u.id} name={u.name || u.id} size={28} badge />)}
-      {others.length > 3 ? <span className="avatar av-count">+{others.length - 3}</span> : null}
+    <span className="me-wrap on-wrap">
+      <button className="av-group" title={"지금 들어와 있음 " + others.length + "명"} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}>
+        {others.slice(0, 3).map((u) => <Avatar key={u.id} name={u.name} size={28} badge />)}
+        {others.length > 3 ? <span className="avatar av-count">+{others.length - 3 > 99 ? 99 : others.length - 3}</span> : null}
+      </button>
+      {open ? (
+        <div className="sel-pop proj-menu me-menu on-menu" role="menu">
+          <div className="on-h">지금 들어와 있음 <span className="badge cnt-b">{others.length}</span></div>
+          <div className="sel-sep"></div>
+          <div className="on-list">{others.map((u) => <div key={u.id} className="sel-it"><Avatar name={u.name} size={24} badge withName /></div>)}</div>
+        </div>
+      ) : null}
     </span>
   );
 }
@@ -29,18 +49,12 @@ export function Online() {
 export function Account() {
   const me = useMe(), { S } = useStore();
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const off = (e) => { if (!e.target.closest?.(".me-menu") && !e.target.closest?.(".me-btn")) setOpen(false); };
-    const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
-    document.addEventListener("mousedown", off, true); document.addEventListener("keydown", key, true);
-    return () => { document.removeEventListener("mousedown", off, true); document.removeEventListener("keydown", key, true); };
-  }, [open]);
+  useOutside(open, setOpen, ".acc-wrap");
   if (!me || !me.id) return null;
   const go = (fn) => () => { setOpen(false); fn(); };
   const dark = S.settings?.theme === "dark";
   return (
-    <span className="me-wrap">
+    <span className="me-wrap acc-wrap">
       <button className="me-btn" title={me.name || me.id} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}><Avatar name={me.name || me.id} size={28} /></button>
       {open ? (
         <div className="sel-pop proj-menu me-menu" role="menu">

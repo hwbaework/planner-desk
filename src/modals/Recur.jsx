@@ -6,12 +6,6 @@ import * as E from "../legacy/engine.js";
 
 // 정기 업무 창 (오프라인판 editRecur)
 export const opens = ["editRecur"];
-export const samples = (S) => [
-  ["editRecur", S.recurring[0]?.id],
-  ["editRecur", S.recurring.find((r) => r.freq === "monthly")?.id],
-  ["editRecur", S.recurring.find((r) => r.freq !== "monthly")?.id],
-  ["editRecur"],
-];
 
 export default function RecurModal({ args: [id] }) {
   const { S } = useStore();

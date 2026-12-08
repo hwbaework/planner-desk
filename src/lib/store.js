@@ -156,16 +156,20 @@ export function connect() {
   if (!started) {
     started = true;
     setInterval(() => { if (ws && ws.readyState === 1) ws.send("ping"); }, 30000);
-    addEventListener("online", () => { if (!ws || ws.readyState > 1) open(); });
+    addEventListener("online", () => { if (!ws || ws.readyState === 3) open(); });
+    addEventListener("pagehide", () => { try { ws?.close(1000, "bye"); } catch {} });   // 창을 닫거나 다른 주소로 가면 바로 나감
   }
   open();
 }
+// 창 하나에 연결은 늘 하나: 새로 열기 전에 예전 연결을 닫고, 예전 연결이 닫혀도 다시 열지 않음 (창 수가 늘어나 보이지 않게)
 function open() {
+  if (ws && ws.readyState < 2) return;
   conn = retry ? "reconnecting" : "connecting"; emit();
-  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`);
-  ws.onopen = () => { retry = 0; };
-  ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } handle(m); };
-  ws.onclose = (e) => {
+  const me = (ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`));
+  me.onopen = () => { retry = 0; };
+  me.onmessage = (e) => { if (me !== ws) return; let m; try { m = JSON.parse(e.data); } catch { return; } handle(m); };
+  me.onclose = (e) => {
+    if (me !== ws) return;
     // 관리자가 내보냈거나 로그인이 풀렸으면 로그인 화면으로
     if (e.code === 4001) return location.reload();
     fetch("/api/me", { cache: "no-store" }).then((r) => { if (r.status === 401) location.reload(); }).catch(() => {});

@@ -21,7 +21,6 @@ export const stageLabel = (s) => ({ "협의": "협의(회의)", "완료": "완�
 export const stLabel = (s) => (s === "완료" ? "완료(제출)" : s);
 export const Badge = ({ cls, children, ...rest }) => <span className={`badge b-${cls}`} {...rest}>{children}</span>;
 export const TypeIcon = ({ kind }) => <Raw html={E.typeIcon(kind)} style={{ display: "contents" }} />;
-export const PriIcon = ({ p }) => <Raw html={E.priIcon(p)} style={{ display: "contents" }} />;
 
 // 오프라인판 epicTag 와 같은 색
 export function EpicTag({ name }) {

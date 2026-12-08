@@ -5,25 +5,12 @@ import { OpenForm } from "./_openForm.jsx";
 
 // WBS 작업 (오프라인판 editWBS)
 export const opens = ["editWBS"];
-export const samples = (S) => {
-  const coded = S.wbs.find((w) => w.code && S.wbs.some((x) => x.projectId === w.projectId && x.code && E.wbsParentCode(x.code) === w.code));
-  const withTasks = S.wbs.find((w) => w.code && E.wbsTasksOf(w).length);
-  const phaseW = S.wbs.find((w) => !w.code);
-  const p = S.projects[0]?.id;
-  return [
-    ["editWBS", S.wbs[0]?.id],
-    ["editWBS", coded?.id], ["editWBS", withTasks?.id], ["editWBS", phaseW?.id],
-    ["editWBS"], ["editWBS", null, ""], ["editWBS", null, "P1", p],
-    ["editWBS", null, "", coded?.projectId, coded?.code],
-  ];
-};
 
 // workItems 의 click (창 열기)
 function workOpen(it) {
   const x = it.x;
   if (it.kind === "req") return E.editReq(x.id);
   if (it.kind === "task") return E.editTask(x.id);
-  if (it.kind === "ho") { const t = E.taskOfHO(x); return t ? E.editTask(t.id) : E.adoptHO(x.id); }
   if (it.kind === "data") return E.openData(x.id);
 }
 
@@ -134,7 +121,7 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
     const goneSc = new Set(S.wbs.filter((x) => delIds.has(x.id)).flatMap((x) => x.screenIds || []));
     S.wbs = S.wbs.filter((x) => !delIds.has(x.id));
     S.screens = S.screens.filter((x) => !goneSc.has(x.id));
-    S.handoffs.forEach((h) => { if ((h.screenIds || []).some((y) => goneSc.has(y))) h.screenIds = h.screenIds.filter((y) => !goneSc.has(y)); });
+    S.tasks.forEach((t) => { if ((t.screenIds || []).some((y) => goneSc.has(y))) t.screenIds = t.screenIds.filter((y) => !goneSc.has(y)); });
     S.funcs.forEach((f) => { if (delIds.has(f.wbsId)) { f.wbsId = ""; f.code = ""; } });
     // 지운 자리는 뒤 번호가 당겨 채우고 ID도 다시 매김
     if (w.code) { E.wbsCloseGap(w.projectId, E.wbsParentCode(w.code)); E.wbsAutoIds(w.projectId); }

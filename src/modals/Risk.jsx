@@ -8,14 +8,6 @@ import { Icon } from "../components/ui.jsx";
 
 // 이슈 (오프라인판 editRisk — 진행 기록 칸은 taskLogHtml/addTaskLog/editTaskLog/saveTaskLog/delTaskLog/toggleLogPane 를 React 상태로)
 export const opens = ["editRisk"];
-export const samples = (S) => [
-  ["editRisk", S.risks[0]?.id],
-  ["editRisk", S.risks.find((r) => (r.log || []).length)?.id],
-  ["editRisk", S.risks.find((r) => E.riskTask(r))?.id],
-  ["editRisk", S.risks.find((r) => r.wbsId)?.id],
-  ["editRisk"],
-  ["editRisk", null, { type: "이슈", impact: "M", prob: "H", projectId: S.projects[0]?.id, srcRef: "task:x", title: "업무 지연: 시험", desc: "10/20 예정이던 업무 항목이 3일 지났어" }],
-];
 
 const Ico = ({ html, ...rest }) => <button {...rest} dangerouslySetInnerHTML={{ __html: html }} />;
 

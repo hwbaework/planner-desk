@@ -8,7 +8,7 @@ const go = (c) => { const m = /^(\w+)\('([^']*)'\)$/.exec(c || ""); if (m && typ
 
 export default function WeekGantt({ from, pids }) {
   const days = Array.from({ length: 7 }, (_, i) => E.addDays(from, i)), to = days[6], t = E.today();
-  const kinds = { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 1 };
+  const kinds = { event: 1, task: 1, data: 1, doc: 1, recur: 1, wbs: 1 };
   const rows = new Map();
   for (const i of E.calItems(from, to, pids, kinds)) {
     const k = i.kind + ":" + i.id + (i.kind === "recur" ? ":" + i.date : "");
@@ -16,7 +16,7 @@ export default function WeekGantt({ from, pids }) {
     if (r) { r.a = r.a < i.date ? r.a : i.date; r.b = r.b > i.date ? r.b : i.date; r.done = r.done && i.done; r.late ||= i.late; continue; }
     const w = i.kind === "wbs" && E.S.wbs.find((x) => x.id === i.id);
     const a = w ? (w.start > from ? w.start : from) : i.date, b = w ? (w.end < to ? w.end : to) : i.date;
-    rows.set(k, { kind: i.kind === "ho" && i.icon === "bug" ? "bug" : i.kind, title: w ? w.title : i.title, a, b, done: !!i.done, late: !!i.late, click: i.click });
+    rows.set(k, { kind: i.icon === "bug" ? "bug" : i.kind, title: w ? w.title : i.title, a, b, done: !!i.done, late: !!i.late, click: i.click });
   }
   // 이 주를 통째로 지나가는 긴 업무·WBS 도 (캘린더는 마감일에만 보이므로) 그 주 안 구간으로
   const inP = (x) => pids.includes(x.projectId);

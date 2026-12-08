@@ -4,19 +4,17 @@ import { Avatar, Icon } from "../components/ui.jsx";
 import { addFlowStep, delFlowStep, moveFlowStep } from "../lib/step.js";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
-import { exportOffline } from "../lib/offlineExport.js";
 import { Modal } from "../components/Modal.jsx";
 import { useMe, renameMe } from "../components/Users.jsx";
 import { useForm, FormBody, isWide, formButtons } from "./kit/form.jsx";
 
 // 설정 (오프라인판 openSettings, 웹판: 다른 이름으로 저장 없음)
 export const opens = ["openSettings"];
-export const samples = () => [["openSettings"]];
 
 // 오프라인판 dataInfo
 function DataInfo({ S }) {
   const kb = Math.round(JSON.stringify(S).length / 1024);
-  const n = S.tasks.length + S.handoffs.length + S.docs.length + S.datas.length + S.tcs.length + S.reqs.length + S.risks.length + S.screens.length + S.wbs.length + S.notes.length + S.events.length;
+  const n = S.tasks.length + S.docs.length + S.datas.length + S.tcs.length + S.reqs.length + S.risks.length + S.screens.length + S.wbs.length + S.notes.length + S.events.length;
   return (
     <div className="note-box" style={{ marginTop: 14 }}>
       데이터 {n.toLocaleString()}건 · 약 {kb.toLocaleString()}KB (브라우저 저장 한도는 보통 5MB)
@@ -105,7 +103,6 @@ function SettingsForm({ admin, name, id }) {
     // 백업 불러오기 = 백업 파일(.json)로 모든 데이터를 통째로 바꿈 → 관리자만
     admin ? { l: "백업 불러오기", cls: "left", twice: true, ask: "한 번 더 누르면 파일 고르기 (지금 데이터를 바꿈)", fn: () => { closeModal(); E.$("importFile").click(); } } : null,
     { l: "백업 내보내기", cls: "left", fn: () => E.download(E.fileName("json", E.projShortNames(), "업무관리 데이터"), JSON.stringify(S, null, 1), "application/json") },
-    { l: "오프라인 HTML 내보내기", cls: "left", fn: () => exportOffline() },
   ].filter(Boolean);
   return (
     <Modal title="설정" wide buttons={formButtons(extraBtns, form.save)}>

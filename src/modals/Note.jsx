@@ -8,10 +8,6 @@ import { Run } from "./kit/form.jsx";
 
 // 새 메모(회의록 양식 하나, 고르는 창 없이 바로) · 회의록에서 업무·결정·리스크 등록 (오프라인판 noteToTasks)
 export const opens = ["newNote", "noteToTasks"];
-export const samples = (S) => [
-  ["newNote"],
-  ...S.notes.filter((n) => noteActs(n).acts.length).slice(0, 3).map((n) => ["noteToTasks", n.id]),
-];
 
 // 회의록에서 뽑은 항목 (이미 등록한 것은 빼고)
 function noteActs(n) {

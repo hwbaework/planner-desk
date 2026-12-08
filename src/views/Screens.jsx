@@ -1,6 +1,6 @@
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
-import { PageHead, Badge, Raw, IconBtn } from "../components/ui.jsx";
+import { PageHead, Badge, Raw, IconBtn, stageLabel } from "../components/ui.jsx";
 
 export const tabs = ["screens"];
 
@@ -39,7 +39,7 @@ export function PathCard({ label, pid, fileKey, path, ver }) {
 
 function ScreenRow({ s, lv, pid, ver }) {
   const S = E.S;
-  const ho = s.hoId && S.handoffs.find((x) => x.id === s.hoId);
+  const tk = s.taskId && S.tasks.find((x) => x.id === s.taskId);   // 이 화면을 개발로 넘긴 업무 (업무 하나)
   return (
     <tr className={`${E.SCREEN_ROW[s.status] || ""} row-click`} onClick={(e) => E.rowClick(e.nativeEvent, () => E.editScreen(s.id))}>
       <td className="mono nowrap">{" "}{s.code}</td>
@@ -55,13 +55,13 @@ function ScreenRow({ s, lv, pid, ver }) {
       </td>
       <td key={"o" + ver} className="nowrap dbl-edit" onDoubleClick={(e) => E.dblEdit(e.currentTarget, s.id, "owner")}>{" "}{s.owner || ""}</td>
       <td className="nowrap">{" "}
-        {ho ? (
-          <><span className="link mono small" onClick={() => E.openHO(ho.id)}>{ho.code}</span>{" "}<Badge cls={E.HO_CLS[ho.status]}>{E.hoStLabel(ho.status)}</Badge></>
+        {tk ? (
+          <><span className="link mono small" onClick={() => E.editTask(tk.id)}>{tk.code}</span>{" "}<Badge cls={tk.status === "완료" ? "green" : "blue"}>{stageLabel(tk.status === "완료" ? "완료" : tk.stage || "개발")}</Badge></>
         ) : (
-          <button className="btn sm ghost" onClick={() => E.editHO(null, { screenIds: [s.id], projectId: pid, title: `${s.code} ${s.name} 화면 개발 전달` })}>전달 등록</button>
+          <button className="btn sm ghost" onClick={() => E.editTask(null, { screenIds: [s.id], projectId: pid, title: `${s.code} ${s.name} 화면 개발`, stage: "개발" })}>개발로</button>
         )}
       </td>
-      <td key={"d" + ver} className="nowrap dbl-edit" onDoubleClick={(e) => E.dblEdit(e.currentTarget, s.id, "dev")}>{" "}{s.dev || (ho && ho.to) || ""}</td>
+      <td key={"d" + ver} className="nowrap dbl-edit" onDoubleClick={(e) => E.dblEdit(e.currentTarget, s.id, "dev")}>{" "}{s.dev || tk?.owner || ""}</td>
       <td key={"m" + ver} className="small dbl-edit" onDoubleClick={(e) => E.dblEdit(e.currentTarget, s.id, "memo")}>{" "}{s.memo || ""}</td>
     </tr>
   );
@@ -75,7 +75,7 @@ export default function Screens() {
   let list = S.screens.filter((s) => s.projectId === pid);
   if (q) list = list.filter((s) => (s.code + s.name + (s.menu || "")).toLowerCase().includes(q));
   list.sort((a, b) => String(a.code).localeCompare(String(b.code), "ko", { numeric: true }));
-  const sent = S.screens.filter((s) => s.projectId === pid && s.hoId).length;
+  const sent = S.screens.filter((s) => s.projectId === pid && s.taskId).length;
   const dir = E.proj(pid).screenDir || "";
 
   // WBS 트리 순서대로: 메뉴·그룹은 머리 줄, 화면은 그 아래 들여써서
@@ -108,7 +108,7 @@ export default function Screens() {
           onChange={(e) => { S.ui.scQ = e.target.value; clearTimeout(window._q); window._q = setTimeout(() => E.render(), 250); }} />
       </div>
       <div className="card"><div className="tbl-wrap"><table className="t">
-        <thead><tr><th style={{ width: "1%" }}>화면ID</th><th>화면명</th><th>설계 상태</th><th>기획</th><th>개발 전달</th><th>개발 담당</th><th>비고</th></tr></thead>
+        <thead><tr><th style={{ width: "1%" }}>화면ID</th><th>화면명</th><th>설계 상태</th><th>기획</th><th>개발</th><th>개발 담당</th><th>비고</th></tr></thead>
         <tbody>{rows.length ? rows : <tr><td colSpan={7} className="empty">화면이 없어. [＋ 화면 추가]로 추가해.</td></tr>}</tbody>
       </table></div></div>
     </>

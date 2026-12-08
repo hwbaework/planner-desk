@@ -77,7 +77,6 @@
 .month-jump:hover { background: var(--hover); }
 .month-jump input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; pointer-events: none; }
 
-
 /* 옆 패널: 이미 있는 항목(업무·이슈)을 열면 화면 오른쪽에 뜬다. 뒤 화면은 그대로 보임 */
 .modal-bg.sheet { padding: 0; justify-content: flex-end; align-items: stretch; background: rgba(15,20,30,.10); overflow: hidden; }
 .modal.sheet { width: min(760px, 96vw); max-width: none; height: 100%; border-radius: 0; display: flex; flex-direction: column; box-shadow: -10px 0 30px rgba(0,0,0,.14); animation: side-in .16s ease-out; }
@@ -92,17 +91,11 @@
 .tabs .crumb.home .ico { width: 15px; height: 15px; margin: 0; }
 .tabs .crumb.home:hover { text-decoration: none; }
 .tabs .ico.sep { width: 13px; height: 13px; margin: 0; color: var(--faint); }
-
 /* 시스템 접속 입력 줄: 한 줄에 이름 · 주소 · 아이디 · 비밀번호 · 삭제 */
-.ln-row { grid-template-columns: 1fr 1.6fr 1fr 1fr 28px; align-items: center; margin-bottom: 6px; padding-bottom: 0; border-bottom: 0; }
-.ln-row .ln-n { grid-column: 1; grid-row: 1; } .ln-row .ln-u { grid-column: 2; grid-row: 1; }
-.ln-row .ln-id { grid-column: 3; grid-row: 1; } .ln-row .ln-pw { grid-column: 4; grid-row: 1; }
-.ln-row .ico-btn { grid-column: 5; grid-row: 1; }
 
 /* 사람 표시 (Avatar) */
 .avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; font-weight: 600; letter-spacing: -.02em; line-height: 1; vertical-align: middle; user-select: none; }
 .avatar-n { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.me-name { display: inline-flex; }
 
 /* 알림 (Sonner 모양): 오른쪽 아래 흰 카드 */
 /* 알림 (shadcn/ui Toast, Base UI): 오른쪽 아래 겹쳐 쌓임, 마우스를 올리면 펼침. 카드 rounded-lg border bg-popover p-4 shadow-lg, 폭 356px */
@@ -144,25 +137,9 @@
 body.side-fold .side .proj .dot { width: 16px; height: 16px; }
 /* 종류 아이콘도 어디서나 16px 하나 */
 .pill .ti { width: 16px; height: 16px; vertical-align: -3px; }
-
 /* ══ shadcn/ui (MIT) 모양 그대로: 색(neutral)·버튼·입력칸·셀렉트·카드·표·토글·탭·배지·사이드바 ══
    값은 ui.shadcn.com 의 theming 과 new-york-v4 컴포넌트 클래스를 CSS 로 옮긴 것. 화면마다 따로 크기·색을 주지 않는다. */
-:root {
-  /* shadcn 이름 → 앱 변수: background=--bg/--panel, muted=--sub, border=--line, input=--line2, primary=--accent, accent=--accentw */
-  --bg: #ffffff; --panel: #ffffff; --sub: #f5f5f5; --hover: #fafafa;
-  --line: #e5e5e5; --line2: #e5e5e5;
-  --text: #0a0a0a; --dim: #737373; --faint: #a1a1a1;
-  --accent: #171717; --accentw: #f5f5f5; --on-accent: #fafafa;
-  --danger: #e7000b; --dangerw: #fef2f2;
-  --sidebar: #fafafa;
-  --ring-c: rgba(161,161,161,.5); --ring-b: #a1a1a1;
-  --input-bg: transparent;
-  --radius: 10px; --r-sm: 6px; --r-md: 8px; --r-lg: 10px; --r-xl: 14px;
-  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / .05);
-  --shadow: 0 1px 3px 0 rgb(0 0 0 / .1), 0 1px 2px -1px rgb(0 0 0 / .1);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1);
-}
+
 [data-theme="dark"] {
   --bg: #0a0a0a; --panel: #171717; --sub: #262626; --hover: rgba(38,38,38,.5);
   --line: rgba(255,255,255,.1); --line2: rgba(255,255,255,.15);
@@ -300,20 +277,18 @@ textarea.memo-long { min-height: max(240px, calc(100vh - 680px)); field-sizing: 
 .pp-more { display: flex; justify-content: center; padding: 6px; border-top: 1px solid var(--line); }
 .pp-h { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .pp-h .pp-pinb { margin-left: auto; }
-.pp-t { font-size: 17px; font-weight: 600; margin-bottom: 10px; }
-.pp-x { font-size: 14px; }
-.pp-edit { display: flex; flex-direction: column; gap: 8px; }
-.pp-edit textarea { min-height: 420px; resize: vertical; line-height: 1.6; }
+
+.pp-edit { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.pp-edit textarea { flex: 1; min-height: 200px; resize: none; line-height: 1.6; }
 .pp-edit .pp-ti { font-size: 16px; font-weight: 600; }
-.pp-view { padding: 4px 0; }
+.pp-view { padding: 0; box-sizing: border-box; flex: 1; display: flex; flex-direction: column; min-height: 100%; }   /* 글 패널은 높이 전체를 씀 */
 .card + .card { margin-top: 16px; }
 .card-h { padding: 16px 24px; min-height: 0; border-bottom: 1px solid var(--line); }
 .card-h h3 { font-size: 16px; font-weight: 600; line-height: 1; }
 .card-b { padding: 20px 24px; }
 .kpi, .wk, .sb { padding: 20px 24px; }
 .kpi:hover, .sb:hover { border-color: var(--line); box-shadow: var(--shadow-md); }
-.rc-item { border: 1px solid var(--line); border-radius: var(--r-lg); }
-.rc-item:hover { background: var(--hover); }
+
 /* 보드: 칸은 muted, 카드는 작은 Card */
 .col { border-radius: var(--r-xl); background: var(--sub); }
 .kcard { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow-xs); padding: 12px; }
@@ -412,9 +387,6 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 
 /* 시스템 접속 = shadcn 표: 이름 · 주소 · 아이디 · 비밀번호, 값 옆에 복사·보기 아이콘 */
 .acc-t .acc-url { max-width: 0; width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.acc-t .acc-url a { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
-.acc-t .acc-v { display: inline-flex; align-items: center; gap: 2px; }
-.acc-t .acc-v .mono { margin-right: 4px; }
 
 /* 프로젝트 색 고르기: 색 동그라미, 고른 것은 체크 + 테두리 고리 */
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 36px; }
@@ -450,7 +422,10 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 .avatar { position: relative; }
 .av-badge { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 2px var(--panel); }
 .dark .av-badge, [data-theme="dark"] .av-badge { background: #166534; }
-.av-group { display: inline-flex; align-items: center; margin-right: 4px; cursor: default; }
+.av-group { display: inline-flex; align-items: center; margin-right: 4px; cursor: pointer; border: 0; background: none; padding: 2px; border-radius: 999px; }
+.on-h { display: flex; align-items: center; gap: 6px; padding: 6px 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.on-list { max-height: 280px; overflow-y: auto; }
+.on-list .sel-it { cursor: default; }
 .av-group > .avatar { box-shadow: 0 0 0 2px var(--panel); }
 .av-group > .avatar + .avatar { margin-left: -8px; }
 .av-count { width: 28px; height: 28px; font-size: 12px; background: var(--sub); color: var(--muted); }

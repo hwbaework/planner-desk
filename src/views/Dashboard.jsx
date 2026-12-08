@@ -15,12 +15,12 @@ export const tabs = ["dash"];
 function openRef(type, id, pid) {
   ({
     risk: () => E.editRisk(id), req: () => E.editReq(id), screen: () => { E.selProject(pid); E.editScreen(id); }, tc: () => E.editTC(id),
-    data: () => E.openData(id), ho: () => E.openHO(id), doc: () => E.editDoc(id), wbs: () => E.editWBS(id), task: () => E.editTask(id), recur: () => E.editRecur(id),
+    data: () => E.openData(id), doc: () => E.editDoc(id), wbs: () => E.editWBS(id), task: () => E.editTask(id), recur: () => E.editRecur(id),
   })[type]?.();
 }
 // calItems 항목의 click 문자열과 같은 동작
 function openCal(i) {
-  ({ event: E.editEvent, data: E.openData, task: E.editTask, ho: E.openHO, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS })[i.kind]?.(i.id);
+  ({ event: E.editEvent, data: E.openData, task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS })[i.kind]?.(i.id);
 }
 const selTab = (k) => E.selTab(k);
 
@@ -32,11 +32,10 @@ export default function Dashboard() {
   const { S } = useStore();
   const pid = S.ui.pid === "all" ? null : S.ui.pid;
   const alerts = E.computeAlerts(pid);
-  const hos = S.handoffs.filter(E.inScope);
   const docs = S.docs.filter(E.inScope);
-  const noNoti = alerts.filter((a) => a.kind === "개발 기한 지남").length;
-  const openHo = hos.filter(E.isOpenHO).length;
+  const late = alerts.filter((a) => a.kind === "마감 지연").length;
   const mine = alerts.filter((a) => a.kind === "테스트 대기").length;
+  const devNow = S.tasks.filter((x) => E.inScope(x) && E.isOpenTask(x) && E.flowIdx(x.stage) >= E.flowIdx("개발")).length;   // 개발 단계 이후에 있는 업무
   const openTasks = S.tasks.filter((x) => E.inScope(x) && E.isOpenTask(x)).length;
 
   if (pid) {
@@ -58,9 +57,9 @@ export default function Dashboard() {
   const stats = [
     [openTasks, "", () => { S.ui.taskFilter = "open"; selTab("tasks"); }, "진행 중 업무", 1],
     [wk.due, "", () => selTab("cal"), "마감 예정 · 7일", 1],
-    [noNoti, "danger", () => E.goWork("ho"), "개발 기한 지남"],
-    [mine, "", () => E.goWork("ho"), "테스트 대기"],
-    [openHo, "", () => E.goWork("ho"), "진행 중 개발 전달"],
+    [late, "danger", () => E.goWork("task"), "마감 지연"],
+    [mine, "", () => E.goWork("task"), "테스트 대기"],
+    [devNow, "", () => E.goWork("task"), "개발 중 업무"],
   ].filter((k) => k[4] || k[0]);
   return (
     <>
@@ -97,12 +96,12 @@ export function Concept({ t }) {
 }
 
 // 아침에 열면 바로 보는 칸: 지난 것 / 오늘 / 이번 주
-const OVERDUE_KINDS = ["마감 지연", "정기 업무 지남", "데이터 미수신", "개발 기한 지남", "승인 회신 없음", "테스트 대기", "결함 미전달", "재테스트 필요", "이슈·리스크 기한 지남", "WBS 지연", "산출물 일정 지연"];
+const OVERDUE_KINDS = ["마감 지연", "정기 업무 지남", "데이터 미수신", "승인 회신 없음", "테스트 대기", "결함 미전달", "재테스트 필요", "이슈·리스크 기한 지남", "WBS 지연", "산출물 일정 지연"];
 function TodayCard({ pid, alerts }) {
   const t = E.today();
   const overdue = alerts.filter((a) => OVERDUE_KINDS.includes(a.kind));
-  const todays = E.calItems(t, t, pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 1 }).filter((i) => !i.done);
-  const week = E.calUniq(E.calItems(E.addDays(t, 1), E.addDays(t, 7), pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done));
+  const todays = E.calItems(t, t, pid, { event: 1, task: 1, data: 1, doc: 1, recur: 1, wbs: 1 }).filter((i) => !i.done);
+  const week = E.calUniq(E.calItems(E.addDays(t, 1), E.addDays(t, 7), pid, { event: 1, task: 1, data: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done));
   const m = E.missingDates(pid), miss = m.task.length + m.wbs.length + m.doc.length;
   const al = (a, k) => {
     const [type, id] = a.ref;
@@ -191,7 +190,7 @@ function StatusOverview3({ pid }) {
 function StatusOverview({ pid }) {
   const { S } = useStore();
   const sc = (x) => (pid ? x.projectId === pid : !E.proj(x.projectId)?.archived);
-  const types = [["task", "업무", S.tasks.filter(sc).length, "tasks"], ["ho", "개발 전달", S.handoffs.filter(sc).length, "tasks"], ["doc", "산출물", S.docs.filter((d) => sc(d) && d.status !== "해당없음").length, "docs"],
+  const types = [["task", "업무", S.tasks.filter(sc).length, "tasks"], ["doc", "산출물", S.docs.filter((d) => sc(d) && d.status !== "해당없음").length, "docs"],
     ["bug", "이슈", S.risks.filter(sc).length, "risks"], ["wbs", "화면", S.screens.filter(sc).length, "screens"]];
   return (
     <div className="sb-wrap">
@@ -204,7 +203,7 @@ function StatusOverview({ pid }) {
 // 오프라인판 upcomingList → itemList(…, true)
 function UpcomingList({ pid, n }) {
   const t = E.today();
-  const items = E.calUniq(E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, data: 1, ho: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).slice(0, 25);
+  const items = E.calUniq(E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, data: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).slice(0, 25);
   if (!items.length) return <div className="empty">일정 없음</div>;
   return items.map((i, k) => (
     <div key={k} className="alert cursor-pointer" onClick={() => openCal(i)}><span className="ic" style={{ background: E.projColor(i.pid) }}></span><div className="body">
@@ -249,8 +248,6 @@ function AlertRow({ a }) {
   const { S } = useStore();
   const [type, id] = a.ref;
   let acts = null;
-  if (type === "ho" && a.level !== "mine") acts = <><IconBtn icon="copy" title="독촉 문구 복사" onClick={() => E.copyNudge(id)} /><IconBtn icon="mail" title="메일 작성창 열기" onClick={() => E.mailNudge(id)} /><button className="btn sm" onClick={() => E.openHO(id, "ack")}>회신 기록</button></>;
-  if (type === "ho" && a.level === "mine") acts = <><button className="btn sm" onClick={() => E.quickEvent(id, "verified")}>검수 완료</button><button className="btn sm" onClick={() => E.openHO(id, "reject")}>반려</button></>;
   if (type === "task") acts = <button className="btn sm" onClick={() => E.setTask(id, "status", "완료")}>완료(제출)</button>;
   if (type === "doc" && a.kind === "승인 회신 없음") acts = <button className="btn sm" onClick={() => E.setDocStatus(id, "완료")}>제출 완료</button>;
   return (
@@ -265,10 +262,6 @@ function RecentActivity({ pid }) {
   const { S } = useStore();
   const items = [];
   // text: 오프라인판이 자동 기록을 걸러내던 글 (같은 내용, 태그만 뺀 것)
-  S.handoffs.filter((h) => !pid || h.projectId === pid).forEach((h) => h.events.forEach((e) => {
-    const tail = `${E.evLabel(e.type)}${e.text ? " — " + e.text.split("\n")[0].slice(0, 60) : ""}`;
-    items.push({ at: e.at, ts: e.ts || "", b: `[${h.code}]`, tail, cls: E.RESP_EV.includes(e.type) ? "resp" : E.MINE_EV.includes(e.type) ? "mine" : "", click: () => E.openHO(h.id) });
-  }));
   S.docs.filter((d) => !pid || d.projectId === pid).forEach((d) => d.history.forEach((e) => items.push({ at: e.at, ts: e.ts || "", b: d.name, tail: e.text, cls: e.text.includes("승인") ? "resp" : "", click: () => E.editDoc(d.id) })));
   S.tasks.filter((t) => !pid || t.projectId === pid).forEach((t) => (t.log || []).forEach((e) => items.push({ at: e.at, ts: e.ts || "", b: t.title, tail: e.type === "status" ? e.text : "— " + e.text.split("\n")[0].slice(0, 60), cls: e.type === "status" ? "mine" : "resp", click: () => E.editTask(t.id) })));
   const real = items.filter((i) => !AUTO.test(`${i.b} ${i.tail}`)).sort((a, b) => (b.at + b.ts).localeCompare(a.at + a.ts));

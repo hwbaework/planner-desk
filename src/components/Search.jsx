@@ -38,7 +38,7 @@ export default function Search() {
   return (
     <div className="gsearch">
       <Icon n="search" />
-      <input ref={input} id="gq" type="text" placeholder="검색 (Ctrl+K) — 업무·전달·산출물·데이터·화면·테스트·메모" autoComplete="off"
+      <input ref={input} id="gq" type="text" placeholder="검색 (Ctrl+K) — 업무·산출물·데이터·화면·테스트·메모" autoComplete="off"
         value={q} onChange={(e) => show(e.target.value)} onKeyDown={onKey} onFocus={(e) => show(e.target.value)} />
       <div ref={box} id="gres" className={`gres ${open ? "open" : ""}`}>
         {open && (list.length ? list.map((r, i) => {

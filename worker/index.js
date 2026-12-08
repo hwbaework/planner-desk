@@ -169,6 +169,9 @@ const now = () => new Date().toISOString();
 
 // 접속 목록에서 뺄 창 (닫히는 중인 창 하나 또는 여러 개)
 const skipOf = (x) => new Set(!x ? [] : Array.isArray(x) ? x : [x]);
+// 살아 있는 창: 창은 30초마다 ping 을 보냄(서버가 자동으로 pong). 2분 반 넘게 소식이 없으면 닫힌 창으로 봄
+// (탭을 그냥 닫거나 PC가 잠들면 닫힘 알림이 안 와서 창 수가 계속 늘어나 보였음)
+const STALE_MS = 150000;
 export class Desk extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -365,9 +368,20 @@ export class Desk extends DurableObject {
     this.sendPresence(gone);
   }
   // 인원 목록 + 접속 상태 (windows = 지금 열려 있는 창 수). 맨 위는 관리자
+  // 소식이 끊긴 창은 닫고 빼고, 살아 있는 창만 돌려줌
+  liveSockets(skip) {
+    const sk = skipOf(skip), now = Date.now();
+    return this.ctx.getWebSockets().filter((ws) => {
+      if (sk.has(ws)) return false;
+      const last = Math.max(this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() || 0, ws.deserializeAttachment()?.at || 0);
+      if (now - last < STALE_MS) return true;
+      try { ws.close(1001, "stale"); } catch {}
+      return false;
+    });
+  }
   users(me, skip) {
     const online = {};
-    for (const ws of this.ctx.getWebSockets()) if (!skipOf(skip).has(ws)) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
+    for (const ws of this.liveSockets(skip)) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
     const row = (id, admin, active, role = "edit", projects = null, disp = "") => ({ id, name: disp || id, admin, active, role, projects, windows: 0, seen: 0, me: false });
     const admin = row(this.adminName(), true, true, "edit", null, this.adminRow()?.disp || "");
     const by = {};
@@ -384,10 +398,10 @@ export class Desk extends DurableObject {
   // 지금 들어와 있는 사람 (상단바 초록 점): 창이 하나라도 열린 사람의 아이디·이름. 누가 들어오거나 나가면 모든 창에 보냄
   sendPresence(skip) {
     const users = this.users({ sid: "" }, skip).users;
-    const local = this.ctx.getWebSockets().some((ws) => !skipOf(skip).has(ws) && this.ctx.getTags(ws).includes("local"));
-    if (local) users[0].windows++;
+    const live = this.liveSockets(skip);
+    if (live.some((ws) => this.ctx.getTags(ws).includes("local"))) users[0].windows++;
     const msg = JSON.stringify({ type: "presence", users: users.filter((u) => u.windows > 0).map((u) => ({ id: u.id, name: u.name })) });
-    for (const ws of this.ctx.getWebSockets()) if (!skipOf(skip).has(ws)) try { ws.send(msg); } catch {}
+    for (const ws of live) try { ws.send(msg); } catch {}
   }
 
   async fetch(request) {
@@ -434,6 +448,7 @@ export class Desk extends DurableObject {
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
       this.ctx.acceptWebSocket(server, me.sid ? [me.sid] : []);   // Hibernation: 쉬는 동안은 사용량 없음 · 태그 = 세션 번호
+      server.serializeAttachment({ at: Date.now() });              // 연 시각 (첫 ping 전까지 살아 있는 창으로 셈)
       server.send(JSON.stringify({ type: "snapshot", state: this.state(this.access(me.sid === "local" ? null : me)) }));
       this.sendPresence();
       return new Response(null, { status: 101, webSocket: client });

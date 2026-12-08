@@ -7,7 +7,6 @@ import WeekGantt from "./WeekGantt.jsx";
 
 // 주간보고 초안 (오프라인판 openReport — 글은 buildReport, 인쇄는 printReport 그대로)
 export const opens = ["openReport"];
-export const samples = () => [["openReport"], ["openReport", -1], ["openReport", 1]];
 
 // 보고 주의 날짜 (engine.buildReport 와 같은 기준: 설정 > 주간보고 기간)
 function weekRange(wk, sc) {

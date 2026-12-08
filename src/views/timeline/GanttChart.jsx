@@ -11,8 +11,8 @@ import { ColMenu } from "../../components/ColMenu.jsx";
 // 줄 구성은 engine.tlRows() 그대로 받고, 여기서는 "그리기"와 간트가 알려 주는 조작(끌기·칸 고치기·순서 바꾸기·추가)을
 // 우리 데이터에 옮겨 적는 일만 맡는다. 데이터의 주인은 store(S)다.
 
-const OPEN = { wbs: (x) => E.editWBS(x.id), task: (x) => E.editTask(x.id), ho: (x) => E.openHO(x.id), data: (x) => E.openData(x.id), doc: (x) => E.editDoc(x.id) };
-const KINDS = ["wbs", "task", "ho", "data", "doc"];
+const OPEN = { wbs: (x) => E.editWBS(x.id), task: (x) => E.editTask(x.id), data: (x) => E.openData(x.id), doc: (x) => E.editDoc(x.id) };
+const KINDS = ["wbs", "task", "data", "doc"];
 const STATES = ["", "done", "late"];
 // 막대 색은 종류·상태별 클래스로 (gantt.css). 예: k-task, k-task-done, k-task-late
 const TASK_TYPES = [
@@ -130,7 +130,7 @@ function StateCell({ row }) {
   return <span className="gt-who">{r.x[r.K.e] ? "" : "날짜 없음 · "}{r.K.st(r.x)}</span>;
 }
 
-// "+" 칸: 고르는 창 없이 바로 아래에 새 WBS 줄 (프로젝트 줄이면 그 프로젝트 맨 끝). 업무·전달 등 다른 줄에는 없음
+// "+" 칸: 고르는 창 없이 바로 아래에 새 WBS 줄 (프로젝트 줄이면 그 프로젝트 맨 끝). 업무 등 다른 줄에는 없음
 function AddCell({ row }) {
   const r = ROWS[row.id], w = wbsOf(r);
   if (!r?.grp && !w?.code) return null;
@@ -162,7 +162,7 @@ const columnsOf = (cols, hid) => [
 const gridW = (cols, hid) => 300 + 40 + hideable(cols).filter(([k]) => !hid.has(k)).reduce((w, [k]) => w + (FIXED_W[k] || CF_W), 0);
 
 
-// 간트가 알려 준 새 날짜를 원래 항목(업무·WBS·개발 전달…)에 쓰고 저장
+// 간트가 알려 준 새 날짜를 원래 항목(업무·WBS·산출물…)에 쓰고 저장
 function saveDates(r, task) {
   const { x: it, K, kind } = r;
   const s = task.start ? E.fmtD(task.start) : "", e = task.end ? E.addDays(E.fmtD(task.end), -1) : "";
@@ -248,7 +248,7 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [] }) {
     });
   };
 
-  // 막대를 두 번 누르면 그 항목의 창(업무·WBS·개발 전달…)을 연다
+  // 막대를 두 번 누르면 그 항목의 창(업무·WBS·산출물…)을 연다
   const openBar = (e) => {
     const id = e.target.closest?.(".wx-bar")?.getAttribute("data-task-id")?.replace(/^:/, "");
     const r = ROWS[id];

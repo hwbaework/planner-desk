@@ -107,14 +107,14 @@ function DocRow({ d, hid }) {
   const on = (k) => !hid.has(k);
   const { S } = useStore();
   const late = d.plan && d.plan < E.today() && !["완료", "해당없음", "검토중"].includes(d.status);
-  const hoCnt = S.handoffs.filter((x) => x.docIds.includes(d.id)).length;
+  const hoCnt = S.tasks.filter((x) => (x.docIds || []).includes(d.id)).length;
   return (
     <tr className="row-click" onClick={(e) => E.rowClick(e.nativeEvent, () => E.editDoc(d.id))} style={d.status === "해당없음" ? { opacity: 0.5 } : undefined}>
       <td>
         <span className="link" onClick={() => E.editDoc(d.id)}><TypeIcon kind="doc" /><span className="tlabel">{d.name}</span></span>
         {/테스트 (결과|계획)서|단위테스트/.test(d.name) ? <TcChip pid={d.projectId} stage={/단위/.test(d.name) ? "단위" : "통합"} isResult={/결과서/.test(d.name)} /> : null}
         {/요구사항 정의서/.test(d.name) ? <ReqChip pid={d.projectId} /> : null}
-        {hoCnt ? <>{" "}<span className="chip-ref" title="개발 전달 건">전달 {hoCnt}</span></> : null}
+        {hoCnt ? <>{" "}<span className="chip-ref" title="연결된 개발 업무">개발 {hoCnt}</span></> : null}
       </td>
       {on("owner") ? <OwnerCell d={d} /> : null}
       {on("plan") ? <td className="nowrap"><ChangeInput type="date" className="inline wdate" style={late ? { color: "var(--danger)", fontWeight: 600 } : undefined} value={d.plan || ""} onCommit={(v) => E.setDocDate(d.id, "plan", v)} /></td> : null}

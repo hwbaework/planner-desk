@@ -3,20 +3,10 @@ import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { closeModal as closeReactModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
-import { OpenForm, KEEP } from "./_openForm.jsx";
+import { OpenForm } from "./_openForm.jsx";
 
-// 테스트 케이스 (오프라인판 editTC) · 결함 전달 (tcDefect) · 테스트 케이스 붙여넣기 (bulkTC)
-export const opens = ["editTC", "tcDefect", "bulkTC"];
-export const samples = (S) => {
-  const fail = S.tcs.find((c) => ["Fail", "Block"].includes(c.result) && !c.hoId);
-  const withScreen = S.tcs.find((c) => c.screenId);
-  return [
-    ["editTC", S.tcs[0]?.id], ["editTC", fail?.id], ["editTC", withScreen?.id],
-    ["editTC"], ["editTC", null, { projectId: S.projects[0]?.id }],
-    ["tcDefect", S.tcs[0]?.id], ["tcDefect", withScreen?.id],
-    ["bulkTC"],
-  ];
-};
+// 테스트 케이스 (오프라인판 editTC) · 결함 전달 (tcDefect)
+export const opens = ["editTC", "tcDefect"];
 
 // 열자마자 안내만 하고 닫기 (오프라인판은 창을 열지 않음)
 function Bail({ msg }) {
@@ -52,56 +42,33 @@ function EditTC({ id, preset }) {
   };
   const extraBtns = id ? [
     { l: "삭제", cls: "danger left", twice: true, fn: () => { { S.tcs = S.tcs.filter((x) => x.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } },
-    ...(["Fail", "Block"].includes(c.result) && !c.hoId ? [{ l: "결함 전달", cls: "left", fn: () => { E.closeModal(); E.tcDefect(c.id); } }] : []),
+    ...(["Fail", "Block"].includes(c.result) && !c.taskId ? [{ l: "결함 전달", cls: "left", fn: () => { E.closeModal(); E.tcDefect(c.id); } }] : []),
   ] : [];
   return <OpenForm title={id ? `테스트 케이스 · ${c.code}` : "테스트 케이스 추가"} fields={fields} obj={c} onSave={onSave} extraBtns={extraBtns} />;
 }
 
-// Fail TC → 개발 전달(결함) 생성. 수신자는 화면의 개발 담당자.
+// Fail TC → 결함 업무(개발 단계) 하나 만들기. 담당은 화면의 개발 담당자(없으면 그 화면의 지난 결함 담당)
 function TcDefect({ id }) {
   const { S } = useStore();
   const c = S.tcs.find((x) => x.id === id);
   const [obj] = useState(() => {
     if (!c) return null;
     const sc = S.screens.find((x) => x.id === c.screenId);
-    const last = S.handoffs.filter((h) => h.projectId === c.projectId && h.to && (h.screenIds || []).includes(sc?.id)).pop();
-    return { actual: c.actual || "", to: sc?.dev || last?.to || "", toEmail: last?.toEmail || "", dueDate: E.addDays(E.today(), 3) };
+    const last = S.tasks.filter((t) => t.projectId === c.projectId && t.owner && (t.screenIds || []).includes(sc?.id)).pop();
+    return { actual: c.actual || "", to: sc?.dev || last?.owner || "", dueDate: E.addDays(E.today(), 3) };
   });
   if (!c) return null;
   const fields = [
     { k: "actual", l: "실제 결과", t: "textarea", full: true, req: true, ph: "예: 이름을 비우고 저장해도 오류 안내 없이 저장됨" },
-    { k: "to", l: "받는 사람 (개발 담당)", t: "text", req: true },
-    { k: "toEmail", l: "메일 주소", t: "text" },
-    { k: "dueDate", l: "수정 완료 예정일", t: "date" },
+    { k: "to", l: "담당 (개발)", t: "text", req: true },
+    { k: "dueDate", l: "마감일", t: "date" },
   ];
-  // 저장하면 결함 전달 창(openHO)이 이어서 열림 → 이 창만 닫고 그 창은 둠
-  const onSave = (v) => { c.actual = v.actual; closeReactModal(); E.tcDefectSend(id, v); return KEEP; };
+  const onSave = (v) => { c.actual = v.actual; E.tcDefectSend(id, v); };
   return <OpenForm title={`결함 전달 · ${c.code}`} fields={fields} obj={obj} onSave={onSave} />;
 }
 
-function BulkTC() {
-  const { S } = useStore();
-  const [text, setText] = useState("");
-  const [pid] = useState(() => S.ui.pid);
-  const add = () => {
-    let n = 0;
-    text.split(/\r?\n/).map((l) => l.split("\t").map((c) => c.trim())).filter((r) => r[1]).forEach(([sc, scenario, pre, steps, expected]) => {
-      const scr = S.screens.find((x) => x.projectId === pid && x.code === sc);
-      S.tcs.push({ id: E.uid("tc"), code: E.nextTCCode(), projectId: pid, screenId: scr?.id || "", scenario, pre: pre || "", steps: steps || "", expected: expected || "", result: "미수행" });
-      n++;
-    });
-    E.commit(); E.closeModal(); E.toast(`${n}개 추가`);
-  };
-  return (
-    <Modal title="테스트 케이스 붙여넣기" buttons={[{ l: "취소", close: true }, { l: "추가", cls: "primary", fn: add }]}>
-      <p className="small muted" style={{ marginBottom: 8 }}>엑셀에서 열 순서대로 복사 (탭 구분): <b>화면ID · 시나리오 · 사전 조건 · 절차 · 예상 결과</b>. 화면ID가 화면 목록에 있으면 자동 연결.</p>
-      <textarea id="bulkText" style={{ minHeight: 220 }} className="mono" value={text} onChange={(e) => setText(e.target.value)} />
-    </Modal>
-  );
-}
 
 export default function TcModal({ args, name }) {
   if (name === "tcDefect") return <TcDefect id={args[0]} />;
-  if (name === "bulkTC") return <BulkTC />;
   return <EditTC id={args[0]} preset={args[1]} />;
 }

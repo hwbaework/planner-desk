@@ -92,7 +92,7 @@ function Nav() {
     return [a.length, a.some((x) => x.level === "danger")];
   };
   const sc = (x) => (pid ? x.projectId === pid : !E.proj(x.projectId)?.archived);
-  const has = { tasks: S.tasks, data: S.datas, ho: S.handoffs, risks: S.risks, docs: S.docs, reqs: E.reqTasks(), screens: S.screens, wbs: S.wbs, funcs: S.funcs, notes: S.notes };
+  const has = { tasks: S.tasks, data: S.datas, risks: S.risks, docs: S.docs, reqs: E.reqTasks(), screens: S.screens, wbs: S.wbs, funcs: S.funcs, notes: S.notes };
   const empty = (k) => has[k] && !has[k].some(sc) && S.ui.tab !== k;
   // 업무: 회색 = 진행 중인 일 수, 빨강 = 지금 챙길 것
   const openWork = E.workItems(pid).filter((w) => w.open).length;

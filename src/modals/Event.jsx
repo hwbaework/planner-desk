@@ -7,12 +7,6 @@ import { stLabel } from "../components/ui.jsx";
 
 // 일정 (오프라인판 editEvent). 새로 열지는 않고 예전 데이터 확인용
 export const opens = ["editEvent"];
-export const samples = (S) => [
-  ["editEvent", S.events[0]?.id],
-  ["editEvent", S.events.find((e) => e.end || e.memo || e.location)?.id],
-  ["editEvent", null, E.today()],
-  ["editEvent", null, "2026-11-20"],
-];
 
 // 일정 = 업무: 일정을 저장하면 같은 제목·날짜(마감 = 끝나는 날)의 업무를 만들거나 맞춰 둠 (업무 목록·D-day·알림에 나오게)
 // 캘린더에는 일정 하나만 보이고(연결된 업무는 숨김), 업무 창에서 날짜·제목을 고치면 일정도 따라감 (Task.jsx)

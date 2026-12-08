@@ -7,7 +7,6 @@ import { Run } from "./kit/form.jsx";
 
 // 만들기 (오프라인판 quickCreate). 숫자 키 1~8로 항목 고르기는 이 창에서 처리
 export const opens = ["quickCreate"];
-export const samples = () => [["quickCreate"]];
 
 const ICON = { ms: "event", risk: "bug", req: "doc", note: "doc", proj: "proj" };
 const pickQuick = (i) => { closeModal(); E.QUICK[i][3](); };

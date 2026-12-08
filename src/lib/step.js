@@ -28,10 +28,10 @@ export function addFlowStep(name, after) {
   st.splice(i < 0 || i >= st.length - 1 ? st.length - 1 : i + 1, 0, n);
   E.S.settings.flowSteps = st; E.commit(); return true;
 }
-// 삭제: 진행 중인 업무·개발 전달이 그 단계에 있으면 못 지움
+// 삭제: 진행 중인 업무가 그 단계에 있으면 못 지움
 export function delFlowStep(name) {
   if (E.FLOW_FIXED.includes(name)) return false;
-  const n = E.S.tasks.filter((t) => t.stage === name && t.status !== DONE).length + E.S.handoffs.filter((h) => h.step === name && E.isOpenHO(h)).length;
+  const n = E.S.tasks.filter((t) => t.stage === name && t.status !== DONE).length;
   if (n) { E.toast(`이 단계에 진행 중인 항목 ${n}건이 있어 지울 수 없음`); return false; }
   E.S.settings.flowSteps = E.flowSteps().filter((x) => x !== name); E.commit(); return true;
 }
@@ -51,7 +51,8 @@ export function stepValues(step, wait) {
 export function setStep(x, step) {
   const prev = stepOf(x), prevStatus = x.status;
   if (prev === step) return;
-  Object.assign(x, stepValues(step, x.status === "대기"));
+  const v = stepValues(step, x.status === "대기");
+  x.status = v.status; if ("stage" in v) { if (v.stage) E.setStage(x, v.stage); else x.stage = ""; }   // 단계가 바뀐 날·개발 시작일은 setStage 가 적음
   E.markDone(x, prevStatus);
   const name = (s) => stepOpts().find(([k]) => k === s)?.[1] || s;
   E.logTask(x, "status", `${name(prev)} → ${name(step)}`);

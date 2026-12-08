@@ -6,31 +6,11 @@ import { Modal } from "../components/Modal.jsx";
 import { Badge, ChangeInput, Raw } from "../components/ui.jsx";
 import { FormModal } from "./_formFields.jsx";
 
-// 데이터 협의: 등록/편집(editData) · 상세(openData) · 붙여넣기(bulkData)
-export const opens = ["editData", "openData", "bulkData"];
-export const samples = (S) => {
-  const pid = S.projects[0]?.id;
-  // 비교용: 데이터 항목이 하나도 없으면 상세 창을 열 수 없으니 시험 항목을 하나 둔다 (저장하지 않음 — smoke 에서만 불림)
-  if (!S.datas.length && pid) {
-    const note = S.notes.find((n) => n.projectId === pid);
-    S.datas.push({ id: "da_sample", projectId: pid, org: "참여기관 A", name: "태양광 발전량", contact: "홍길동 대리", method: "API", cycle: "15분", status: "합의",
-      requestedAt: "2026-09-01", agreedAt: "2026-09-10", dueDate: "2026-10-01", lastReceivedAt: "", usage: "상황실 대시보드", spec: "일시, 발전량(kWh)\nCSV", memo: "메모 예시",
-      log: [{ id: "l1", at: "2026-09-10", ts: "2026-09-10T01:00:00.000Z", type: "회의", text: "합의", noteId: note?.id || "" }, { id: "l2", at: "2026-09-12", ts: "", type: "수신", text: "" }] });
-  }
-  const busy = S.datas.find((d) => d.log.length > 1);
-  const noted = S.datas.find((d) => d.log.some((l) => l.noteId));
-  const late = S.datas.find((d) => d.dueDate && ["합의", "수신 중"].includes(d.status));
-  return [
-    ["openData", S.datas[0]?.id], ["openData", busy?.id], ["openData", noted?.id], ["openData", late?.id], ["openData", S.datas[S.datas.length - 1]?.id],
-    ["editData", S.datas[0]?.id], ["editData", busy?.id],
-    ["editData"], ["editData", null, { status: "협의 중", projectId: pid }],
-    ["bulkData"],
-  ];
-};
+// 데이터 협의: 등록/편집(editData) · 상세(openData)
+export const opens = ["editData", "openData"];
 
 export default function Data({ args, name }) {
   if (name === "openData") return <OpenData args={args} />;
-  if (name === "bulkData") return <BulkData />;
   return <EditData args={args} />;
 }
 
@@ -154,26 +134,3 @@ function OpenData({ args: [id] }) {
   );
 }
 
-// ── bulkData ──
-function BulkData() {
-  const { S } = useStore();
-  const [text, setText] = useState("");
-  const noProj = !E.activeProjects().length;
-  useEffect(() => { if (noProj) { E.toast("프로젝트를 먼저 만들어줘"); closeModal(); } }, []);
-  if (noProj) return null;
-  const pid = S.ui.pid !== "all" ? S.ui.pid : E.activeProjects()[0].id;
-  const add = () => {
-    let n = 0;
-    text.split(/\r?\n/).map((l) => l.split("\t").map((c) => c.trim())).filter((r) => r[1]).forEach(([org, name, contact, method, cycle, due]) => {
-      S.datas.push({ id: E.uid("da"), projectId: pid, org: org || "", name, contact: contact || "", method: method || "미정", cycle: cycle || "미정", status: "협의 전", requestedAt: E.today(), dueDate: E.normDate(due), log: [] });
-      n++;
-    });
-    E.commit(); closeModal(); E.toast(`${n}개 추가`);
-  };
-  return (
-    <Modal title="데이터 항목 붙여넣기" buttons={[{ l: "취소", close: true, fn: closeModal }, { l: "추가", cls: "primary", fn: add }]}>
-      <p className="small muted" style={{ marginBottom: 8 }}>엑셀에서 열 순서대로 복사 (탭 구분): <b>제공 기관 · 데이터 항목 · 담당자 · 제공 방식 · 주기 · 수신 예정일</b>. 뒤쪽 열은 생략 가능. 프로젝트: <b>{E.projName(pid)}</b></p>
-      <textarea id="bulkText" style={{ minHeight: 220 }} className="mono" placeholder={"참여기관 A\t태양광 발전량\t홍길동 대리\tAPI\t15분\t2026-11-01"} value={text} onChange={(e) => setText(e.target.value)} />
-    </Modal>
-  );
-}

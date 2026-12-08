@@ -15,7 +15,7 @@ export default function Reqs() {
   list.sort((a, b) => String(a.code).localeCompare(String(b.code), "ko", { numeric: true }));
   const work = E.workItems(pid);
   const stName = (t) => {
-    const w = work.find((x) => (x.kind === "task" ? x.x.id === t.id : x.kind === "ho" && x.x.id === t.hoId));
+    const w = work.find((x) => x.kind === "task" && x.x.id === t.id);
     return w ? (E.workDone(w) ? "완료" : w.flow < 0 ? "일반" : E.flowSteps()[w.flow]) : t.stage || "-";
   };
   const Muted = () => <span className="muted">-</span>;

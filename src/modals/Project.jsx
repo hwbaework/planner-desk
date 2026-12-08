@@ -17,12 +17,6 @@ export function deleteProject(id) {
   if (S.ui.pid === id) S.ui.pid = "all";
   E.commit(); E.toast(`「${p.name}」 삭제했어`);
 }
-export const samples = (S) => [
-  ["editProject", S.projects[0]?.id],
-  ["editProject", S.projects.find((p) => (p.years || []).length || (p.links || []).length)?.id],
-  ["editProject", S.projects.find((p) => p.archived)?.id],
-  ["editProject"],
-];
 
 const COLOR_NAMES = ["파랑", "빨강", "초록", "주황", "보라", "청록", "자주", "회색"];
 
@@ -48,7 +42,7 @@ export default function ProjectModal({ args: [id] }) {
   const form = useForm(fields, p, (v) => {
     const keyChanged = id && (p.idPrefix || "") !== (v.idPrefix || "");
     if (id) Object.assign(p, v);
-    if (keyChanged) { E.wbsAutoIds(id); const nk = E.wbsIdPrefix(id); [...S.tasks, ...S.handoffs].filter((x) => x.projectId === id && /-T\d+$/.test(x.code || "")).forEach((x) => (x.code = x.code.replace(/^.*-T(\d+)$/, `${nk}-T$1`))); }
+    if (keyChanged) { E.wbsAutoIds(id); const nk = E.wbsIdPrefix(id); S.tasks.filter((x) => x.projectId === id && /-T\d+$/.test(x.code || "")).forEach((x) => (x.code = x.code.replace(/^.*-T(\d+)$/, `${nk}-T$1`))); }
     else if (!id) {
       const np = Object.assign({ id: E.uid("p"), color: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] }, v);
       S.projects.push(np); S.ui.pid = np.id;

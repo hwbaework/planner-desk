@@ -6,13 +6,6 @@ import { useForm, FormBody, isWide, formButtons, Run } from "./kit/form.jsx";
 
 // 산출물 (오프라인판 editDoc)
 export const opens = ["editDoc"];
-export const samples = (S) => [
-  ["editDoc", S.docs[0]?.id],
-  ["editDoc", S.docs.find((d) => (d.history || []).length)?.id],
-  ["editDoc", S.docs.find((d) => d.status === "완료")?.id],
-  ["editDoc", null, "P2"],
-  ["editDoc", null, "P1", "작성중"],
-];
 
 function DocForm({ id, phaseId, status }) {
   const { S } = useStore();

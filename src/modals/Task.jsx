@@ -8,25 +8,6 @@ import * as E from "../legacy/engine.js";
 
 // 업무 창 (오프라인판 editTask: openForm + 진행 기록)
 export const opens = ["editTask"];
-export const samples = (S) => {
-  const has = (f) => S.tasks.find(f)?.id;
-  return [
-    ["editTask", S.tasks[0]?.id],
-    ["editTask", has((t) => (t.log || []).length > 2)],
-    ["editTask", has((t) => t.hoId && S.handoffs.some((h) => h.id === t.hoId))],
-    ["editTask", has((t) => t.riskId && S.risks.some((r) => r.id === t.riskId))],
-    ["editTask", has((t) => t.noteId && S.notes.some((n) => n.id === t.noteId))],
-    ["editTask", has((t) => t.kind === "req")],
-    ["editTask", has((t) => (t.log || []).some((e) => e.link || e.to))],
-    ["editTask"],
-    ["editTask", null, { status: "대기", projectId: S.projects[0]?.id }],
-    ["editTask", null, { start: E.today(), due: E.addDays(E.today(), 7) }],
-    ["editTask", null, { kind: "recur" }],
-    ["editTask", null, { kind: "req" }],
-    ["editTask", null, { stage: "기획" }],
-    ["editTask", null, { stage: "" }],
-  ];
-};
 
 // 오프라인판에서 열자마자 toast 하고 끝나던 경우 (창 없음)
 export function Bail({ msg }) {
@@ -98,16 +79,14 @@ function TaskForm({ id, preset }) {
   const [back] = useState(() => !!window._modalBack);
   const x = id ? S.tasks.find((t) => t.id === id) || fresh || {} : fresh;
   const fromNote = x.noteId && S.notes.find((n) => n.id === x.noteId);
-  const devHO = id && x.hoId ? S.handoffs.find((h) => h.id === x.hoId) : null;
   const [fields] = useState(() => [
     ...(id && x.code ? [{ k: "_code", l: "번호", t: "ro", v: x.code }] : []),
     { k: "kind", l: "구분", t: "select", opts: [["task", "업무"], ["req", "요구사항"], ...(id ? [] : [["recur", "정기 업무"]])], v: x.kind || "task" },
     ...(id ? [] : [{ k: "_issue", l: "이슈로도 등록", t: "check" }]),
     { k: "title", l: "업무", t: "text", full: true, req: true, ph: "예: 협력사 자료 회신 확인" },
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
-    ...(devHO ? [{ k: "_hoSt", l: `단계 · ${devHO.code}`, t: "select", opts: [...E.flowSteps().map((n) => [n, stageLabel(n)]), ["보류", "보류"]] }] : []),
-    // 상태와 단계는 "단계" 하나로 고른다 (lib/step.js). 회신·자료를 기다리는 중이면 대기 표시
-    ...(devHO ? [] : [{ k: "_step", l: "단계", t: "select", opts: stepOpts(), aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중" } }]),
+    // 상태와 단계는 "단계" 하나로 고른다 (lib/step.js). 개발로 넘어가도 같은 업무의 단계일 뿐. 회신·자료를 기다리는 중이면 대기 표시
+    { k: "_step", l: "단계", t: "select", opts: stepOpts(), aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중" } },
     { k: "_wait", l: "대기 중", t: "check", inLabel: true },   // 단계 이름 줄 오른쪽에 작게 (aside)
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: [["", "-"], ...E.wbsSelectOpts(x.projectId)] },
     { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장", v: id ? undefined : E.myName() },
@@ -122,7 +101,7 @@ function TaskForm({ id, preset }) {
       { k: "recipient", l: "수신 / 보고 대상", t: "text", show: ["kind", "recur"] }]),
     { k: "memo", l: "받은 내용 / 메모", t: "textarea", side: true, ph: "받았을 때의 요청 내용, 배경, 참고사항" },
   ].map((f) => (!id && ["_issue", "_step", "_wait", "wbsId", "owner", "start", "due"].includes(f.k) ? Object.assign({}, f, { show: ["kind", "!recur"] }) : f)));
-  const obj = Object.assign({}, x, { _step: stepOf(x), _wait: x.status === "대기" }, devHO ? { _hoSt: devHO.status === "hold" ? "보류" : E.flowSteps()[E.hoFlow(devHO)] } : {});
+  const obj = Object.assign({}, x, { _step: stepOf(x), _wait: x.status === "대기" });
   const form = useForm(fields, obj);
   useFirstFocus(bodyRef);
   // 진행 기록 입력칸
@@ -137,8 +116,6 @@ function TaskForm({ id, preset }) {
   const tlExtra = () => { const to = tlTo.trim(), link = tlLink.trim(); return Object.assign({}, to ? { to } : {}, link ? { link } : {}); };
 
   const onSave = (v) => {
-    const hs = v._hoSt; delete v._hoSt;
-    if (devHO && hs) E.setHOStep(devHO, hs);
     // 구분이 요구사항·이슈면 그쪽으로 저장 (업무 화면에서는 같은 한 줄로 보임)
     const kind = v.kind; delete v.kind;
     v.kind = kind === "req" ? "req" : undefined;   // 구분: 업무 / 요구사항 (같은 업무, 표시만 다름)
@@ -148,9 +125,10 @@ function TaskForm({ id, preset }) {
       r.nextDue = v.nextDue || E.recurFirst(r); S.recurring.push(r); E.commit(); E.toast("정기 업무 추가했어"); return;
     }
     ["freq", "wday", "mday", "nextDue", "recipient"].forEach((k) => delete v[k]);
-    // 고른 단계 → 저장값(status, stage). 개발 전달과 묶인 업무는 단계를 전달 쪽이 갖고, 여기서는 완료·대기만 맞춘다
+    // 고른 단계 → 저장값(status, stage). 단계가 바뀐 날·개발 시작일은 E.setStage 가 적음
     const step = v._step ?? "", wait = !!v._wait; delete v._step; delete v._wait;
-    Object.assign(v, devHO ? { status: hs === DONE ? DONE : wait ? "대기" : "진행중" } : stepValues(step, wait));
+    const sv = stepValues(step, wait); v.status = sv.status; const newStage = "stage" in sv ? sv.stage : undefined;
+    const putStage = (t) => { if (newStage === undefined) return; if (newStage) E.setStage(t, newStage); else t.stage = ""; };
     // 이슈로도 등록: 이슈를 만들고 이 업무와 연결 (이슈에서 업무 단계·완료가 보이고, 업무에는 출처 이슈)
     const issueR = !id && v._issue ? E.workAddIssue(v) : null;
     if (issueR) { v.riskId = issueR.id; E.logTask(issueR, "comment", "업무 추가하면서 이슈로 등록"); }
@@ -161,8 +139,11 @@ function TaskForm({ id, preset }) {
       x.log = log;
       const prev = x.status, chg = [["owner", "담당"], ["due", "마감"], ["link", "링크"], ["stage", "단계"]].filter(([k]) => k in v && (x[k] || "") !== (v[k] || "")).map(([k, l]) => `${l}: ${x[k] || "없음"} → ${v[k] || "없음"}`);
       if (chg.length) E.logTask(x, "status", chg.join(" · "));
-      Object.assign(x, v); E.markDone(x, prev); if (prev !== x.status) E.logTask(x, "status", `${prev} → ${x.status}`); if (pend) E.logTask(x, "comment", pend, tlAt || E.today(), tlExtra());
-    } else { const n = Object.assign({ id: E.uid("t") }, v); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, tlAt || E.today(), tlExtra()); S.tasks.push(n); }
+      Object.assign(x, v); putStage(x); E.markDone(x, prev); if (prev !== x.status) E.logTask(x, "status", `${prev} → ${x.status}`); if (pend) E.logTask(x, "comment", pend, tlAt || E.today(), tlExtra());
+    } else {
+      // 다른 화면에서 넘겨준 연결(화면·산출물·요구사항·회의록·결함)은 칸이 없어도 그대로 가져감
+      const keep = Object.fromEntries(["screenIds", "docIds", "reqIds", "noteId", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
+      const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString() }, keep, v); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, tlAt || E.today(), tlExtra()); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
     E.commit();
   };
