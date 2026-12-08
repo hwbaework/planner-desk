@@ -230,7 +230,7 @@ function WorkRow({ w, pid, alerts, t }) {
 
 export default function Tasks() {
   const { S } = useStore();
-  const view = S.ui.workView || "list";
+  const view = S.ui.workView || "flow";   // 처음엔 보드
   const pid = S.ui.pid === "all" ? null : S.ui.pid;
   const f = "open", q = (S.ui.taskQ || "").toLowerCase(), t = E.today();
   const kinds = { req: 1, task: 1, data: 1 };
@@ -256,7 +256,7 @@ export default function Tasks() {
   const filters = (
     <div className="filters">
       <div className="seg">
-        {[["list", "목록"], ["flow", "보드"]].map(([k, l]) => (
+        {[["flow", "보드"], ["list", "목록"]].map(([k, l]) => (
           <button key={k} className={view === k ? "on" : ""} onClick={() => { S.ui.workView = k; E.persistUI(); E.render(); }}>{l}</button>
         ))}
         {" "}
