@@ -812,7 +812,6 @@ function logTask(x, type, text, at, extra) { if (!S.risks.includes(x) && (type =
 function setTask(id, k, v) { const x = S.tasks.find((t) => t.id === id); const prev = x.status; x[k] = v; x.updatedAt = new Date().toISOString(); if (k === "status") { markDone(x, prev); if (prev !== v) logTask(x, "status", `${prev} → ${v}`); } commit(); if (k === "status" && v === "완료") toast("완료 처리"); }
 function editTask(...a) { return window.__reactModals.editTask(...a); }
 const ICO_EDIT = ico("edit");
-const ICO_DEL = ico("del");
 function recurLabel(r) { return r.freq === "monthly" ? `매월 ${r.day}일` : `매주 ${"일월화수목금토"[Number(r.day) || 0]}요일`; }
 function recurStep(r, d) {
   if (r.freq === "monthly") {
@@ -1166,18 +1165,6 @@ function badPeriod(x, k, v) {
 function setWBS(id, k, v) { const w = S.wbs.find((x) => x.id === id); if (badPeriod(w, k, v)) return; w[k] = v; commit(); }
 const WBS_MAX_DEPTH = 4;
 function editWBS(...a) { return window.__reactModals.editWBS(...a); }
-function normDate(s) {
-  if (!s) return "";
-  let m = String(s).match(/(\d{4})[.\-/년\s]+(\d{1,2})[.\-/월\s]+(\d{1,2})/);
-  if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
-  m = String(s).match(/^(\d{2})[-/](\d{1,2})[-/](\d{1,2})(\s|$)/);   // 26-08-20 (점 구분은 WBS 번호와 헷갈려서 제외)
-  if (m) return `20${m[1]}-${pad(m[2])}-${pad(m[3])}`;
-  m = String(s).match(/^(\d{1,2})[./-](\d{1,2})$/);
-  if (m) return `${new Date().getFullYear()}-${pad(m[1])}-${pad(m[2])}`;
-  m = String(s).match(/(\d{1,2})[\/\- ](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\/\- ](\d{2,4})/i);   // Jira: 15/Oct/26
-  if (m) { const mo = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(m[2].toLowerCase()) / 3 + 1; const y = m[3].length === 2 ? "20" + m[3] : m[3]; return `${y}-${pad(mo)}-${pad(m[1])}`; }
-  return "";
-}
 
 function bindNoteEditor() {
   const ids = ["noteTitle", "noteProj", "noteDate", "noteContent"];
@@ -1203,74 +1190,12 @@ function saveNote() {
   else if ($("noteSaved")) $("noteSaved").textContent = "저장됨 " + new Date().toLocaleTimeString("ko-KR");
   toast("저장됨");
 }
-// 회의록 양식: [결정]·[액션]·[리스크] 칸이 들어 있어서 다 쓰고 바로 업무·결정·리스크로 등록할 수 있다
-// 메모 = 회의록 양식 하나 (고르는 창 없음). [결정]·[액션]·[리스크] 칸은 '업무·결정·리스크 등록'이 읽음
+// 메모 = 회의록 양식 하나 (고르는 창 없음). 그냥 적어 두는 글이라 업무 등으로 바꾸지 않는다
 const NOTE_TEMPLATES = {
   meeting: ["회의", "일시: {date} \n참석: \n\n[논의 내용]\n- \n\n[결정]\n- \n\n[액션]\n- 담당: 내용 (~MM/DD)\n\n[리스크]\n- "],
 };
 function newNote(...a) { return window.__reactModals.newNote(...a); }
-// 회의록 → 업무: [액션]/[Action]/할 일 아래 줄, 또는 "- [ ]"·"TODO" 줄을 후보로 뽑는다.
-// "담당: 내용 (~10/20)" 형식이면 담당과 마감일도 채운다.
-// 줄 어디에 있든 날짜를 찾는다: 2026-10-20 · 10/20 · 10.20 · 10월 20일 (버전 번호 v1.2는 제외)
-function findDate(line) {
-  const pats = [/(?:^|[\s(~])(\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2})(?=$|[\s),.까])/, /(?:^|[\s(~])(\d{1,2})\s*월\s*(\d{1,2})\s*일/, /(?:^|[\s(~])(\d{1,2})[./](\d{1,2})(?=$|[\s),까~])/];
-  for (const re of pats) {
-    const m = line.match(re); if (!m) continue;
-    const d = m.length === 2 ? normDate(m[1]) : normDate(`${m[1]}/${m[2]}`);
-    if (!d) continue;
-    const start = m.index + (m[0].length - m[0].trimStart().length);
-    const rest = (line.slice(0, m.index) + " " + line.slice(m.index + m[0].length)).replace(/\(\s*\)|~\s*$|^\s*~|까지/g, " ").replace(/\s{2,}/g, " ").trim();
-    const opens = (rest.match(/\(/g) || []).length, closes = (rest.match(/\)/g) || []).length;
-    const fixed = closes > opens ? rest.replace(/\s*\)/, "") : opens > closes ? rest.replace(/\(\s*(?!.*\))/, "") : rest;
-    return { due: d, rest: fixed.replace(/\s{2,}/g, " ").trim() };
-  }
-  return { due: "", rest: line };
-}
-function noteActions(text) {
-  const lines = String(text || "").split(/\r?\n/);
-  const out = []; let inAct = false;
-  lines.forEach((raw) => {
-    const l = raw.trim();
-    if (/^\[?(액션|액션\s*아이템|action\s*items?|todo|할\s*일|후속\s*조치)\]?\s*:?$/i.test(l)) { inAct = true; return; }
-    if (/^\[.+\]$/.test(l) || /^#+\s/.test(l)) { inAct = false; return; }
-    if (inAct && l && !/^(?:[-*•·]|\d+[.)]|\[\s?\])/.test(l) && l.length <= 20) { inAct = false; return; }   // '결정사항' 같은 짧은 소제목에서 끝
-    if (/MM\/DD/.test(l)) return;   // 양식 자리표시 줄은 건너뜀
-    const m = l.match(/^(?:[-*•·]|\d+[.)])\s*(?:\[\s?\]\s*)?(.+)$/);
-    const isTodo = /^(?:[-*]\s*)?\[\s?\]\s+/.test(l) || /^todo\s*[:：]/i.test(l);
-    if (!(inAct && m) && !isTodo) return;
-    let body = (m ? m[1] : l).replace(/^\[\s?\]\s*/, "").replace(/^todo\s*[:：]\s*/i, "").trim();
-    if (!body) return;
-    let owner = "", due = "";
-    const om = body.match(/^([^:：\d\s][^:：]{0,14})\s*[:：]\s*(.+)$/);   // 숫자로 시작하면(14:00) 담당 아님
-    if (om) { owner = om[1].trim(); body = om[2].trim(); }
-    const fd = findDate(body); due = fd.due; body = fd.rest || body;
-    out.push({ title: body, owner, due });
-  });
-  return out;
-}
-// 표시가 없는 회의록용: "~하기/필요/요청/확인/검토/회신/예정…"으로 끝나는 줄을 제안 액션으로
-function noteSuggestions(text) {
-  // 날짜를 먼저 떼고 끝말로 판단. '예정'은 요청·필요·확인·할 것이 같이 있을 때만(일정 공지는 제외), '하자'(결정)는 제외
-  const verb = /(하기|주기|보기|필요|요청|확인|검토|회신|전달|작성|준비|공유|정리|해야\s*함?|할\s*것|예정)\s*[.!]?$/;
-  return String(text || "").split(/\r?\n/).map((l) => l.trim().replace(/^(?:[-*•·]|\d+[.)])\s*/, "")).filter((l) => l.length >= 6 && l.length <= 90 && !/^\[.*\]$/.test(l))
-    .map((l) => { const fd = findDate(l); return { title: fd.rest, owner: "", due: fd.due, suggested: true }; })
-    .filter((a) => verb.test(a.title) && (!/예정\s*[.!]?$/.test(a.title) || /(요청|필요|확인|할\s*것)/.test(a.title)));
-}
-// [결정]/[합의] 아래 줄은 결정, [리스크]/[이슈]/[문제] 아래 줄은 리스크·이슈 후보
-function noteSections(text) {
-  const out = []; let kind = "";
-  String(text || "").split(/\r?\n/).forEach((raw) => {
-    const l = raw.trim();
-    const hm = l.match(/^\[?\s*(결정\s*사항|결정|합의\s*사항|합의|리스크|위험|이슈|문제)\s*\]?\s*:?$/);
-    if (hm) { kind = /결정|합의/.test(hm[1]) ? "결정" : /이슈|문제/.test(hm[1]) ? "이슈" : "리스크"; return; }
-    if (/^\[.+\]$/.test(l) || /^#+\s/.test(l)) { kind = ""; return; }
-    const m = l.match(/^(?:[-*•·]|\d+[.)])\s*(.+)$/);
-    if (kind && m && m[1].trim().length >= 3 && !/MM\/DD/.test(l)) out.push({ title: m[1].trim(), owner: "", due: "", type: kind });
-  });
-  return out;
-}
-function noteToTasks(...a) { return window.__reactModals.noteToTasks(...a); }
-function delNote(id) { if (!twice("메모를 삭제할까?")) return; S.notes = S.notes.filter((n) => n.id !== id); commit(); toast("메모를 삭제했어", true); }
+function delNote(id) { S.notes = S.notes.filter((n) => n.id !== id); commit(); toast("메모를 삭제했어", true); }
 
 // ───────────── 프로젝트 / 설정 / 보고 ─────────────
 function editProject(...a) { return window.__reactModals.editProject(...a); }
@@ -1577,7 +1502,6 @@ const _G = {
   setTask: { get: () => setTask },
   editTask: { get: () => editTask },
   ICO_EDIT: { get: () => ICO_EDIT },
-  ICO_DEL: { get: () => ICO_DEL },
   recurLabel: { get: () => recurLabel },
   recurStep: { get: () => recurStep },
   recurFirst: { get: () => recurFirst },
@@ -1628,17 +1552,11 @@ const _G = {
   setWBS: { get: () => setWBS },
   WBS_MAX_DEPTH: { get: () => WBS_MAX_DEPTH },
   editWBS: { get: () => editWBS },
-  normDate: { get: () => normDate },
   bindNoteEditor: { get: () => bindNoteEditor },
   noteTimer: { get: () => noteTimer, set: (v) => { noteTimer = v; } },
   noteFlush: { get: () => noteFlush, set: (v) => { noteFlush = v; } },
   NOTE_TEMPLATES: { get: () => NOTE_TEMPLATES },
   newNote: { get: () => newNote },
-  findDate: { get: () => findDate },
-  noteActions: { get: () => noteActions },
-  noteSuggestions: { get: () => noteSuggestions },
-  noteSections: { get: () => noteSections },
-  noteToTasks: { get: () => noteToTasks },
   delNote: { get: () => delNote },
   editProject: { get: () => editProject },
   openSettings: { get: () => openSettings },
@@ -1658,4 +1576,4 @@ const _G = {
 };
 for (const k in _G) Object.defineProperty(window, k, { ..._G[k], configurable: true });
 
-export { openHref, moveDoc, saveNote, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, EMBEDDED_DATA, STORE_KEY, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, TASK_CLS, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, EPIC_COLORS, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, phaseColor, load, lastJson, undoStack, lastPushAt, lastCount, suppressUndo, snapshot, writeLocal, undo, persist, commit, saveFile, toggleSide, updateSaveDir, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goWork, goHome, persistUI, weekSummary, missingDates, QUICK, quickCreate, quickOpen, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlPids, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, calProjSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, editEvent, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, logTask, setTask, editTask, ICO_EDIT, ICO_DEL, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, me, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, normDate, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, findDate, noteActions, noteSuggestions, noteSections, noteToTasks, delNote, editProject, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, openModal, modalSnap, tryCloseModal, closeModal, closeModalInner, lastTick, tick, reidPending, boot, setStage, mergeHandoffs };
+export { openHref, moveDoc, saveNote, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, EMBEDDED_DATA, STORE_KEY, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, TASK_CLS, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, EPIC_COLORS, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, phaseColor, load, lastJson, undoStack, lastPushAt, lastCount, suppressUndo, snapshot, writeLocal, undo, persist, commit, saveFile, toggleSide, updateSaveDir, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goWork, goHome, persistUI, weekSummary, missingDates, QUICK, quickCreate, quickOpen, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlPids, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, calProjSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, editEvent, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, me, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, delNote, editProject, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, openModal, modalSnap, tryCloseModal, closeModal, closeModalInner, lastTick, tick, reidPending, boot, setStage, mergeHandoffs };

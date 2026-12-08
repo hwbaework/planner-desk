@@ -522,3 +522,4 @@ input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
 .note-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .note-head #noteTitle { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
 .note-item.active .t { font-weight: 700; }
+.note-head .btn.danger { margin-right: 8px; }

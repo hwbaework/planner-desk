@@ -1,37 +1,9 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
-import { PageHead, Badge, TypeIcon, IconBtn, stLabel, Icon, DelIcon } from "../components/ui.jsx";
+import { PageHead, Icon } from "../components/ui.jsx";
 
 export const tabs = ["notes"];
-
-// 오프라인판 noteTasksHtml
-function NoteTasks({ n }) {
-  const S = E.S;
-  const ts = S.tasks.filter((t) => t.noteId === n.id), rs = S.risks.filter((r) => r.noteId === n.id);
-  if (!ts.length && !rs.length) return null;
-  return (
-    <>
-      {rs.length ? <>
-        <div className="sec-t">이 회의의 결정·리스크 {rs.length}</div>
-        {rs.map((r) => (
-          <div key={r.id} className="mrow cursor-pointer" onClick={() => E.editRisk(r.id)}>
-            <TypeIcon kind={r.type === "이슈" ? "bug" : r.type === "결정" ? "task" : "risk"} /><span className="nm">{r.title}</span>
-            <Badge cls={r.type === "결정" ? "green" : r.type === "이슈" ? "red" : "amber"}>{r.type}</Badge>
-          </div>
-        ))}
-      </> : null}
-      {ts.length ? <div className="sec-t">이 회의에서 나온 업무 {ts.length}</div> : null}
-      {ts.map((t) => (
-        <div key={t.id} className="mrow cursor-pointer" onClick={() => E.editTask(t.id)}>
-          <TypeIcon kind="task" /><span className={t.status === "완료" ? "nm line-through text-[var(--faint)]" : "nm"}>{t.title}</span>
-          <span className="small muted">{t.owner || ""}</span><Badge cls={E.TASK_CLS[t.status] || "gray"}>{stLabel(t.status)}</Badge>
-          {t.due ? <span className="small muted">{E.shortD(t.due)}</span> : null}
-        </div>
-      ))}
-    </>
-  );
-}
 
 // 원본 회의록 링크 (비즈플레이 등): 주소를 붙여넣으면 "열기"로 새 창에서 연다
 function NoteLink({ cur }) {
@@ -51,6 +23,13 @@ function NoteLink({ cur }) {
   );
 }
 
+// 삭제: 빨간 글자 버튼, 처음 누르면 "한 번 더 누르면 삭제"(4초)
+function NoteDel({ id }) {
+  const [arm, setArm] = useState(false);
+  useEffect(() => { if (!arm) return; const t = setTimeout(() => setArm(false), 4000); return () => clearTimeout(t); }, [arm]);
+  return <button className="btn sm danger" onClick={() => (arm ? E.delNote(id) : setArm(true))}>{arm ? "한 번 더 누르면 삭제" : "삭제"}</button>;
+}
+
 // 편집칸은 오프라인판 bindNoteEditor가 id로 찾아 자동 저장을 건다 → 값은 React가 관리하지 않음(defaultValue).
 // 메모가 바뀌면 key로 새 칸을 만들고 다시 건다.
 function NoteEditor({ cur }) {
@@ -66,9 +45,8 @@ function NoteEditor({ cur }) {
       <div className="note-head">
         <input type="text" id="noteTitle" defaultValue={cur.title} placeholder="제목 (예: 1015 화면설계 리뷰 회의)" />
         <span className="muted small nowrap" id="noteSaved">저장됨</span>
-        <button className="btn sm" onClick={() => E.noteToTasks(cur.id)}>업무·결정·리스크 등록</button>
-        <IconBtn icon="copy" title="복사" onClick={() => E.copyText(document.getElementById("noteContent").value)} />
-        <DelIcon gate={false} onDel={() => E.delNote(cur.id)} />
+        <NoteDel id={cur.id} />
+        <button className="btn sm" onClick={() => E.copyText(document.getElementById("noteContent").value)}>복사</button>
         <button className="btn sm primary" onClick={() => E.saveNote()}>저장</button>
       </div>
       <div className="form mb-[10px]">{" "}
@@ -77,7 +55,6 @@ function NoteEditor({ cur }) {
         <NoteLink cur={cur} />
       </div>{" "}
       <textarea id="noteContent" placeholder="회의 내용, 결정사항, 액션아이템…" defaultValue={cur.content || ""}></textarea>{" "}
-      <NoteTasks n={cur} />
     </>
   );
 }

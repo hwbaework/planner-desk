@@ -3,7 +3,7 @@ import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { DONE, stepOf, stepOpts, stepValues } from "../lib/step.js";
-import { stLabel, stageLabel, Icon } from "../components/ui.jsx";
+import { stLabel, stageLabel, Icon, DelIcon } from "../components/ui.jsx";
 import * as E from "../legacy/engine.js";
 import { listForms } from "../lib/forms.js";
 import { CopyMenu, btnAt } from "../components/CopyMenu.jsx";
@@ -263,7 +263,7 @@ function TaskLog({ x, editing, setEditing, onDel, onSave }) {
         <div className="h"><b>{e.type === "status" ? "변경" : "기록"}</b> · {e.at} ({E.wd(e.at)}){e.to ? <> · → <b>{e.to}</b></> : null}
           <span className="log-act">
             <button className="ico-btn" onClick={() => setEditing(e.id)} title="수정" aria-label="수정" dangerouslySetInnerHTML={{ __html: E.ICO_EDIT }} />
-            <button className="ico-btn del" onClick={() => onDel(e.id)} title="삭제" aria-label="삭제" dangerouslySetInnerHTML={{ __html: E.ICO_DEL }} />
+            <DelIcon onDel={() => onDel(e.id)} />
           </span></div>
         <div className="x">{logText(e)}</div>{e.link ? <div className="small">{lk(e.link)}</div> : null}
       </>}
