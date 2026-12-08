@@ -14,7 +14,7 @@ export const opens = ["openSettings"];
 // 오프라인판 dataInfo
 function DataInfo({ S }) {
   const kb = Math.round(JSON.stringify(S).length / 1024);
-  const n = S.tasks.length + S.docs.length + S.datas.length + S.tcs.length + S.reqs.length + S.risks.length + S.screens.length + S.wbs.length + S.notes.length + S.events.length;
+  const n = S.tasks.length + S.docs.length + S.reqs.length + S.risks.length + S.wbs.length + S.notes.length + S.events.length;
   return (
     <div className="note-box" style={{ marginTop: 14 }}>
       데이터 {n.toLocaleString()}건 · 약 {kb.toLocaleString()}KB (브라우저 저장 한도는 보통 5MB)

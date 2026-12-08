@@ -43,7 +43,7 @@ export function OpenForm({ title, fields, obj, onSave, extraBtns = [], extra = n
   const cell = (f, i) => {
     if (f.fold && !val(f) && !opened[f.k]) return <div key={i} className="full"><button type="button" className="btn sm ghost" onClick={() => setOpened((o) => ({ ...o, [f.k]: 1 }))}><Icon n="add" />{f.l}</button></div>;
     let input;
-    if (f.t === "textarea") input = <textarea data-k={f.k} placeholder={f.ph || ""} value={val(f)} onChange={(e) => set(f.k, e.target.value)} />;
+    if (f.t === "textarea") input = <textarea data-k={f.k} className={f.cls} placeholder={f.ph || ""} value={val(f)} onChange={(e) => set(f.k, e.target.value)} />;
     else if (f.t === "select") input = (
       <select data-k={f.k} value={val(f)} onChange={(e) => set(f.k, e.target.value)}>
         {f.opts.map((o) => { const [ov, ol] = optPair(o); return <option key={ov} value={ov}>{ol}</option>; })}

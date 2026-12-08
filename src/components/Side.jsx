@@ -79,7 +79,7 @@ function ProjMenu({ id, x, y, close }) {
 }
 
 // 메뉴 아이콘 (Lucide, src/lib/icons.js)
-const NAV_ICON = { dash: "dash", cal: "calendar", timeline: "gantt", tasks: "tasks", risks: "warning", docs: "files", funcs: "fileCode", screens: "monitor", tc: "checklist", notes: "note" };
+const NAV_ICON = { dash: "dash", cal: "calendar", timeline: "gantt", tasks: "tasks", risks: "warning", docs: "files", notes: "note" };
 
 function Nav() {
   const { S } = useStore();
@@ -92,7 +92,7 @@ function Nav() {
     return [a.length, a.some((x) => x.level === "danger")];
   };
   const sc = (x) => (pid ? x.projectId === pid : !E.proj(x.projectId)?.archived);
-  const has = { tasks: S.tasks, data: S.datas, risks: S.risks, docs: S.docs, reqs: E.reqTasks(), screens: S.screens, wbs: S.wbs, funcs: S.funcs, notes: S.notes };
+  const has = { tasks: S.tasks, risks: S.risks, docs: S.docs, reqs: E.reqTasks(), wbs: S.wbs, notes: S.notes };
   const empty = (k) => has[k] && !has[k].some(sc) && S.ui.tab !== k;
   // 업무: 회색 = 진행 중인 일 수, 빨강 = 지금 챙길 것
   const openWork = E.workItems(pid).filter((w) => w.open).length;

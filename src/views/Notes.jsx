@@ -18,7 +18,7 @@ function NoteTasks({ n }) {
         <div className="sec-t">이 회의의 결정·리스크 {rs.length}</div>
         {rs.map((r) => (
           <div key={r.id} className="mrow cursor-pointer" onClick={() => E.editRisk(r.id)}>
-            <TypeIcon kind={r.type === "이슈" ? "bug" : r.type === "결정" ? "task" : "data"} /><span className="nm">{r.title}</span>
+            <TypeIcon kind={r.type === "이슈" ? "bug" : r.type === "결정" ? "task" : "risk"} /><span className="nm">{r.title}</span>
             <Badge cls={r.type === "결정" ? "green" : r.type === "이슈" ? "red" : "amber"}>{r.type}</Badge>
           </div>
         ))}

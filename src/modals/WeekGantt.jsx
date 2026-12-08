@@ -8,7 +8,7 @@ const go = (c) => { const m = /^(\w+)\('([^']*)'\)$/.exec(c || ""); if (m && typ
 
 export default function WeekGantt({ from, pids }) {
   const days = Array.from({ length: 7 }, (_, i) => E.addDays(from, i)), to = days[6], t = E.today();
-  const kinds = { event: 1, task: 1, data: 1, doc: 1, recur: 1, wbs: 1 };
+  const kinds = { event: 1, task: 1, doc: 1, recur: 1, wbs: 1 };
   const rows = new Map();
   for (const i of E.calItems(from, to, pids, kinds)) {
     const k = i.kind + ":" + i.id + (i.kind === "recur" ? ":" + i.date : "");

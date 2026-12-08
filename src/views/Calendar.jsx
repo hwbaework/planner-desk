@@ -6,7 +6,7 @@ export const tabs = ["cal"];
 
 // calItems 의 click 문자열(editEvent('id') 등)과 같은 함수
 // 일정은 모두 업무로 합쳐져서(engine syncEvents) 캘린더의 일정 = 업무 창
-const OPEN = { event: E.editEvent, data: E.openData, task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS };
+const OPEN = { event: E.editEvent, task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS };
 const openItem = (i) => OPEN[i.kind](i.id);
 
 const rerender = () => { E.persistUI(); E.render(); };
@@ -56,7 +56,7 @@ function ItemList({ items, showDate }) {
 
 function UpcomingList({ pid, n }) {
   const t = E.today();
-  const items = E.calUniq(E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, data: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).slice(0, 25);
+  const items = E.calUniq(E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).slice(0, 25);
   return <ItemList items={items} showDate />;
 }
 

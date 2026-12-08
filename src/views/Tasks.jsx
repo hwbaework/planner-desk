@@ -33,13 +33,6 @@ function ReqChips({ ids }) {
   ));
 }
 
-// 개발 단계 업무: 연결 화면(결함이면 걸린 케이스)의 테스트 결과
-function TcChip({ x }) {
-  const tcs = E.S.tcs.filter((c) => c.taskId === x.id || (!x.bug && (x.screenIds || []).includes(c.screenId))); if (!tcs.length) return null;
-  const n = (r) => tcs.filter((c) => c.result === r).length;
-  return <>{" "}<span className="chip-ref" title="연결 화면의 테스트 케이스">TC Pass {n("Pass")}/{tcs.length}{n("Fail") ? ` · Fail ${n("Fail")}` : ""}</span></>;
-}
-
 function FlowNextBtn({ kind, x }) {
   const n = E.flowNextName(kind, x); if (!n) return null;
   return <button className="next" title={E.flowNextTip(n)} onClick={() => E.flowAdvance(kind, x.id)}>다음 →</button>;
@@ -52,7 +45,6 @@ function WorkNext({ w }) {
     ? <button className="next" onClick={() => E.reqToDev(x.id)}>개발로 →</button>
     : <button className="next" onClick={() => E.setReq(x.id, "status", "확정")}>기획 →</button>;
   if (w.kind === "task") return x.stage ? <FlowNextBtn kind="task" x={x} /> : null;
-  if (w.kind === "data") return <button className="next" onClick={() => E.dataToPlan(x.id)}>{E.flowSteps()[1]} →</button>;
   return null;
 }
 
@@ -79,11 +71,6 @@ function WorkStSel({ w }) {
       <option value="">일반 업무</option><option value="완료">{stageLabel("완료")}</option>
     </select>
   );
-  if (w.kind === "data") return (
-    <select className="inline" value={x.status} onChange={(e) => E.setData(x.id, "status", e.target.value)}>
-      {E.DATA_ST.map((s) => <option key={s}>{s}</option>)}
-    </select>
-  );
   return null;
 }
 
@@ -92,7 +79,6 @@ function workOpen(w) {
   const x = w.x;
   if (w.kind === "req") return E.editReq(x.id);
   if (w.kind === "task") return E.editTask(x.id);
-  if (w.kind === "data") return E.openData(x.id);
   if (w.kind === "doc") return E.editDoc(x.id);
 }
 
@@ -149,8 +135,8 @@ function FlowBoard({ list, pid, rate, q }) {
                 : null}
             </div>
             {/* 추가는 칸 머리 바로 아래 (카드가 많아도 내리지 않고 바로 보임) */}
-            {i === -2 ? <button className="add" onClick={() => E.editTask(null, { kind: "recur" })}><Icon n="add" />추가</button> : null}
-            {i === -1 || (i >= 0 && i < FL.length - 1) ? <button className="add" onClick={() => E.editTask(null, { stage: i === -1 ? "" : FL[i] })}><Icon n="add" />추가</button> : null}
+            {i === -2 ? <button className="add" onClick={() => E.editTask(null, { kind: "recur", _one: 1 })}><Icon n="add" />추가</button> : null}
+            {i === -1 || (i >= 0 && i < FL.length - 1) ? <button className="add" onClick={() => E.editTask(null, { stage: i === -1 ? "" : FL[i], _one: 1 })}><Icon n="add" />추가</button> : null}
             {items.map((w) => {
               const x = w.x, late = w.open && w.due && w.due < t, icon = E.stageIcon(w);
               return (
@@ -201,7 +187,7 @@ function FlowBoard({ list, pid, rate, q }) {
 function WorkRow({ w, pid, alerts, t }) {
   const S = E.S;
   const x = w.x, late = w.open && w.due && w.due < t;
-  const tk = w.kind === "task" ? x : null, dw = tk && w.open ? E.dataWait(tk) : null;
+  const tk = w.kind === "task" ? x : null;
   const icon = E.stageIcon(w);
   const wb = w.kind === "task" && x.wbsId ? S.wbs.find((z) => z.id === x.wbsId) : null;
   return (
@@ -215,9 +201,8 @@ function WorkRow({ w, pid, alerts, t }) {
         {w.flow >= 0 ? <>{" "}<FlowPipe i={w.flow} /></> : null}
         {w.stage ? <>{" "}<span className="chip-ref">{stageLabel(w.stage)}</span></> : null}
         {w.kind === "task" ? <TaskVia x={x} /> : null}
-        {w.kind === "task" && x.devAt ? <><ReqChips ids={x.reqIds} /><TcChip x={x} /></> : w.kind === "data" ? <ReqChips ids={x.reqId ? [x.reqId] : []} /> : null}
+        {w.kind === "task" && x.devAt ? <><ReqChips ids={x.reqIds} /></> : null}
         {w.kind === "task" ? alerts.filter((a) => a.ref[0] === "task" && a.ref[1] === x.id && a.kind !== "마감 지연").map((a, n) => <span key={n} className="late-tag">{a.kind}</span>) : null}
-        {dw ? <span className="late-tag cursor-pointer" onClick={() => E.openData(dw.id)} title={`${dw.org || ""} · ${dw.status}`}>데이터 대기</span> : null}
         {wb ? <>{" "}<span className="chip-ref cursor-pointer" onClick={() => E.editWBS(wb.id)} title="관련 WBS">{wb.code} {wb.title}</span></> : null}
       </td>
       <td>{" "}<WorkStSel w={w} /></td>
@@ -233,7 +218,7 @@ export default function Tasks() {
   const view = S.ui.workView || "flow";   // 처음엔 보드
   const pid = S.ui.pid === "all" ? null : S.ui.pid;
   const f = "open", q = (S.ui.taskQ || "").toLowerCase(), t = E.today();
-  const kinds = { req: 1, task: 1, data: 1 };
+  const kinds = { req: 1, task: 1 };
   const alerts = E.computeAlerts(pid);
   const wk = (w) => (w.kind === "task" && w.x.kind === "req" ? "req" : w.kind);
   const all = E.workItems(pid).filter((w) => kinds[wk(w)] !== 0);
@@ -250,7 +235,7 @@ export default function Tasks() {
   const head = (
     <PageHead title="업무 관리" actions={<>
       {S.reqs.some(E.inScope) ? <button className="btn" onClick={() => E.selTab("reqs")}>요구사항 추적표</button> : null}
-      <button className="btn primary" onClick={() => E.editTask()}><Icon n="add" />업무 추가</button>
+      <button className="btn primary" onClick={() => E.editTask(null, { _one: 1 })}><Icon n="add" />업무 추가</button>
     </>} />
   );
   const filters = (
@@ -286,7 +271,7 @@ export default function Tasks() {
       <div className="card">
         <div className="card-h">
           <h3>정기 업무</h3><span className="sub">{recs.length}건</span>
-          <div className="actions"><button className="btn sm" onClick={() => E.editTask(null, { kind: "recur" })}><Icon n="add" />정기 업무 추가</button></div>
+          <div className="actions"><button className="btn sm" onClick={() => E.editTask(null, { kind: "recur", _one: 1 })}><Icon n="add" />정기 업무 추가</button></div>
           {" "}
         </div>
         <div className="tbl-wrap"><table className="t tcards">

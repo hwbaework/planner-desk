@@ -454,3 +454,24 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 .me-h b { font-size: 14px; font-weight: 600; }
 .me-h span { font-size: 12px; color: var(--dim); }
 .seg.add-type { margin-bottom: 16px; }
+.wbs-memo { min-height: 300px; }   /* WBS 메모: 기획·개발 언제부터 같은 건 여기 적음 */
+
+/* 날짜 고르기 달력 (shadcn/ui Calendar + Popover, src/lib/datePop.js): p-3 · 칸 32px(--cell-size) · 고른 날 검정 · 오늘 회색 · 다른 달 흐림 */
+input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+.dp-pop { position: fixed; z-index: 999; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--text);
+  box-shadow: var(--shadow-md); animation: sel-in .1s ease-out; user-select: none; }
+[data-theme="dark"] .dp-pop { background: #171717; }
+.dp-h { display: flex; align-items: center; justify-content: space-between; gap: 4px; height: 32px; margin-bottom: 16px; }
+.dp-nav { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--r-md); background: transparent; color: var(--text); cursor: pointer; }
+.dp-nav:hover { background: var(--accentw); }
+.dp-nav svg { width: 16px; height: 16px; }
+.dp-cap { display: flex; gap: 6px; }
+.dp-cap select { width: auto; height: 32px; padding: 0 30px 0 10px; font-size: 14px; font-weight: 500; border: 1px solid var(--line2); border-radius: var(--r-md); box-shadow: var(--shadow-xs); }
+.dp-grid { display: flex; flex-direction: column; gap: 8px; }
+.dp-wk, .dp-row { display: grid; grid-template-columns: repeat(7, 32px); }
+.dp-wk span { text-align: center; font-size: 12.8px; color: var(--dim); }
+.dp-d { width: 32px; height: 32px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--text); font-size: 14px; font-family: inherit; cursor: pointer; }
+.dp-d:hover { background: var(--accentw); }
+.dp-d.out { color: var(--dim); }
+.dp-d.today { background: var(--accentw); }
+.dp-d.on { background: var(--accent); color: var(--on-accent); }

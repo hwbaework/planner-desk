@@ -3,7 +3,7 @@ import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { DONE, stepOf, stepOpts, stepValues } from "../lib/step.js";
-import { Raw, stLabel, stageLabel, Icon } from "../components/ui.jsx";
+import { stLabel, stageLabel, Icon } from "../components/ui.jsx";
 import * as E from "../legacy/engine.js";
 
 // 업무 창 (오프라인판 editTask: openForm + 진행 기록)
@@ -78,7 +78,10 @@ function TaskForm({ id, preset }) {
   const [fresh] = useState(() => (id ? null : Object.assign({ status: "진행중", priority: "mid", start: E.today(), projectId: S.ui.pid !== "all" ? S.ui.pid : E.activeProjects()[0].id }, preset || {})));
   const [back] = useState(() => !!window._modalBack);
   const x = id ? S.tasks.find((t) => t.id === id) || fresh || {} : fresh;
+  // 업무 화면·이슈 화면에서 연 "추가"는 그 종류 하나 (탭 없음). 캘린더·상단 "추가"만 업무 | 이슈 | 산출물 탭
+  const one = !id && !!fresh?._one;
   const fromNote = x.noteId && S.notes.find((n) => n.id === x.noteId);
+  const risk = x.riskId && S.risks.find((r) => r.id === x.riskId);
   const [fields] = useState(() => [
     ...(id && x.code ? [{ k: "_code", l: "번호", t: "ro", v: x.code }] : []),
     // 새로 만들 때 맨 위 업무 | 이슈 | 산출물 (이슈 = 이슈 + 처리할 업무, 산출물 = 산출물 목록의 그 단계에 들어감, 업무 목록·보드에도 같은 산출물로 보임)
@@ -100,12 +103,15 @@ function TaskForm({ id, preset }) {
       { k: "mday", l: "매월 며칠", t: "number", v: 1, show: ["_step", "_recur", "freq", "monthly"] },
       { k: "nextDue", l: "다음 예정일", t: "date", show: ["_step", "_recur"] },
       { k: "recipient", l: "수신 / 보고 대상", t: "text", show: ["_step", "_recur"] }]),
-    { k: "memo", l: "받은 내용 / 메모", t: "textarea", side: true, ph: "받았을 때의 요청 내용, 배경, 참고사항" },
+    // 이슈는 메모 대신 내용 / 원인 · 대응 방안 (어떻게 할지). 값은 이슈 쪽에 저장
+    ...(id && risk ? [] : [{ k: "memo", l: "받은 내용 / 메모", t: "textarea", side: true, ph: "받았을 때의 요청 내용, 배경, 참고사항", ...(id ? {} : { show: ["_type", "!issue"] }) }]),
+    ...(id && !risk ? [] : [{ k: "_desc", l: "내용 / 원인", t: "textarea", side: true, ...(id ? {} : { show: ["_type", "issue"] }) },
+      { k: "_plan", l: "대응 방안", t: "textarea", side: true, ...(id ? {} : { show: ["_type", "issue"] }) }]),
   ].map((f) => (id ? f
     : f.k === "_step" ? Object.assign({}, f, { show: ["_type", "!doc"] })
     : ["_wait", "wbsId", "start"].includes(f.k) ? Object.assign({}, f, { show: ["_step", "!_recur", "_type", "!doc"] })
     : ["owner", "due"].includes(f.k) ? Object.assign({}, f, { show: ["_step", "!_recur"] }) : f)));
-  const obj = Object.assign({}, x, { _step: stepOf(x), _wait: x.status === "대기" });
+  const obj = Object.assign({}, x, { _step: stepOf(x), _wait: x.status === "대기", _desc: risk ? risk.desc || "" : x._desc || "", _plan: risk?.plan || "" });
   const form = useForm(fields, obj);
   useFirstFocus(bodyRef);
   // 진행 기록 입력칸
@@ -121,6 +127,7 @@ function TaskForm({ id, preset }) {
 
   const onSave = (v) => {
     const type = v._type || "task"; delete v._type;
+    const rDesc = v._desc, rPlan = v._plan; delete v._desc; delete v._plan;
     if (!id && type === "doc") {   // 산출물로 저장 (산출물 창과 같은 값)
       S.docs.push({ id: E.uid("d"), name: v.title, projectId: v.projectId, phase: v.phase || "P1", status: "미착수", version: "v0.1", owner: v.owner || "", plan: v.due || "", path: v.link || "", memo: v.memo || "",
         requestedAt: "", approvedAt: "", order: 99, history: [{ at: E.today(), ts: new Date().toISOString(), text: "추가 (미착수)" }] });
@@ -139,8 +146,9 @@ function TaskForm({ id, preset }) {
     const sv = stepValues(step, wait); v.status = sv.status; const newStage = "stage" in sv ? sv.stage : undefined;
     const putStage = (t) => { if (newStage === undefined) return; if (newStage) E.setStage(t, newStage); else t.stage = ""; };
     // 이슈로도 등록: 이슈를 만들고 이 업무와 연결 (이슈에서 업무 단계·완료가 보이고, 업무에는 출처 이슈)
-    const issueR = !id && v._issue ? E.workAddIssue(v) : null;
-    if (issueR) { v.riskId = issueR.id; E.logTask(issueR, "comment", "업무 추가하면서 이슈로 등록"); }
+    const issueR = !id && v._issue ? E.workAddIssue(v, rDesc || "") : null;
+    if (issueR) { v.riskId = issueR.id; issueR.plan = rPlan || ""; }
+    if (id && risk && rDesc !== undefined) { risk.desc = rDesc; risk.plan = rPlan || ""; risk.title = v.title || risk.title; risk.updatedAt = new Date().toISOString(); }
     delete v._issue;
     v.updatedAt = new Date().toISOString();
     const pend = tlText.trim();
@@ -152,7 +160,7 @@ function TaskForm({ id, preset }) {
     } else {
       // 다른 화면에서 넘겨준 연결(화면·산출물·요구사항·회의록·결함)은 칸이 없어도 그대로 가져감
       const keep = Object.fromEntries(["screenIds", "docIds", "reqIds", "noteId", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
-      const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString() }, keep, v); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, tlAt || E.today(), tlExtra()); S.tasks.push(n); }
+      const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString() }, keep, v, log.length ? { log } : {}); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, tlAt || E.today(), tlExtra()); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
     E.commit();
   };
@@ -163,8 +171,10 @@ function TaskForm({ id, preset }) {
   // 오프라인판 formSaveThen: 저장해서 창이 닫혔으면 다음 동작
   const saveThen = (fn) => { if (save()) fn(); };
 
-  const logFolded = !S.ui.logOpen;   // 기본은 접힘 (펴 두면 이 브라우저에서 계속 펴짐)
-  const toggleLogPane = () => { S.ui.logOpen = logFolded ? 1 : 0; E.persistUI(); bump(); };
+  // 기록 칸은 창을 열 때마다 접힌 채로 (펴 둔 것을 기억하지 않음). 새로 만들 때도 같은 모양
+  const [logOpen, setLogOpen] = useState(false);
+  const logFolded = !logOpen;
+  const toggleLogPane = () => setLogOpen((o) => !o);
   const addTaskLog = () => {
     const text = tlText.trim(); if (!text) { E.toast("내용을 적어줘"); return; }
     const tmp = { log: [...log] }; E.logTask(tmp, "comment", text, tlAt || E.today(), tlExtra()); setLog(tmp.log);
@@ -178,7 +188,6 @@ function TaskForm({ id, preset }) {
     setLog((l) => l.map((e) => (e.id === lid ? { ...e, text: tx, at: at || e.at } : e))); setEditing(null);
   };
 
-  const risk = x.riskId && S.risks.find((r) => r.id === x.riskId);
   const side = fields.filter((f) => f.side);
   // 다음 단계 버튼: "다음 →" 하나 (어디로 가는지는 마우스를 올리면)
   const nextName = id ? E.flowNextName("task", x) : "";
@@ -189,19 +198,18 @@ function TaskForm({ id, preset }) {
     .concat(id && nextName ? [{ l: nextLabel, title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
 
   return (
-    <Modal title={id ? "업무·일정" : "업무·일정 추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={logDirty}>
+    <Modal title={id ? (x.riskId ? "이슈" : "업무·일정") : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={logDirty}>
       <div className={`form-split log-split three ${logFolded ? "folded" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
         <div className="fs-main">
-          {id ? null : <div className="seg add-type">{[["task", "업무"], ["issue", "이슈"], ["doc", "산출물"]].map(([k, l]) => (
+          {id || one ? null : <div className="seg add-type">{[["task", "업무"], ["issue", "이슈"], ["doc", "산출물"]].map(([k, l]) => (
             <button key={k} type="button" className={(form.vals._type || "task") === k ? "on" : ""} onClick={() => { form.set("_type", k); if (k === "doc" && form.vals._step === "_recur") form.set("_step", ""); }}>{l}</button>
           ))}</div>}
           <div className="form">{fields.filter((f) => !f.side).map((f) => form.cell(f))}</div>
           <div className="log-in" style={form.vals._type === "doc" ? { display: "none" } : undefined}>
-            {risk ? <div className="small mt-3">출처 이슈: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); E.editRisk(risk.id); }}>{risk.code} {risk.title}</a> <Raw html={E.devImpactBadge(risk)} /></div> : null}
             {fromNote ? <div className="small mt-3">출처 회의록: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); S.ui.pid = fromNote.projectId; S.ui.noteId = fromNote.id; E.selTab("notes"); }}>{fromNote.title || fromNote.date}</a></div> : null}
-            <div className="sec-t log-h">진행 기록{id ? <>
+            <div className="sec-t log-h">진행 기록{<>
               <button className="btn sm" onClick={addTaskLog} title="적은 내용을 기록에 추가"><Icon n="add" />추가</button>
-            </> : null}</div>
+            </>}</div>
             <div className="evform tlform">
               <input type="date" id="tlAt" value={tlAt} onChange={(e) => setTlAt(e.target.value)} />
               <input type="text" id="tlTo" placeholder="누구에게" value={tlTo} onChange={(e) => setTlTo(e.target.value)} />
@@ -212,8 +220,8 @@ function TaskForm({ id, preset }) {
         </div>
         <div className="fs-mid">{side.map((f) => form.cell(f, true))}</div>
         <div className="fs-side log-side">
-          <div className="sec-t log-h"><span className="log-t">기록</span>{id ? <FoldIcon folded={logFolded} onClick={toggleLogPane} /> : null}</div>
-          {id ? <ul className="tl" id="taskLog"><TaskLog x={{ ...x, log }} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></ul> : <div className="muted small">저장하면 여기에 쌓여</div>}
+          <div className="sec-t log-h"><span className="log-t">기록</span><FoldIcon folded={logFolded} onClick={toggleLogPane} /></div>
+          <ul className="tl" id="taskLog"><TaskLog x={{ ...x, log }} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></ul>
         </div>
       </div>
     </Modal>

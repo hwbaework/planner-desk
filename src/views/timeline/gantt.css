@@ -29,10 +29,10 @@
 .gt-who { color: var(--dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 막대: 종류별 색 (종류 아이콘 색과 같음), 완료는 흐리게, 지연은 빨강 */
-.gt-box .wx-bar[class*="k-wbs"]  { background: #6366f1; border-color: #6366f1; }
+.gt-box .wx-bar[class*="k-wbs"]  { background: #14b8a6; border-color: #14b8a6; }
+.gt-box .wx-bar[class*="k-risk"] { background: #ec4899; border-color: #ec4899; }
 .gt-box .wx-bar[class*="k-task"] { background: #3b82f6; border-color: #3b82f6; }
 .gt-box .wx-bar[class*="k-ho"]   { background: #10b981; border-color: #10b981; }
-.gt-box .wx-bar[class*="k-data"] { background: #06b6d4; border-color: #06b6d4; }
 .gt-box .wx-bar[class*="k-doc"]  { background: #8b5cf6; border-color: #8b5cf6; }
 .gt-box .wx-bar[class*="-done"]  { opacity: .45; }
 .gt-box .wx-bar[class*="-late"]  { background: var(--danger); border-color: var(--danger); }

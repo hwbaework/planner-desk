@@ -11,8 +11,8 @@ import { ColMenu } from "../../components/ColMenu.jsx";
 // 줄 구성은 engine.tlRows() 그대로 받고, 여기서는 "그리기"와 간트가 알려 주는 조작(끌기·칸 고치기·순서 바꾸기·추가)을
 // 우리 데이터에 옮겨 적는 일만 맡는다. 데이터의 주인은 store(S)다.
 
-const OPEN = { wbs: (x) => E.editWBS(x.id), task: (x) => E.editTask(x.id), data: (x) => E.openData(x.id), doc: (x) => E.editDoc(x.id) };
-const KINDS = ["wbs", "task", "data", "doc"];
+const OPEN = { wbs: (x) => E.editWBS(x.id), task: (x) => E.editTask(x.id), doc: (x) => E.editDoc(x.id), risk: (x) => E.editRisk(x.id) };
+const KINDS = ["wbs", "task", "doc", "risk"];
 const STATES = ["", "done", "late"];
 // 막대 색은 종류·상태별 클래스로 (gantt.css). 예: k-task, k-task-done, k-task-late
 const TASK_TYPES = [
@@ -94,7 +94,8 @@ function NameCell({ row }) {
   if (r.epic) return (
     <div className={"gt-name epic" + (r.wid ? " wbs-parent" : "")} style={{ paddingLeft: (r.lvl || 0) * 16 }}><FoldBtn r={r} />
       {r.wid ? <TypeIcon kind="wbs" /> : <i className="gt-dot" style={{ background: r.color }}></i>}   {/* 하위가 생겨도 WBS 작업은 같은 아이콘 그대로 */}
-      <span className={`nm${r.wid ? " cursor-pointer" : ""}`} onClick={r.wid ? () => E.editWBS(r.wid) : undefined}>{r.title}</span>
+      {w?.wid ? <><span className="gt-code">{w.wid}</span><span className="nm cursor-pointer" onClick={() => E.editWBS(r.wid)} title={w.title}>{w.title}</span></>
+        : <span className={`nm${r.wid ? " cursor-pointer" : ""}`} onClick={r.wid ? () => E.editWBS(r.wid) : undefined}>{r.title}</span>}
       <LevelBtns w={w} /></div>
   );
   const { x: it, K, kind } = r, title = K.title(it);
@@ -106,6 +107,7 @@ function NameCell({ row }) {
       {typing ? <><span className="gt-code">{it.code}</span><input type="text" className="gt-new" autoFocus placeholder="작업 이름"
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = ""; e.currentTarget.blur(); } }}
           onMouseDown={(e) => e.stopPropagation()} onBlur={(e) => finishWbs(it.id, e.currentTarget.value)} /></>
+        : kind === "wbs" && it.wid ? <><span className="gt-code">{it.wid}</span><span className="nm cursor-pointer" onClick={() => OPEN[kind](it)} title={it.title}>{it.title}</span></>   /* WBS 줄은 항목 칸에 ID(KAN-…)를 기본으로 */
         : <span className="nm cursor-pointer" onClick={() => OPEN[kind](it)} title={title}>{title}</span>}
       <LevelBtns w={w} />
       <IconBtn icon="del" className="gt-act" title="삭제" onClick={() => E.tlDel(kind, it.id)} /></div>

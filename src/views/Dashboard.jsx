@@ -14,13 +14,13 @@ export const tabs = ["dash"];
 // 경고·항목의 ref → 여는 창 (오프라인판 alertRow·todayCard 의 open 표)
 function openRef(type, id, pid) {
   ({
-    risk: () => E.editRisk(id), req: () => E.editReq(id), screen: () => { E.selProject(pid); E.editScreen(id); }, tc: () => E.editTC(id),
-    data: () => E.openData(id), doc: () => E.editDoc(id), wbs: () => E.editWBS(id), task: () => E.editTask(id), recur: () => E.editRecur(id),
+    risk: () => E.editRisk(id), req: () => E.editReq(id),
+    doc: () => E.editDoc(id), wbs: () => E.editWBS(id), task: () => E.editTask(id), recur: () => E.editRecur(id),
   })[type]?.();
 }
 // calItems 항목의 click 문자열과 같은 동작
 function openCal(i) {
-  ({ event: E.editEvent, data: E.openData, task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS })[i.kind]?.(i.id);
+  ({ event: E.editEvent, task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS })[i.kind]?.(i.id);
 }
 const selTab = (k) => E.selTab(k);
 
@@ -43,7 +43,7 @@ export default function Dashboard() {
     return (
       <>
         <PageHead title={p.name}
-          actions={<><button className="btn" onClick={() => E.editProject(pid)}>프로젝트 정보</button><button className="btn primary" onClick={() => E.editTask()}><Icon n="add" />업무 추가</button></>} />
+          actions={<><button className="btn" onClick={() => E.editProject(pid)}>프로젝트 정보</button><button className="btn primary" onClick={() => E.editTask(null, { _one: 1 })}><Icon n="add" />업무 추가</button></>} />
         <ProjPosts pid={pid} />
         <TodayCard pid={pid} alerts={alerts} />
         <ProjDash pid={pid} />
@@ -96,12 +96,12 @@ export function Concept({ t }) {
 }
 
 // 아침에 열면 바로 보는 칸: 지난 것 / 오늘 / 이번 주
-const OVERDUE_KINDS = ["마감 지연", "정기 업무 지남", "데이터 미수신", "승인 회신 없음", "테스트 대기", "결함 미전달", "재테스트 필요", "이슈·리스크 기한 지남", "WBS 지연", "산출물 일정 지연"];
+const OVERDUE_KINDS = ["마감 지연", "정기 업무 지남", "승인 회신 없음", "테스트 대기", "결함 미전달", "재테스트 필요", "이슈·리스크 기한 지남", "WBS 지연", "산출물 일정 지연"];
 function TodayCard({ pid, alerts }) {
   const t = E.today();
   const overdue = alerts.filter((a) => OVERDUE_KINDS.includes(a.kind));
-  const todays = E.calItems(t, t, pid, { event: 1, task: 1, data: 1, doc: 1, recur: 1, wbs: 1 }).filter((i) => !i.done);
-  const week = E.calUniq(E.calItems(E.addDays(t, 1), E.addDays(t, 7), pid, { event: 1, task: 1, data: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done));
+  const todays = E.calItems(t, t, pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 1 }).filter((i) => !i.done);
+  const week = E.calUniq(E.calItems(E.addDays(t, 1), E.addDays(t, 7), pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done));
   const m = E.missingDates(pid), miss = m.task.length + m.wbs.length + m.doc.length;
   const al = (a, k) => {
     const [type, id] = a.ref;
@@ -133,26 +133,22 @@ function ProjDash({ pid }) {
   const { S } = useStore();
   const T = E.wbsTree(pid), isGrp = (w) => (T.kids[w.code] || []).length || T.level(w) === 1;
   const leafOf = (w) => (isGrp(w) ? (T.kids[w.code] || []).flatMap(leafOf) : [w]);
-  const scOf = (w) => S.screens.find((x) => x.id === (w.screenIds || [])[0]);
   const all = T.roots.flatMap(leafOf), avg = (l) => (l.length ? Math.round(l.reduce((a, w) => a + E.wbsLeafProg(w).progress, 0) / l.length) : 0);
   const cnt = (l, f) => { const n = l.filter(f).length; return <span className={n === l.length && l.length ? "ok-t" : ""}>{n}/{l.length}</span>; };
   return (
     <>
       <div className="card"><div className="card-h"><h3>상태 개요</h3></div><div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview3 pid={pid} /></Suspense></div></div>
       <div className="card mt-[14px]">
-        <div className="card-h"><h3>메뉴별 화면</h3><div className="actions"><button className="btn sm" onClick={() => selTab("timeline")}>타임라인</button></div></div>
-        {" "}<div className="tbl-wrap"><table className="t"><thead><tr><th className="w-[1%]">ID</th><th>메뉴</th><th className="w-[30%]">진척</th><th className="nowrap w-[1%]">화면설계 확정</th><th className="nowrap w-[1%]">기능정의서</th><th className="nowrap w-[1%]">테스트 케이스</th></tr></thead><tbody>
+        <div className="card-h"><h3>메뉴별 진척</h3><div className="actions"><button className="btn sm" onClick={() => selTab("timeline")}>타임라인</button></div></div>
+        {" "}<div className="tbl-wrap"><table className="t"><thead><tr><th className="w-[1%]">ID</th><th>메뉴</th><th className="w-[30%]">진척</th></tr></thead><tbody>
           {T.roots.length ? T.roots.map((w) => {
             const l = leafOf(w), pc = avg(l);
             const late = l.filter((x) => x.end && x.end < E.today() && E.wbsLeafProg(x).progress < 100).length;
             return (
               <tr key={w.id}><td className="mono small nowrap">{w.wid || ""}</td><td><b>{w.title}</b> <span className="small muted">{l.length}</span>{late ? <>{" "}<span className="badge b-red">지연 {late}</span></> : null}{" "}</td>
-                <td><div className="flex items-center gap-2"><span className="ov-bar"><i style={{ width: `${pc}%` }}></i></span><span className="small w-[36px] text-right">{pc}%</span></div>{" "}</td>
-                <td className="nowrap small text-center">{cnt(l, (x) => scOf(x)?.status === "확정")}{" "}</td>
-                <td className="nowrap small text-center cursor-pointer" onClick={() => selTab("funcs")}>{cnt(l, (x) => x.fdDone)}{" "}</td>
-                <td className="nowrap small text-center cursor-pointer" onClick={() => selTab("tc")}>{cnt(l, (x) => x.tcDone)}</td></tr>
+                <td><div className="flex items-center gap-2"><span className="ov-bar"><i style={{ width: `${pc}%` }}></i></span><span className="small w-[36px] text-right">{pc}%</span></div></td></tr>
             );
-          }) : <tr><td colSpan={6} className="empty">메뉴별 WBS가 아직 없어</td></tr>}
+          }) : <tr><td colSpan={3} className="empty">메뉴별 WBS가 아직 없어</td></tr>}
         </tbody></table></div>
       </div>
     </>
@@ -191,7 +187,7 @@ function StatusOverview({ pid }) {
   const { S } = useStore();
   const sc = (x) => (pid ? x.projectId === pid : !E.proj(x.projectId)?.archived);
   const types = [["task", "업무", S.tasks.filter(sc).length, "tasks"], ["doc", "산출물", S.docs.filter((d) => sc(d) && d.status !== "해당없음").length, "docs"],
-    ["bug", "이슈", S.risks.filter(sc).length, "risks"], ["wbs", "화면", S.screens.filter(sc).length, "screens"]];
+    ["bug", "이슈", S.risks.filter(sc).length, "risks"]];
   return (
     <div className="sb-wrap">
       <StatDonut title="업무" parts={taskParts(S.tasks.filter(sc))} onOpen={() => selTab("tasks")} />
@@ -203,7 +199,7 @@ function StatusOverview({ pid }) {
 // 오프라인판 upcomingList → itemList(…, true)
 function UpcomingList({ pid, n }) {
   const t = E.today();
-  const items = E.calUniq(E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, data: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).slice(0, 25);
+  const items = E.calUniq(E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).slice(0, 25);
   if (!items.length) return <div className="empty">일정 없음</div>;
   return items.map((i, k) => (
     <div key={k} className="alert cursor-pointer" onClick={() => openCal(i)}><span className="ic" style={{ background: E.projColor(i.pid) }}></span><div className="body">

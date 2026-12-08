@@ -12,25 +12,10 @@ const DOC_HIDE = ["path"];   // 버전은 표에 두지 않음 (산출물 창에
 export const tabs = ["docs"];
 
 
-// 오프라인판 tcChip
-function TcChip({ pid, stage, isResult }) {
-  const t = E.tcStats(pid, stage); if (!t.total) return null;
-  const ready = !t.todo && !t.fail && !t.block;
-  return (
-    <>
-      {" "}<span className="chip-ref cursor-pointer" title={`${stage}테스트 케이스 결과`} onClick={() => { E.selProject(pid); E.selTab("tc"); }}>
-        {stage} TC Pass {t.pass}/{t.total}{t.fail ? ` · Fail ${t.fail}` : ""}{t.todo ? ` · 미수행 ${t.todo}` : ""}
-      </span>
-      {isResult && ready ? <>{" "}<span className="chip-ref" style={{ color: "var(--ok)" }} title="모두 수행, Fail 0">검토요청 가능</span></> : null}
-    </>
-  );
-}
-
 // 오프라인판 reqChip
 function ReqChip({ pid }) {
   const l = E.reqTasks(pid); if (!l.length) return null;
-  const mapped = l.filter((r) => E.reqScreens(r).length).length;
-  return <>{" "}<span className="chip-ref cursor-pointer" onClick={() => E.selTab("reqs")} title="요구사항 현황">요구사항 {l.length} · 화면 반영 {mapped}</span></>;
+  return <>{" "}<span className="chip-ref cursor-pointer" onClick={() => E.selTab("reqs")} title="요구사항 현황">요구사항 {l.length}</span></>;
 }
 
 // 오프라인판 docPathHtml: 링크면 열기, 폴더 경로면 복사
@@ -112,7 +97,6 @@ function DocRow({ d, hid }) {
     <tr className="row-click" onClick={(e) => E.rowClick(e.nativeEvent, () => E.editDoc(d.id))} style={d.status === "해당없음" ? { opacity: 0.5 } : undefined}>
       <td>
         <span className="link" onClick={() => E.editDoc(d.id)}><TypeIcon kind="doc" /><span className="tlabel">{d.name}</span></span>
-        {/테스트 (결과|계획)서|단위테스트/.test(d.name) ? <TcChip pid={d.projectId} stage={/단위/.test(d.name) ? "단위" : "통합"} isResult={/결과서/.test(d.name)} /> : null}
         {/요구사항 정의서/.test(d.name) ? <ReqChip pid={d.projectId} /> : null}
         {hoCnt ? <>{" "}<span className="chip-ref" title="연결된 개발 업무">개발 {hoCnt}</span></> : null}
       </td>

@@ -11,7 +11,6 @@ function workOpen(it) {
   const x = it.x;
   if (it.kind === "req") return E.editReq(x.id);
   if (it.kind === "task") return E.editTask(x.id);
-  if (it.kind === "data") return E.openData(x.id);
 }
 
 // 관련 업무: 일반 · 협의 · 기획 · 개발 · 테스트 · 완료 칸 (오프라인판 wbsTaskBoard)
@@ -36,14 +35,6 @@ function TaskBoard({ w }) {
   );
 }
 
-const ScreenChips = ({ w }) => {
-  const list = (w.screenIds || []).map((id) => E.S.screens.find((s) => s.id === id)).filter(Boolean);
-  if (!list.length) return null;
-  return list.map((s, i) => (
-    <span key={s.id}>{i ? " " : ""}<span className="chip-ref" style={{ cursor: "pointer" }} onClick={() => E.editScreen(s.id)} title={s.menu || ""}>{s.code} {s.name}</span></span>
-  ));
-};
-
 export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
   const { S } = useStore();
   // 새 작업: 열 때 한 번만 (번호 미리 보기)
@@ -60,13 +51,11 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
   const menuWbs = !id || !!w.code;
   const roCode = id ? w.code || "" : init.roCode, roWid = id ? w.wid || "" : init.roWid;
   const cols = E.wbsCols(w.projectId);
-  const screens = <ScreenChips w={w} />;
   const fields = [
     ...(roCode ? [{ k: "_code", l: "WBS 번호", t: "ro", v: roCode }, { k: "_wid", l: "ID", t: "ro", v: roWid }] : []),
     { k: "title", l: "작업 (메뉴·화면·업무)", t: "text", full: true, req: true },
     { k: "owner", l: "담당", t: "text", full: !(menuWbs && id), v: id ? undefined : E.myName() },
-    ...(menuWbs && id ? [{ k: "_prog", l: "진척", t: "ro", v: `${(E.wbsTree(w.projectId).roll.get(w.id) || {}).progress || 0}%` },
-      { k: "_screens", l: "화면", t: "html", full: true, html: (w.screenIds || []).some((sid) => S.screens.some((s) => s.id === sid)) ? screens : null }] : []),
+    ...(menuWbs && id ? [{ k: "_prog", l: "진척", t: "ro", v: `${(E.wbsTree(w.projectId).roll.get(w.id) || {}).progress || 0}%` }] : []),
     ...(menuWbs ? [] : [{ k: "phase", l: "수행 단계", t: "select", opts: [["", "일반 업무 / 미분류"], ...E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`])] },
       { k: "note", l: "비고 (차년도 등)", t: "text" }]),
     { k: ["start", "end"], l: "기간", t: "period" },
@@ -75,8 +64,8 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
     ...(menuWbs || hasKids ? [] : [{ k: "progress", l: "진척률(%)", t: "number" }]),
     ...(menuWbs ? [] : [{ k: "docIds", l: "이 작업의 산출물", t: "multi", opts: S.docs.filter((d) => d.projectId === w.projectId).map((d) => [d.id, `${d.phase || ""} ${d.name} (${d.status})`]) },
       { k: "newDoc", l: "산출물 새로 만들어 연결", t: "text" }]),
-    ...(menuWbs || hasKids ? [] : [{ k: "screenIds", l: "연결 화면", t: "multi", full: true, opts: S.screens.filter((s) => s.projectId === w.projectId).map((s) => [s.id, `${s.code} ${s.name}${s.menu ? " · " + s.menu : ""}`]) }]),
-    { k: "memo", l: "메모", t: "textarea", full: true, fold: true },
+    // 기획·개발 언제부터 같은 건 따로 칸을 만들지 않고 메모에 적는다 (늘 펴져 있음)
+    { k: "memo", l: "메모", t: "textarea", full: true, cls: "wbs-memo" },
   ];
   const obj = Object.assign({}, w, { docIds: E.wbsDocs(w).filter((x) => x.doc).map((x) => x.doc.id), newDoc: "" });
 
@@ -118,11 +107,8 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
   const del = () => {
     const sub = w.code ? S.wbs.filter((x) => x.projectId === w.projectId && x.code && x.code.startsWith(w.code + ".")) : [];
     const delIds = new Set([id, ...sub.map((x) => x.id)]);
-    const goneSc = new Set(S.wbs.filter((x) => delIds.has(x.id)).flatMap((x) => x.screenIds || []));
     S.wbs = S.wbs.filter((x) => !delIds.has(x.id));
-    S.screens = S.screens.filter((x) => !goneSc.has(x.id));
-    S.tasks.forEach((t) => { if ((t.screenIds || []).some((y) => goneSc.has(y))) t.screenIds = t.screenIds.filter((y) => !goneSc.has(y)); });
-    S.funcs.forEach((f) => { if (delIds.has(f.wbsId)) { f.wbsId = ""; f.code = ""; } });
+    S.tasks.forEach((t) => { if (delIds.has(t.wbsId)) t.wbsId = ""; });
     // 지운 자리는 뒤 번호가 당겨 채우고 ID도 다시 매김
     if (w.code) { E.wbsCloseGap(w.projectId, E.wbsParentCode(w.code)); E.wbsAutoIds(w.projectId); }
     E.commit(); E.closeModal(); E.toast("삭제했어", true);

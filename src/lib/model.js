@@ -3,9 +3,9 @@
 
 export const COLS = ["projects", "tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"];
 
-export const TABS = [["dash", "대시보드"], ["cal", "캘린더"], ["timeline", "타임라인 (WBS)"], ["tasks", "업무"], ["risks", "이슈·리스크"], ["docs", "산출물"], ["wbs", "WBS"], ["funcs", "기능정의서"], ["screens", "화면설계서"], ["tc", "테스트 케이스"], ["notes", "메모·회의록"]];
-export const NAV_SHORT = { dash: "대시", cal: "일정", timeline: "타임", tasks: "업무", risks: "이슈", docs: "산출", wbs: "WBS", funcs: "기능", screens: "화면", tc: "테스트", notes: "메모" };
-export const NAV_GROUPS = [["dash", "cal", "timeline"], ["tasks", "risks", "docs"], ["funcs", "screens", "tc"], ["notes"]];
+export const TABS = [["dash", "대시보드"], ["cal", "캘린더"], ["timeline", "타임라인 (WBS)"], ["tasks", "업무"], ["risks", "이슈·리스크"], ["docs", "산출물"], ["wbs", "WBS"], ["notes", "메모·회의록"]];
+export const NAV_SHORT = { dash: "대시", cal: "일정", timeline: "타임", tasks: "업무", risks: "이슈", docs: "산출", wbs: "WBS", notes: "메모" };
+export const NAV_GROUPS = [["dash", "cal", "timeline"], ["tasks", "risks", "docs"], ["notes"]];
 // 프로젝트 색 = Tailwind 500 (shadcn/ui 차트·배지와 같은 색 계열). 예전 색은 불러올 때 같은 자리 새 색으로 (OLD_PROJ_COLORS)
 export const PROJ_COLORS = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899", "#71717a"];
 const OLD_PROJ_COLORS = ["#2563eb", "#d9473f", "#18864b", "#d47414", "#6d4fd8", "#0e8a9a", "#b5487a", "#5b6474"];
@@ -15,7 +15,7 @@ export function emptyState() {
     v: 1, updatedAt: null,
     settings: { me: "", sign: "", ackDays: 2, approvalDays: 3, quietDays: 5, verifyDays: 2, theme: "light", hoPrefix: "HO", fontScale: "1" },
     // 화면 상태: 웹판에서는 서버에 저장하지 않고 이 브라우저에만 둔다 (store.js)
-    ui: { tab: "dash", pid: "all", noteId: null, taskFilter: "open", calMonth: "", calSel: "", calKinds: { event: 1, task: 1, data: 1, doc: 1, recur: 1, wbs: 0 }, dataFilter: "open", dataOrg: "", boardGroup: "none", boardQ: "", tlZoom: "day", tlAnchor: "", tlHideDone: 1, tlMissing: 1, tlKinds: { wbs: 1, task: 1, data: 1, doc: 1 } },
+    ui: { tab: "dash", pid: "all", noteId: null, taskFilter: "open", calMonth: "", calSel: "", calKinds: { event: 1, task: 1, doc: 1, recur: 1, wbs: 0 }, boardGroup: "none", boardQ: "", tlZoom: "day", tlAnchor: "", tlHideDone: 1, tlMissing: 1, tlKinds: { wbs: 1, task: 1, doc: 1, risk: 1 } },
     seq: { ho: 0, tc: 0, req: 0, risk: 0 },
     projects: [], tasks: [], events: [], recurring: [], datas: [], tcs: [], reqs: [], risks: [], docs: [], handoffs: [], screens: [], wbs: [], funcs: [], notes: [],
   };
