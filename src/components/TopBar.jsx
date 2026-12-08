@@ -2,7 +2,7 @@ import { useStore } from "../lib/store.js";
 import { today, wd } from "../lib/date.js";
 import * as E from "../legacy/engine.js";
 import Search from "./Search.jsx";
-import { Account } from "./Users.jsx";
+import { Account, Online } from "./Users.jsx";
 import { Icon } from "./ui.jsx";
 
 
@@ -28,12 +28,7 @@ export default function TopBar() {
         <Icon n="report" /><span>주간보고</span>
       </button>
       <input type="file" id="importFile" accept=".html,.htm,.json,.txt" style={{ display: "none" }} onChange={(e) => E.importFile(e.nativeEvent)} />
-      <button className="btn ghost icon" onClick={() => E.toggleTheme()} title="화이트 / 다크 전환" id="themeBtn">
-        <Icon n="contrast" />
-      </button>
-      <button className="btn ghost icon" onClick={() => E.openSettings()} title="설정 · 불러오기 · 내보내기">
-        <Icon n="settings" />
-      </button>
+      <Online />
       <Account />
     </header>
   );

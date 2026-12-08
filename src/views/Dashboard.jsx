@@ -66,7 +66,6 @@ export default function Dashboard() {
     <>
       <PageHead title="전체 프로젝트 현황"
         actions={<button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />프로젝트 추가</button>} />
-      <ProjCards />
       <TodayCard pid={pid} alerts={alerts} />
       <div className="stats">
         {stats.map(([v, c, on, l]) => <div key={l} className={`stat ${c}`} onClick={on}><div className="stat-l">{l}</div><div className="stat-v">{v}</div></div>)}
@@ -161,33 +160,6 @@ function ProjDash({ pid }) {
   );
 }
 
-// 전체 보기 맨 위: 프로젝트 카드 (플로우의 프로젝트 홈처럼 한눈에). 글자는 적게: 이름 · 지금 단계 · 진척 막대 · 남은 일·지연 · 끝나는 날
-// 진척 = 업무 보드와 같은 기준(업무·산출물·개발 전달 등 끝난 수 / 전체). 누르면 그 프로젝트로
-function ProjCards() {
-  useStore();
-  const ps = E.activeProjects();
-  if (!ps.length) return null;
-  return (
-    <div className="pcards">
-      {ps.map((p) => {
-        const ws = E.workItems(p.id), done = ws.filter(E.workDone).length, open = ws.filter((w) => w.open).length;
-        const pct = ws.length ? Math.round((done / ws.length) * 100) : 0;
-        const late = E.computeAlerts(p.id).filter((a) => a.level === "danger" || a.level === "warn").length;
-        const ph = E.currentPhase(p.id);
-        return (
-          <div key={p.id} className="card pcard" onClick={() => E.selProject(p.id)}>
-            <div className="pc-h"><ProjTag id={p.id} />{ph ? <span className="badge text-white" style={{ background: E.phaseColor(ph) }}>{E.phase(ph).name}</span> : null}</div>
-            <div className="pc-bar"><i style={{ width: pct + "%", background: E.projColor(p.id) }}></i></div>
-            <div className="pc-f">
-              <span><b>{pct}%</b> <span className="muted">· 남은 일 {open}</span>{late ? <span className="pc-late"> · 지연 {late}</span> : null}</span>
-              {p.end ? <span className="muted">{E.shortD(p.end)} {E.dday(p.end)}</span> : null}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 // 상태 개요 도넛 (업무 상태 분포)
 const charts = import("./dashboard/StatusCharts.jsx");

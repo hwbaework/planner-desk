@@ -45,11 +45,11 @@ function index(s, ords) {
 }
 
 // ── 구독 ──
-let version = 0, snap = null;
+let version = 0, snap = null, presence = [];
 const subs = new Set();
 function emit() { version++; snap = null; subs.forEach((f) => f()); }
 function getSnap() {
-  if (!snap) snap = { S, ui: S.ui, version, conn, loaded, pending: pending.length, canUndo: undoStack.length > 0 };
+  if (!snap) snap = { S, ui: S.ui, version, conn, loaded, pending: pending.length, canUndo: undoStack.length > 0, presence };
   return snap;
 }
 const subscribe = (f) => { subs.add(f); return () => subs.delete(f); };
@@ -190,6 +190,9 @@ function handle(m) {
     case "kicked":
       location.reload();
       return;
+    case "presence":   // 지금 들어와 있는 사람 (상단바)
+      presence = m.users || [];
+      break;
     case "ack":
       pending = pending.filter((p) => p.reqId !== m.reqId); savePending();
       break;
@@ -223,3 +226,5 @@ function applyMsg(m) {
 }
 
 export const uid = (p = "x") => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// 개발할 때만: 다른 사람이 들어온 모양을 화면에서 시험 (window.__setPresence([{ id, name }]))
+if (import.meta.env.DEV) window.__setPresence = (u) => { presence = u; emit(); };

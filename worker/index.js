@@ -165,6 +165,8 @@ export default {
 
 const now = () => new Date().toISOString();
 
+// 접속 목록에서 뺄 창 (닫히는 중인 창 하나 또는 여러 개)
+const skipOf = (x) => new Set(!x ? [] : Array.isArray(x) ? x : [x]);
 export class Desk extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -277,10 +279,9 @@ export class Desk extends DurableObject {
   endSessionsOf(uid, kicked) {
     const sids = new Set(this.sql.exec("SELECT sid FROM sessions WHERE uid = ? AND admin = 0", uid).toArray().map((r) => r.sid));
     this.sql.exec("DELETE FROM sessions WHERE uid = ? AND admin = 0", uid);
-    for (const ws of this.ctx.getWebSockets()) {
-      if (!this.ctx.getTags(ws).some((t) => sids.has(t))) continue;
-      try { if (kicked) ws.send(JSON.stringify({ type: "kicked" })); ws.close(4001, "kicked"); } catch {}
-    }
+    const gone = this.ctx.getWebSockets().filter((ws) => this.ctx.getTags(ws).some((t) => sids.has(t)));
+    for (const ws of gone) try { if (kicked) ws.send(JSON.stringify({ type: "kicked" })); ws.close(4001, "kicked"); } catch {}
+    if (gone.length) this.sendPresence(gone);
   }
   // 관리자 화면에서 바꾸기. 틀리면 오류 문구를 던짐
   async memberEdit({ act, name, newName, pw, role, projects, disp }, me = {}) {
@@ -357,12 +358,14 @@ export class Desk extends DurableObject {
   }
   sessionEnd(sid) {
     this.sql.exec("DELETE FROM sessions WHERE sid = ?", sid);
-    for (const ws of this.ctx.getWebSockets()) if (this.ctx.getTags(ws).includes(sid)) try { ws.close(4001, "logout"); } catch {}
+    const gone = this.ctx.getWebSockets().filter((ws) => this.ctx.getTags(ws).includes(sid));
+    for (const ws of gone) try { ws.close(4001, "logout"); } catch {}
+    this.sendPresence(gone);
   }
   // 인원 목록 + 접속 상태 (windows = 지금 열려 있는 창 수). 맨 위는 관리자
-  users(me) {
+  users(me, skip) {
     const online = {};
-    for (const ws of this.ctx.getWebSockets()) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
+    for (const ws of this.ctx.getWebSockets()) if (!skipOf(skip).has(ws)) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
     const row = (id, admin, active, role = "edit", projects = null, disp = "") => ({ id, name: disp || id, admin, active, role, projects, windows: 0, seen: 0, me: false });
     const admin = row(this.adminName(), true, true, "edit", null, this.adminRow()?.disp || "");
     const by = {};
@@ -375,6 +378,14 @@ export class Desk extends DurableObject {
     }
     if (me.sid === "local") { admin.windows += online.local || 0; admin.seen = Date.now(); admin.me = true; }
     return { users: [admin, ...Object.values(by)] };
+  }
+  // 지금 들어와 있는 사람 (상단바 초록 점): 창이 하나라도 열린 사람의 아이디·이름. 누가 들어오거나 나가면 모든 창에 보냄
+  sendPresence(skip) {
+    const users = this.users({ sid: "" }, skip).users;
+    const local = this.ctx.getWebSockets().some((ws) => !skipOf(skip).has(ws) && this.ctx.getTags(ws).includes("local"));
+    if (local) users[0].windows++;
+    const msg = JSON.stringify({ type: "presence", users: users.filter((u) => u.windows > 0).map((u) => ({ id: u.id, name: u.name })) });
+    for (const ws of this.ctx.getWebSockets()) if (!skipOf(skip).has(ws)) try { ws.send(msg); } catch {}
   }
 
   async fetch(request) {
@@ -422,6 +433,7 @@ export class Desk extends DurableObject {
       const [client, server] = Object.values(pair);
       this.ctx.acceptWebSocket(server, me.sid ? [me.sid] : []);   // Hibernation: 쉬는 동안은 사용량 없음 · 태그 = 세션 번호
       server.send(JSON.stringify({ type: "snapshot", state: this.state(this.access(me.sid === "local" ? null : me)) }));
+      this.sendPresence();
       return new Response(null, { status: 101, webSocket: client });
     }
 
@@ -520,5 +532,6 @@ export class Desk extends DurableObject {
     }
   }
 
-  async webSocketClose(ws) { try { ws.close(1000, "bye"); } catch {} }
+  async webSocketClose(ws) { try { ws.close(1000, "bye"); } catch {} this.sendPresence(ws); }
+  async webSocketError(ws) { this.sendPresence(ws); }
 }

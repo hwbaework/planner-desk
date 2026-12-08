@@ -563,7 +563,17 @@ async function writeToHandle(silent) {
 function saveFile() { toast("서버에 자동 저장돼요"); }
 function updateSaveInd() {}
 // 왼쪽 메뉴바 접기 (접은 상태는 기억)
-function toggleSide() { S.ui.sideFold = S.ui.sideFold ? 0 : 1; persistUI(); render(); }
+// 왼쪽 메뉴 접기·펴기: shadcn Sidebar 처럼 폭이 천천히(200ms) 줄고 늘어남. 접을 때는 글자를 둔 채 폭부터 줄이고, 다 줄면 접힌 모양으로
+let sideAnim = 0;
+function toggleSide() {
+  if (sideAnim) return;
+  if (!S.ui.sideFold && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    sideAnim = 1; document.body.classList.add("side-folding");
+    setTimeout(() => { sideAnim = 0; document.body.classList.remove("side-folding"); S.ui.sideFold = 1; persistUI(); render(); }, 200);
+    return;
+  }
+  S.ui.sideFold = S.ui.sideFold ? 0 : 1; persistUI(); render();
+}
 function updateSaveDir() {}
 function importFile(ev) {
   const f = ev.target.files[0]; ev.target.value = "";
@@ -1513,7 +1523,6 @@ function tlSet(kind, id, field, val) {
 
 // ───────────── 캘린더 ─────────────
 // 기간 안의 표시 항목: 일정 · 업무 마감 · 개발 완료예정 · 산출물 계획 · 정기 업무 · WBS
-const calSpan = (t) => !!(t.start && t.due && t.start < t.due && calDays(t.start, t.due) <= 14);
 // 목록용: 여러 날에 걸쳐 보이는 업무는 한 줄만 (첫 날 기준)
 const calUniq = (a) => { const seen = new Set(); return a.filter((i) => { if (i.kind !== "task") return true; if (seen.has(i.id)) return false; seen.add(i.id); return true; }); };
 function calItems(from, to, pid, kinds = calViewKinds()) {
@@ -1526,12 +1535,8 @@ function calItems(from, to, pid, kinds = calViewKinds()) {
     for (let d = e.start > from ? e.start : from; d <= end && d <= to; d = addDays(d, 1)) add(d, "event", e.title, e, `editEvent('${e.id}')`, { sub: e.type });
   });
   if (kinds.data) S.datas.filter(sc).forEach((x) => { if (inR(x.dueDate) && x.status !== "보류") add(x.dueDate, "data", `${x.name}${x.org ? " · " + x.org : ""}`, x, `openData('${x.id}')`, { done: x.status === "수신 완료" }); });
-  // 업무 = 일정: 짧은 기간(2주 이내)은 시작~마감 매일, 긴 업무는 마감일에만, 마감이 없으면 시작일에
-  if (kinds.task) S.tasks.filter(sc).forEach((t) => {
-    const ex = (d) => ({ done: t.status === "완료", mid: d !== (t.due || t.start) });
-    if (calSpan(t)) { for (let d = t.start > from ? t.start : from; d <= t.due && d <= to; d = addDays(d, 1)) add(d, "task", t.title, t, `editTask('${t.id}')`, ex(d)); }
-    else if (inR(t.due || t.start)) add(t.due || t.start, "task", t.title, t, `editTask('${t.id}')`, ex(t.due || t.start));
-  });
+  // 업무 = 일정: 캘린더에는 마감일 하나에만 (기간이 있어도 매일 늘어놓지 않음), 마감이 없으면 시작일에
+  if (kinds.task) S.tasks.filter(sc).forEach((t) => { if (inR(t.due || t.start)) add(t.due || t.start, "task", t.title, t, `editTask('${t.id}')`, { done: t.status === "완료" }); });
   if (kinds.ho) S.handoffs.filter(sc).forEach((h) => { if (inR(h.dueDate) && h.status !== "hold" && !(kinds.task && taskOfHO(h)?.due)) add(h.dueDate, "ho", `[${h.code}] ${h.title}`, h, `openHO('${h.id}')`, { done: ["done", "verified"].includes(h.status), icon: hoKind(h) }); });
   if (kinds.doc) S.docs.filter(sc).forEach((d) => { if (inR(d.plan) && d.status !== "해당없음") add(d.plan, "doc", d.name, d, `editDoc('${d.id}')`, { done: d.status === "완료" }); });
   // 정기 업무: 그 회차 앞뒤(매주 ±3일, 매월 ±15일)에 한 기록(history)이 있으면 끝난 것 (주간보고를 쓰면 자동으로 남음)
@@ -1635,9 +1640,8 @@ function calDrop(ev, to) {
     if (edge === "start" ? x.end && to > x.end : x.start && to < x.start) { toast("시작일이 종료일보다 늦을 수 없어"); return; }
     x[edge === "start" ? "start" : "end"] = to;
   } else if (kind === "task") {
-    // 기간으로 보이는 업무는 통째로, 아니면 마감일(없으면 시작일)만 옮김
-    if (calSpan(x)) { const n = calDays(from, to); x.start = addDays(x.start, n); x.due = addDays(x.due, n); }
-    else if (x.due) { x.due = to; if (x.start && x.start > to) x.start = to; }
+    // 마감일(없으면 시작일)만 옮김. 시작일이 새 마감보다 늦어지면 시작일도 그날로
+    if (x.due) { x.due = to; if (x.start && x.start > to) x.start = to; }
     else x.start = to;
   } else x[{ data: "dueDate", ho: "dueDate", doc: "plan" }[kind]] = to;
   if ("updatedAt" in x || kind === "task") x.updatedAt = new Date().toISOString();

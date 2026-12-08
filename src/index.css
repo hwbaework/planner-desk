@@ -105,16 +105,22 @@
 .me-name { display: inline-flex; }
 
 /* 알림 (Sonner 모양): 오른쪽 아래 흰 카드 */
-#toast { left: auto; right: 20px; bottom: 20px; transform: none; align-items: center; gap: 10px; min-width: 280px; max-width: 420px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font-size: 13px; box-shadow: 0 10px 30px rgba(15,23,42,.14); animation: toast-in .18s ease-out; }
-#toast .toast-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--accent); }
-#toast.danger .toast-dot { background: var(--danger); }
-#toast.has-title { align-items: flex-start; }
-#toast.has-title .toast-dot { margin-top: 6px; }
-#toast.clickable { cursor: pointer; }
-#toast .toast-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-#toast .toast-body b { font-weight: 500; font-size: 14px; }
-#toast .toast-body span { color: var(--dim); white-space: pre-line; }
-@keyframes toast-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* 알림 (shadcn/ui Toast, Base UI): 오른쪽 아래 겹쳐 쌓임, 마우스를 올리면 펼침. 카드 rounded-lg border bg-popover p-4 shadow-lg, 폭 356px */
+#toasts { position: fixed; right: 20px; bottom: 20px; width: 356px; max-width: calc(100vw - 40px); z-index: 300; transition: height .2s ease; }
+#toasts:empty { pointer-events: none; }
+#toasts .toast { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; padding-right: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1); transform-origin: bottom center; transition: transform .35s cubic-bezier(.22,1,.36,1), opacity .2s ease; }
+#toasts .toast.behind > * { visibility: hidden; }
+#toasts .toast.clickable { cursor: pointer; }
+#toasts .toast-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#toasts .toast-t { font-size: 14px; font-weight: 500; line-height: 1.4; white-space: pre-line; }
+#toasts .toast-d { font-size: 14px; color: var(--muted); line-height: 1.4; white-space: pre-line; }
+#toasts .toast-ico { color: var(--danger); flex: none; margin-top: 1px; }
+#toasts .toast-ico svg { width: 16px; height: 16px; }
+#toasts .toast-act { flex: none; align-self: center; }
+#toasts .toast-x { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .15s; }
+#toasts .toast:hover .toast-x { opacity: 1; }
+#toasts .toast-x:hover { background: var(--sub); color: var(--text); }
+#toasts .toast-x svg { width: 14px; height: 14px; margin: 0; }
 /* 산출물: 각 단계 표 맨 앞 "＋ 추가" */
 /* 산출물 표: 화면 폭에 맞춤(옆 스크롤 없음), 줄 끝 삭제 */
 .doc-t { min-width: 0; }
@@ -277,15 +283,6 @@ textarea.memo-long { min-height: max(240px, calc(100vh - 680px)); field-sizing: 
 .card, .kpi, .wk, .ov3, .mx, .cal, .tlw, .sb { border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel); box-shadow: var(--shadow); }
 .card { overflow: hidden; }
 /* 전체 보기 맨 위 프로젝트 카드 (플로우 프로젝트 홈처럼) */
-.pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 14px; }
-.pcard { padding: 16px; cursor: pointer; display: flex; flex-direction: column; gap: 12px; margin: 0; }
-.pcard:hover { border-color: var(--ring-b, #a3a3a3); }
-.pc-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 15px; }
-.pc-h .ptag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-bar { height: 6px; border-radius: 999px; background: var(--sub); overflow: hidden; }
-.pc-bar i { display: block; height: 100%; border-radius: 999px; }
-.pc-f { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
-.pc-late { color: var(--danger); font-weight: 600; }
 /* 프로젝트 기록 (대시보드, 플로우처럼 글이 쌓임) */
 /* 프로젝트 글: 대시보드 제목 아래 한 줄 목록 (플로우 고정 글 줄처럼), 누르면 옆 패널 */
 .pp-list { margin-bottom: 14px; }
@@ -441,3 +438,28 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 .pp-edit input.pp-ti { font-size: 18px; font-weight: 600; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .pp-edit textarea { font-size: 14px; resize: none; padding-top: 6px; }
 .pp-edit input.pp-ti:focus, .pp-edit textarea:focus { outline: none; box-shadow: none; }
+/* 왼쪽 메뉴 접기·펴기 움직임 (shadcn Sidebar: transition-[width] duration-200 ease-linear). 줄어드는 동안 글자는 잘려 보이게 */
+@media (min-width: 901px) {
+  .shell { grid-template-columns: 232px minmax(0, 1fr); transition: grid-template-columns 200ms linear; }
+  body.side-fold .shell, body.side-folding .shell { grid-template-columns: 64px minmax(0, 1fr); }
+  .side { overflow-x: hidden; }
+  .side .nm, .side-h-t, .side .btn.add span { white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .shell { transition: none; } }
+/* 지금 들어와 있는 사람 (shadcn AvatarGroup: -space-x-2, 각 동그라미 ring-2 ring-background / AvatarBadge: 오른쪽 아래 초록 점 bg-green-600, ring-2 / AvatarGroupCount: bg-muted) */
+.avatar { position: relative; }
+.av-badge { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 2px var(--panel); }
+.dark .av-badge, [data-theme="dark"] .av-badge { background: #166534; }
+.av-group { display: inline-flex; align-items: center; margin-right: 4px; cursor: default; }
+.av-group > .avatar { box-shadow: 0 0 0 2px var(--panel); }
+.av-group > .avatar + .avatar { margin-left: -8px; }
+.av-count { width: 28px; height: 28px; font-size: 12px; background: var(--sub); color: var(--muted); }
+/* 내 이름 동그라미 메뉴 (shadcn 사용자 메뉴) */
+.me-wrap { position: relative; display: inline-flex; }
+.me-btn { border: 0; background: none; padding: 2px; border-radius: 50%; cursor: pointer; display: inline-flex; }
+.me-btn:hover, .me-btn[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--line); }
+.me-menu { position: absolute; top: calc(100% + 6px); right: 0; left: auto; min-width: 220px; }
+.me-h { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.me-h div { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.me-h b { font-size: 14px; font-weight: 600; }
+.me-h span { font-size: 12px; color: var(--muted); }

@@ -11,16 +11,48 @@ const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 
 const getUsers = () => fetch("/api/users", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
 // 상단바 오른쪽: 내 이름 · 로그아웃 (관리자 메뉴는 왼쪽 맨 아래)
-export function Account() {
-  const me = useMe();
-  if (!me || !me.id) return null;
+// 지금 들어와 있는 다른 사람 (shadcn AvatarGroup + 초록 AvatarBadge): 겹친 동그라미 3개까지, 나머지는 +n. 마우스를 올리면 이름
+export function Online() {
+  const me = useMe(), { presence } = useStore();
+  const others = (presence || []).filter((u) => u.id !== me?.id);
+  if (!me || !others.length) return null;
+  const names = others.map((u) => u.name || u.id).join(", ");
   return (
-    <>
-      <span className="me-name" title={me.name || me.id}><Avatar name={me.name || me.id} size={26} /></span>
-      <button className="btn ghost icon" title="로그아웃" onClick={() => (location.href = "/__logout")}>
-        <Icon n="logout" />
-      </button>
-    </>
+    <span className="av-group" title={"지금 들어와 있음: " + names}>
+      {others.slice(0, 3).map((u) => <Avatar key={u.id} name={u.name || u.id} size={28} badge />)}
+      {others.length > 3 ? <span className="avatar av-count">+{others.length - 3}</span> : null}
+    </span>
+  );
+}
+// 내 이름 동그라미 = 메뉴 (shadcn Sidebar 사용자 메뉴·DropdownMenu 모양): 맨 위 내 이름·아이디, 설정, 다크 모드, 로그아웃.
+// 설정·테마·로그아웃 버튼을 상단바에 늘어놓지 않음
+export function Account() {
+  const me = useMe(), { S } = useStore();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e) => { if (!e.target.closest?.(".me-menu") && !e.target.closest?.(".me-btn")) setOpen(false); };
+    const key = (e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
+    document.addEventListener("mousedown", off, true); document.addEventListener("keydown", key, true);
+    return () => { document.removeEventListener("mousedown", off, true); document.removeEventListener("keydown", key, true); };
+  }, [open]);
+  if (!me || !me.id) return null;
+  const go = (fn) => () => { setOpen(false); fn(); };
+  const dark = S.settings?.theme === "dark";
+  return (
+    <span className="me-wrap">
+      <button className="me-btn" title={me.name || me.id} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}><Avatar name={me.name || me.id} size={28} /></button>
+      {open ? (
+        <div className="sel-pop proj-menu me-menu" role="menu">
+          <div className="me-h"><Avatar name={me.name || me.id} size={32} /><div><b>{me.name || me.id}</b><span>{me.id}</span></div></div>
+          <div className="sel-sep"></div>
+          <div className="sel-it" role="menuitem" onClick={go(() => E.openSettings())}><Icon n="settings" />설정</div>
+          <div className="sel-it" role="menuitem" onClick={go(() => E.toggleTheme())}><Icon n="contrast" />{dark ? "라이트 모드" : "다크 모드"}</div>
+          <div className="sel-sep"></div>
+          <div className="sel-it" role="menuitem" onClick={go(() => (location.href = "/__logout"))}><Icon n="logout" />로그아웃</div>
+        </div>
+      ) : null}
+    </span>
   );
 }
 
