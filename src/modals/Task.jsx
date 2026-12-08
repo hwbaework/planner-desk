@@ -5,6 +5,8 @@ import { Modal } from "../components/Modal.jsx";
 import { DONE, stepOf, stepOpts, stepValues } from "../lib/step.js";
 import { stLabel, stageLabel, Icon } from "../components/ui.jsx";
 import * as E from "../legacy/engine.js";
+import { listForms } from "../lib/forms.js";
+import { CopyMenu, btnAt } from "../components/CopyMenu.jsx";
 
 // 업무 창 (오프라인판 editTask: openForm + 진행 기록)
 export const opens = ["editTask"];
@@ -192,13 +194,22 @@ function TaskForm({ id, preset }) {
   // 다음 단계 버튼: "다음 →" 하나 (어디로 가는지는 마우스를 올리면)
   const nextName = id ? E.flowNextName("task", x) : "";
   const nextLabel = nextName ? "다음 →" : "완료됨";
+  const [copyAt, setCopyAt] = useState(null);
+  const formVals = () => {
+    const v = form.vals, p = E.proj(v.projectId);
+    return { project: p ? p.name : "", title: (v.title || "").trim(), memo: v.memo || "", owner: (v.owner || "").trim(), due: v.due || "",
+      desc: (v._desc || "").trim(), plan: (v._plan || "").trim(), issue: !!x.riskId || v._type === "issue" };
+  };
   const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.tasks = S.tasks.filter((t) => t.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
+    // 슬랙 보고 양식: 지금 칸 값으로 채워서 복사 (저장하지 않아도 됨)
+    .concat(form.vals._type === "doc" ? [] : [{ l: "양식 복사", cls: "left", fn: () => setCopyAt(btnAt()) }])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }])
     // 저장 옆: 저장하고 다음 단계로 (진행 기록 칸에는 "+ 추가"만 둠)
     .concat(id && nextName ? [{ l: nextLabel, title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
 
   return (
     <Modal title={id ? (x.riskId ? "이슈" : "업무·일정") : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={logDirty}>
+      {copyAt ? <CopyMenu at={copyAt} items={listForms().filter((f) => f.task)} v={formVals()} close={() => setCopyAt(null)} /> : null}
       <div className={`form-split log-split three ${logFolded ? "folded" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
         <div className="fs-main">
           {id || one ? null : <div className="seg add-type">{[["task", "업무"], ["issue", "이슈"], ["doc", "산출물"]].map(([k, l]) => (

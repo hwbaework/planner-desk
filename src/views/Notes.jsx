@@ -9,9 +9,7 @@ export const tabs = ["notes"];
 function NoteTasks({ n }) {
   const S = E.S;
   const ts = S.tasks.filter((t) => t.noteId === n.id), rs = S.risks.filter((r) => r.noteId === n.id);
-  if (!ts.length && !rs.length) return (
-    <div className="small muted mt-[10px]">적는 법: <span className="mono">[액션]</span> 아래 <span className="mono">- 담당: 내용 (~10/20)</span> · <span className="mono">[결정]</span> · <span className="mono">[리스크]</span> 아래 <span className="mono">- 내용</span></div>
-  );
+  if (!ts.length && !rs.length) return null;
   return (
     <>
       {rs.length ? <>

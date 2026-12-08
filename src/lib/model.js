@@ -3,9 +3,9 @@
 
 export const COLS = ["projects", "tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"];
 
-export const TABS = [["dash", "대시보드"], ["cal", "캘린더"], ["timeline", "타임라인 (WBS)"], ["tasks", "업무"], ["risks", "이슈·리스크"], ["docs", "산출물"], ["wbs", "WBS"], ["notes", "메모·회의록"]];
+export const TABS = [["dash", "대시보드"], ["cal", "캘린더"], ["timeline", "타임라인 (WBS)"], ["tasks", "업무"], ["risks", "이슈·리스크"], ["docs", "산출물"], ["wbs", "WBS"], ["notes", "메모·회의록"], ["forms", "보고 양식"]];
 export const NAV_SHORT = { dash: "대시", cal: "일정", timeline: "타임", tasks: "업무", risks: "이슈", docs: "산출", wbs: "WBS", notes: "메모" };
-export const NAV_GROUPS = [["dash", "cal", "timeline"], ["tasks", "risks", "docs"], ["notes"]];
+export const NAV_GROUPS = [["dash", "cal", "timeline"], ["tasks", "risks", "docs"], ["notes", "forms"]];
 // 프로젝트 색 = Tailwind 500 (shadcn/ui 차트·배지와 같은 색 계열). 예전 색은 불러올 때 같은 자리 새 색으로 (OLD_PROJ_COLORS)
 export const PROJ_COLORS = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899", "#71717a"];
 const OLD_PROJ_COLORS = ["#2563eb", "#d9473f", "#18864b", "#d47414", "#6d4fd8", "#0e8a9a", "#b5487a", "#5b6474"];

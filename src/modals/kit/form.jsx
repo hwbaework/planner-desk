@@ -70,7 +70,7 @@ export function useForm(fields, obj, onSave) {
     else if (f.t === "raw") return <div key={f.k} className={f.full ? "full" : ""}><label className="raw-l">{f.l}{f.btn || null}</label>{f.html}</div>;
     else if (f.t === "sec") return <div key={i} className="full form-sec">{f.l}</div>;
     else if (f.t === "check") return (
-      <div key={f.k} className="full"><label className="check"><input type="checkbox" data-k={f.k} data-check="1" checked={v} onChange={(e) => set(f.k, e.target.checked)} /> {f.l}</label></div>
+      <div key={f.k} className="check-cell"><label className="check"><input type="checkbox" data-k={f.k} data-check="1" checked={v} onChange={(e) => set(f.k, e.target.checked)} /> {f.l}</label></div>
     );
     else if (f.t === "period") {
       const [a, b] = f.k;

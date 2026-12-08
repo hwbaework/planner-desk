@@ -96,7 +96,8 @@ function DocRow({ d, hid }) {
   return (
     <tr className="row-click" onClick={(e) => E.rowClick(e.nativeEvent, () => E.editDoc(d.id))} style={d.status === "해당없음" ? { opacity: 0.5 } : undefined}>
       <td>
-        <span className="link" onClick={() => E.editDoc(d.id)}><TypeIcon kind="doc" /><span className="tlabel">{d.name}</span></span>
+        <span className="link" onClick={() => E.editDoc(d.id)}><TypeIcon kind="doc" />{d.code ? <span className="doc-code">{d.code}</span> : null}<span className="tlabel">{d.name}</span></span>
+        <IconBtn icon="copy" title="파일 이름 복사 (PR10_산출물_날짜(이름))" onClick={(e) => { e.stopPropagation(); E.copyText(E.docFileName(d), "파일 이름 복사됨"); }} />
         {/요구사항 정의서/.test(d.name) ? <ReqChip pid={d.projectId} /> : null}
         {hoCnt ? <>{" "}<span className="chip-ref" title="연결된 개발 업무">개발 {hoCnt}</span></> : null}
       </td>

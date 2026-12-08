@@ -135,7 +135,7 @@ function StateCell({ row }) {
     const put = (el) => { const n = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0))); el.value = n; if (n !== (Number(w.progress) || 0)) E.setWBS(w.id, "progress", n); };
     return (
       <span className="gt-who">
-        <input key={act} type="number" min="0" max="100" step="5" className="progress" defaultValue={act} style={late(act, E.wbsElapsed(w.start, w.end))}
+        <input key={act} type="number" inputMode="numeric" min="0" max="100" className="progress" defaultValue={act} style={late(act, E.wbsElapsed(w.start, w.end))}
           onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); }}
           onBlur={(e) => put(e.currentTarget)} />%
       </span>
