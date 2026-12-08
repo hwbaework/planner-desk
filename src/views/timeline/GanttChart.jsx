@@ -114,24 +114,33 @@ function NameCell({ row }) {
   );
 }
 
-// "진척" 칸: 프로젝트 줄은 사업 기간 설정, WBS 묶음은 합친 진척, WBS 작업은 화면 상태를 바로 고름
+// WBS = 일정 계획(엑셀 WBS 처럼): "계획" = 오늘 기준 기간이 얼마나 지났나(%, 계산), "실적" = 직접 적는 완성률(%). 상위는 하위 가중 평균
+//  실적이 계획보다 낮으면 빨강(늦음). 업무 줄은 실적 칸에 단계
+const late = (act, plan) => (act < plan ? { color: "var(--danger)", fontWeight: 600 } : undefined);
+function PlanCell({ row }) {
+  const r = ROWS[row.id];
+  if (!r || r.grp) return null;
+  if (r.epic) return r.plan === undefined ? null : <span className="gt-who">{r.plan}%</span>;
+  const w = wbsOf(r);
+  return w ? <span className="gt-who">{E.wbsElapsed(w.start, w.end)}%</span> : null;
+}
 function StateCell({ row }) {
   const r = ROWS[row.id];
   if (!r) return null;
   if (r.grp) return <span className="gt-who gt-set" onClick={() => E.editProject(r.p.id)}>{r.p.start && r.p.end ? "사업 기간" : "사업 기간 설정"}</span>;
-  if (r.epic) return <span className="gt-who">{r.st}</span>;
+  if (r.epic) return <span className="gt-who" style={r.plan === undefined ? undefined : late(parseInt(r.st) || 0, r.plan)}>{r.st}</span>;
   const w = wbsOf(r);
-  // 업무가 붙은 화면은 진척을 고르지 않고 업무 단계를 따라감
-  const ws = w?.code ? E.wbsScr(w) : null;
-  if (ws?.auto) return <span className="gt-who" title="붙은 업무 단계를 따라감"><span className={`scr-st s-${ws.st}`}>{ws.st}</span> {E.wbsLeafProg(w).progress}%</span>;
-  if (w?.code) return (
-    <span className="gt-who">
-      <select className={`inline scr-st ${w.scrSt ? "s-" + w.scrSt : ""}`} value={w.scrSt || ""} onChange={(e) => E.setWBS(w.id, "scrSt", e.target.value)}>
-        <option value="">-</option>
-        {E.SCR_ST.map((x) => <option key={x}>{x}</option>)}
-      </select>{" "}{E.wbsLeafProg(w).progress}%
-    </span>
-  );
+  if (w) {
+    const act = E.wbsLeafProg(w).progress;
+    const put = (el) => { const n = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0))); el.value = n; if (n !== (Number(w.progress) || 0)) E.setWBS(w.id, "progress", n); };
+    return (
+      <span className="gt-who">
+        <input key={act} type="number" min="0" max="100" step="5" className="progress" defaultValue={act} style={late(act, E.wbsElapsed(w.start, w.end))}
+          onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); }}
+          onBlur={(e) => put(e.currentTarget)} />%
+      </span>
+    );
+  }
   return <span className="gt-who">{r.x[r.K.e] ? "" : "날짜 없음 · "}{r.K.st(r.x)}</span>;
 }
 
@@ -152,16 +161,17 @@ const EndCell = ({ row }) => { const r = ROWS[row.id]; return r ? <span classNam
 // 담당·직접 만든 컬럼은 WBS 줄에서만 칸을 두 번 눌러 바로 고친다 (간트의 칸 편집기)
 const wbsEditor = (row) => (wbsOf(ROWS[row?.id]) ? "text" : null);
 const CF_W = 90;
-// 숨길 수 있는 칸: 직접 만든 컬럼 · 담당 · 시작 · 종료 · 진척 (항목·"추가" 칸은 늘 보임). 숨긴 것은 S.ui.tlHide (이 브라우저에 기억)
-const FIXED_W = { owner: 90, from: 54, to: 54, state: 130 };
-const hideable = (cols) => [...cols.map((c) => [cfKey(c.id), c.name]), ["owner", "담당"], ["from", "시작"], ["to", "종료"], ["state", "진척"]];
+// 숨길 수 있는 칸: 직접 만든 컬럼 · 담당 · 시작 · 종료 · 계획 · 실적 (항목·"추가" 칸은 늘 보임). 숨긴 것은 S.ui.tlHide (이 브라우저에 기억)
+const FIXED_W = { owner: 90, from: 54, to: 54, plan: 60, state: 90 };
+const hideable = (cols) => [...cols.map((c) => [cfKey(c.id), c.name]), ["owner", "담당"], ["from", "시작"], ["to", "종료"], ["plan", "계획"], ["state", "실적"]];
 const columnsOf = (cols, hid) => [
   { id: "text", header: "항목", flexgrow: 1, cell: NameCell },
   ...cols.map((c) => ({ id: cfKey(c.id), header: c.name, width: CF_W, editor: wbsEditor })),
   { id: "owner", header: "담당", width: 90, editor: wbsEditor, cell: ({ row }) => <Avatar name={row.owner} withName size={20} /> },
   { id: "from", header: "시작", width: 54, cell: StartCell },
   { id: "to", header: "종료", width: 54, cell: EndCell },
-  { id: "state", header: "진척", width: 130, cell: StateCell },
+  { id: "plan", header: "계획", width: 60, cell: PlanCell },
+  { id: "state", header: "실적", width: 90, cell: StateCell },
   { id: "add", header: "", width: 40, cell: AddCell },   // "+" 칸: 프로젝트·WBS 줄에만 (업무 등은 업무 관리에서 추가)
 ].filter((c) => !hid.has(c.id));
 const gridW = (cols, hid) => 300 + 40 + hideable(cols).filter(([k]) => !hid.has(k)).reduce((w, [k]) => w + (FIXED_W[k] || CF_W), 0);

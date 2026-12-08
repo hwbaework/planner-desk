@@ -312,11 +312,10 @@ function computeAlerts(pid) {
       const miss = wbsDocs(w).filter((x) => !x.doc || !["완료", "해당없음"].includes(x.doc.status));
       out.push({ level: "warn", kind: "산출물 미완료", ref: ["wbs", w.id], pid: w.projectId, days: w.end ? calDays(w.end) : 0, title: w.title, desc: miss.map((x) => `${x.name} ${x.doc ? x.doc.status : "없음"}`).join(" · ") });
     }
-    if (w.end && w.end < t && !wbsScr(w).auto && wbsLeafProg(w).progress < 100) out.push({ level: "warn", kind: "WBS 지연", ref: ["wbs", w.id], pid: w.projectId, due: w.end, dueL: "종료", days: calDays(w.end), title: w.title, desc: `종료 ${shortD(w.end)} (${dday(w.end)}) · 진척 ${wbsLeafProg(w).progress}%` });
   });
   S.tasks.filter(scope).forEach((x) => {
-    const due = isOpenTask(x) ? taskDueOf(x) : "";
-    if (due && due < t) out.push({ level: "warn", kind: "마감 지연", ref: ["task", x.id], pid: x.projectId, due, dueL: x.due ? "마감" : "WBS 종료", days: calDays(due), title: x.title, desc: `${x.due ? "마감" : "WBS 종료"} ${shortD(due)} (${dday(due)}) · ${x.status}${x.owner ? " · " + x.owner : ""}` });
+    const due = isOpenTask(x) ? x.due || "" : "";
+    if (due && due < t) out.push({ level: "warn", kind: "마감 지연", ref: ["task", x.id], pid: x.projectId, due, dueL: "마감", days: calDays(due), title: x.title, desc: `마감 ${shortD(due)} (${dday(due)}) · ${x.status}${x.owner ? " · " + x.owner : ""}` });
   });
   S.risks.filter(scope).forEach((r) => {
     if (r.status === "완료" || r.type === "결정" || r.type === "가정") return;
@@ -388,7 +387,7 @@ function missingDates(pid) {
   const sc = (x) => (pid ? x.projectId === pid : !proj(x.projectId)?.archived);
   return {
     task: S.tasks.filter((x) => sc(x) && isOpenTask(x) && !x.due),
-    wbs: S.wbs.filter((x) => sc(x) && x.code && x.code.includes(".") && !S.wbs.some((y) => y.projectId === x.projectId && y.code && y.code.startsWith(x.code + ".")) && wbsLeafProg(x).progress < 100 && (!x.start || !x.end)),
+    wbs: S.wbs.filter((x) => sc(x) && x.code && x.code.includes(".") && !S.wbs.some((y) => y.projectId === x.projectId && y.code && y.code.startsWith(x.code + ".")) && (!x.start || !x.end)),
     doc: S.docs.filter((x) => sc(x) && !["완료", "해당없음"].includes(x.status) && !x.plan),
   };
 }
@@ -521,7 +520,8 @@ function tlRows(pid) {
   const yr = S.ui.tlZoom === "year" ? (({ r0, r1 }) => [r0, r1])(tlYearSpan(tlPids())) : null;
   const out = [];
   const projects = Array.isArray(pid) ? pid.map(proj).filter(Boolean) : pid ? [proj(pid)] : activeProjects();
-  const keep = (k, K) => (x) => !(k === "doc" && x.status === "해당없음") && (!hide || !K.done(x)) && (!q || K.title(x).toLowerCase().includes(q))
+  // "완료 빼고 보기"는 업무·산출물·이슈만. WBS 줄은 계획이라 끝나도 늘 보임
+  const keep = (k, K) => (x) => !(k === "doc" && x.status === "해당없음") && (!hide || k === "wbs" || !K.done(x)) && (!q || K.title(x).toLowerCase().includes(q))
     && (S.ui.tlMissing || x[K.e] || (K.s && x[K.s])) && (!yr || (() => { const a = (K.s && x[K.s]) || x[K.e], b = x[K.e] || a; return !a || (b >= yr[0] && a <= yr[1]); })());
   projects.forEach((p) => {
     const rows = [];
@@ -541,7 +541,7 @@ function tlRows(pid) {
           const ch = T.kids[w.code] || [], r = T.roll.get(w.id);
           if (ch.length) {
             const fk = `w:${p.id}:${w.code}`;
-            rows.push({ epic: true, kind: "wbs", title: `${w.code} ${w.title}`, color: lv === 0 ? "#2f5d8a" : lv === 1 ? "#3a97b0" : "#4688ec", s: r.start, e: r.end, st: `${r.progress}%`, pid: p.id, fk, folded: !!fold[fk], lvl: lv, wid: w.id });
+            rows.push({ epic: true, kind: "wbs", title: `${w.code} ${w.title}`, color: lv === 0 ? "#2f5d8a" : lv === 1 ? "#3a97b0" : "#4688ec", s: r.start, e: r.end, st: `${r.progress}%`, plan: r.elapsed, pid: p.id, fk, folded: !!fold[fk], lvl: lv, wid: w.id });
             if (!fold[fk]) { ch.forEach((c) => walk(c, lv + 1)); tkRows(w, lv + 1); }
           } else {
             rows.push({ kind: k, x: w, K, indent: lv + 1 });
@@ -996,32 +996,16 @@ function rowClick(e, open) {
 // ── WBS 번호 트리 (메뉴별 WBS): code "1.2.1" → 상위 "1.2". 상위 항목의 기간·진척은 하위에서 자동 계산 ──
 const wbsCodeKey = (c) => String(c || "").split(".").map((n) => String(Number(n) || 0).padStart(4, "0")).join(".");
 const wbsParentCode = (c) => String(c || "").split(".").slice(0, -1).join(".");
-// 화면(WBS) 진척: 단위테스트 Pass 건수 ÷ 배치된 기능 건수 (불가 기능 제외). 메뉴별 WBS는 직접 넣지 않음 (기능이 없으면 0). 예전 수행 단계 작업만 직접 넣은 값
-// 화면(WBS) 진척 = 화면 상태: 기획 25 · 개발 50 · 테스트 75 · 완료 100 (예전 수행 단계 작업만 직접 넣은 값)
-const SCR_ST = ["기획", "개발", "테스트", "완료"];
-const SCR_PCT = { 기획: 25, 개발: 50, 테스트: 75, 완료: 100 };
 // WBS 줄에 붙은 업무 = 업무의 관련 WBS(wbsId). 같은 일을 WBS 와 업무에 따로 적지 않게, 진척·지연은 이 업무를 따라간다
 function wbsLinked(w) { return S.tasks.filter((t) => t.projectId === w.projectId && t.wbsId === w.id); }
-// 업무 단계 → 화면 진척 이름: 완료 → 완료, 개발 다음 단계 → 테스트, 개발 → 개발, 그 앞 → 기획
-const taskScr = (t) => (t.status === "완료" ? "완료" : flowIdx(t.stage) > flowIdx("개발") ? "테스트" : t.stage === "개발" ? "개발" : "기획");
-// WBS 진척 이름: 붙은 업무(결함 제외)가 있으면 그중 가장 덜 된 것 (auto), 없으면 직접 고른 값
-function wbsScr(w) {
-  const tk = wbsLinked(w).filter((t) => !t.bug);
-  if (!tk.length) return { st: w.scrSt || "", auto: false, n: 0 };
-  return { st: tk.map(taskScr).sort((a, b) => SCR_ST.indexOf(a) - SCR_ST.indexOf(b))[0], auto: true, n: tk.length };
+// WBS = 기간·담당 + 완성률. 기간 지남(%) = 오늘이 기간의 어디쯤인지: 시작 전 0, 종료일이 지나면 100 (계산만)
+function wbsElapsed(start, end) {
+  if (!start || !end) return 0;
+  const t = today(); if (t < start) return 0; if (t > end) return 100;
+  return Math.round(((calDays(start, t) + 1) / (calDays(start, end) + 1)) * 100);
 }
-function wbsLeafProg(w) {
-  if (!w.code) return { progress: Number(w.progress) || 0, n: 0, auto: false };
-  const s = wbsScr(w);
-  return { progress: SCR_PCT[s.st] || 0, n: s.n, auto: s.auto };
-}
-// 업무에 마감이 없으면 붙은 WBS 의 종료일을 마감으로 봄 (지연은 업무 한 곳에서만 잡힘)
-function taskDueOf(t) {
-  if (t.due) return t.due;
-  if (t.bug) return "";
-  const w = t.wbsId && S.wbs.find((x) => x.id === t.wbsId);
-  return (w && w.code && w.end) || "";
-}
+// 완성률(%) = 직접 적는 값(w.progress). 상위는 하위 완성률을 기간(일수)으로 가중 평균
+function wbsLeafProg(w) { return { progress: Math.max(0, Math.min(100, Number(w.progress) || 0)), n: 0, auto: false }; }
 function wbsTree(pid) {
   const coded = S.wbs.filter((w) => w.projectId === pid && w.code).sort((a, b) => wbsCodeKey(a.code).localeCompare(wbsCodeKey(b.code)));
   const kids = {};
@@ -1031,12 +1015,16 @@ function wbsTree(pid) {
     if (roll.has(w.id)) return roll.get(w.id);
     const ch = kids[w.code] || [];
     let r;
-    if (!ch.length) { const lp = wbsLeafProg(w); r = { start: w.start || "", end: w.end || "", progress: lp.progress, n: lp.n, auto: lp.auto, leaf: true }; }
+    if (!ch.length) { const lp = wbsLeafProg(w); r = { start: w.start || "", end: w.end || "", progress: lp.progress, n: lp.n, auto: lp.auto, leaf: true }; r.elapsed = wbsElapsed(r.start, r.end); }
     else {
-      const cs = ch.map(calc), ds = cs.flatMap((c) => [c.start, c.end]).filter(Boolean).sort(), byN = cs.some((c) => c.n > 0);
+      const cs = ch.map(calc), ds = cs.flatMap((c) => [c.start, c.end]).filter(Boolean).sort();
+      // 상위 기간: 직접 적은 기간이 있으면 그것(하위는 그 기간을 따라감, Wbs.jsx 저장 때 wbsCascade), 없으면 하위 기간을 합친 것
+      r = { start: w.start || ds[0] || "", end: w.end || ds[ds.length - 1] || "", n: 0, auto: false, leaf: false };
       let wt = 0, sum = 0;
-      cs.forEach((c) => { const d = byN ? c.n : c.start && c.end ? calDays(c.start, c.end) + 1 : 1; wt += d; sum += d * c.progress; });
-      r = { start: ds[0] || w.start || "", end: ds[ds.length - 1] || w.end || "", progress: wt ? Math.round(sum / wt) : 0, n: cs.reduce((a, c) => a + (c.n || 0), 0), auto: cs.some((c) => c.auto), leaf: false };
+      let pl = 0;
+      cs.forEach((c) => { const d = c.start && c.end ? calDays(c.start, c.end) + 1 : 1; wt += d; sum += d * c.progress; pl += d * c.elapsed; });
+      // 상위 실적·계획 = 하위를 기간(일수)으로 가중 평균 (엑셀 WBS 의 실적 EV / 계획 PV 와 같은 방식)
+      r.progress = wt ? Math.round(sum / wt) : 0; r.elapsed = wt ? Math.round(pl / wt) : 0;
     }
     roll.set(w.id, r); return r;
   };
@@ -1312,7 +1300,7 @@ function buildReport(pids, wk) {
     const plan = calUniq(calItems(addDays(pFrom, 1), nx, pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 1 }).filter((i) => !i.done));
     const wbsRun = S.wbs.filter((w) => w.projectId === pid && wbsLeafProg(w).progress < 100 && w.start && w.end && w.start <= nx && w.end > t);
     plan.forEach((i) => C.push(`  - ${i.date <= t ? "(이번 주) " : ""}${shortD(i.date)} ${CAL_TAG[i.kind] ? "[" + CAL_TAG[i.kind] + "] " : "[" + (i.sub || "일정") + "] "}${i.title}`));
-    wbsRun.filter((w) => !plan.some((i) => i.kind === "wbs" && i.title.endsWith(w.title))).forEach((w) => C.push(`  - [WBS 진행] ${w.title} ${wbsLeafProg(w).progress}% (~${shortD(w.end)})`));
+    wbsRun.filter((w) => !plan.some((i) => i.kind === "wbs" && i.title.endsWith(w.title))).forEach((w) => C.push(`  - [WBS 진행] ${w.title} 완성 ${wbsLeafProg(w).progress}% · 기간 ${wbsElapsed(w.start, w.end)}% 지남 (~${shortD(w.end)})`));
     if (!A.length && !B.length && !C.length) return "";
     L.push(`■ ${p.name}${ph ? ` (현재 ${ph} ${phase(ph).name})` : ""}`);
     if (A.length) L.push(`1. 금주 실적`, ...A);
@@ -1586,11 +1574,9 @@ const _G = {
   rowClick: { get: () => rowClick },
   wbsCodeKey: { get: () => wbsCodeKey },
   wbsParentCode: { get: () => wbsParentCode },
-  SCR_ST: { get: () => SCR_ST },
-  SCR_PCT: { get: () => SCR_PCT },
   wbsLeafProg: { get: () => wbsLeafProg },
+  wbsElapsed: { get: () => wbsElapsed },
   wbsLinked: { get: () => wbsLinked },
-  wbsScr: { get: () => wbsScr },
   wbsTree: { get: () => wbsTree },
   wbsSelectOpts: { get: () => wbsSelectOpts },
   wbsSiblings: { get: () => wbsSiblings },
@@ -1641,4 +1627,4 @@ const _G = {
 };
 for (const k in _G) Object.defineProperty(window, k, { ..._G[k], configurable: true });
 
-export { setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, EMBEDDED_DATA, STORE_KEY, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, TASK_CLS, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, EPIC_COLORS, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, phaseColor, load, lastJson, undoStack, lastPushAt, lastCount, suppressUndo, snapshot, writeLocal, undo, persist, commit, saveFile, toggleSide, updateSaveDir, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goWork, goHome, persistUI, weekSummary, missingDates, QUICK, quickCreate, quickOpen, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlPids, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, calProjSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, editEvent, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, logTask, setTask, editTask, ICO_EDIT, ICO_DEL, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, me, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, SCR_ST, SCR_PCT, wbsLeafProg, wbsLinked, wbsScr, taskDueOf, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, normDate, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, findDate, noteActions, noteSuggestions, noteSections, noteToTasks, delNote, editProject, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, openModal, modalSnap, tryCloseModal, closeModal, closeModalInner, lastTick, tick, reidPending, boot, setStage, mergeHandoffs };
+export { setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, EMBEDDED_DATA, STORE_KEY, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, TASK_CLS, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, EPIC_COLORS, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, phaseColor, load, lastJson, undoStack, lastPushAt, lastCount, suppressUndo, snapshot, writeLocal, undo, persist, commit, saveFile, toggleSide, updateSaveDir, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goWork, goHome, persistUI, weekSummary, missingDates, QUICK, quickCreate, quickOpen, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlPids, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, calProjSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, editEvent, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, logTask, setTask, editTask, ICO_EDIT, ICO_DEL, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, me, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, normDate, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, findDate, noteActions, noteSuggestions, noteSections, noteToTasks, delNote, editProject, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, openModal, modalSnap, tryCloseModal, closeModal, closeModalInner, lastTick, tick, reidPending, boot, setStage, mergeHandoffs };

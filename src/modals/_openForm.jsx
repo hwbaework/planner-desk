@@ -111,7 +111,8 @@ export function OpenForm({ title, fields, obj, onSave, extraBtns = [], extra = n
             </div>
             {extra ? <div className="form-below">{extra}</div> : null}
           </>
-        : <><div className="form" id="fForm" ref={formRef}>{fields.map(cell)}</div>{extra}</>}
+        // grow 칸(예: WBS 메모)은 칸 묶음 아래에서 창 끝까지 채움
+        : <><div className="form" id="fForm" ref={formRef}>{fields.filter((f) => !f.grow).map(cell)}</div>{extra}{fields.filter((f) => f.grow).map((f, i) => <div key={"g" + i} className="form-grow">{cell(f, i)}</div>)}</>}
     </Modal>
   );
 }

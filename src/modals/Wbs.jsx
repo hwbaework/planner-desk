@@ -41,6 +41,9 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
   const [init] = useState(() => {
     if (id) return null;
     const w = { phase: phaseId ?? "", progress: 0, projectId: pid || (S.ui.pid !== "all" ? S.ui.pid : E.activeProjects()[0]?.id) };
+    // 하위 추가: 상위 기간을 그대로 (나중에 상위 기간을 바꾸면 같이 따라감)
+    const up = parentCode && S.wbs.find((x) => x.projectId === w.projectId && x.code === parentCode);
+    if (up) { const r = E.wbsTree(w.projectId).roll.get(up.id) || {}; w.start = r.start || ""; w.end = r.end || ""; }
     const tmp = { id: "__new", projectId: w.projectId, code: E.wbsNextChild(w.projectId, parentCode || "") };
     S.wbs.push(tmp); const roWid = E.wbsIdMap(w.projectId)[tmp.id] || ""; S.wbs.pop();
     return { w, roCode: tmp.code, roWid };
@@ -54,23 +57,24 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
   const fields = [
     ...(roCode ? [{ k: "_code", l: "WBS 번호", t: "ro", v: roCode }, { k: "_wid", l: "ID", t: "ro", v: roWid }] : []),
     { k: "title", l: "작업 (메뉴·화면·업무)", t: "text", full: true, req: true },
-    { k: "owner", l: "담당", t: "text", full: !(menuWbs && id), v: id ? undefined : E.myName() },
-    ...(menuWbs && id ? [{ k: "_prog", l: "진척", t: "ro", v: `${(E.wbsTree(w.projectId).roll.get(w.id) || {}).progress || 0}%` }] : []),
+    { k: "owner", l: "담당", t: "text", v: id ? undefined : E.myName() },
+    // 계획 = 오늘 기준 기간이 얼마나 지났나(계산), 실적 = 완성률(직접, 하위가 있으면 하위 평균)
+    ...(id ? [{ k: "_plan", l: "계획", t: "ro", v: `${(E.wbsTree(w.projectId).roll.get(w.id) || {}).elapsed ?? E.wbsElapsed(w.start, w.end)}%` }] : []),
+    ...(hasKids ? [{ k: "_act", l: "실적", t: "ro", v: `${(E.wbsTree(w.projectId).roll.get(w.id) || {}).progress || 0}%` }] : [{ k: "progress", l: "실적(%)", t: "number" }]),
     ...(menuWbs ? [] : [{ k: "phase", l: "수행 단계", t: "select", opts: [["", "일반 업무 / 미분류"], ...E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`])] },
       { k: "note", l: "비고 (차년도 등)", t: "text" }]),
     { k: ["start", "end"], l: "기간", t: "period" },
     ...(menuWbs && cols.length ? [{ k: "_cfsec", l: "", t: "sec" }] : []),
     ...(menuWbs ? cols.map((c) => ({ k: "cf." + c.id, l: c.name, t: "text", v: (w.cf || {})[c.id] || "" })) : []),
-    ...(menuWbs || hasKids ? [] : [{ k: "progress", l: "진척률(%)", t: "number" }]),
     ...(menuWbs ? [] : [{ k: "docIds", l: "이 작업의 산출물", t: "multi", opts: S.docs.filter((d) => d.projectId === w.projectId).map((d) => [d.id, `${d.phase || ""} ${d.name} (${d.status})`]) },
       { k: "newDoc", l: "산출물 새로 만들어 연결", t: "text" }]),
     // 기획·개발 언제부터 같은 건 따로 칸을 만들지 않고 메모에 적는다 (늘 펴져 있음)
-    { k: "memo", l: "메모", t: "textarea", full: true, cls: "wbs-memo" },
+    { k: "memo", l: "메모", t: "textarea", full: true, grow: true },
   ];
   const obj = Object.assign({}, w, { docIds: E.wbsDocs(w).filter((x) => x.doc).map((x) => x.doc.id), newDoc: "" });
 
   const onSave = (v) => {
-    if (v.progress !== undefined) v.progress = Math.max(0, Math.min(100, Number(v.progress) || 0));
+    if (v.progress !== undefined) v.progress = Math.max(0, Math.min(100, Math.round(Number(v.progress) || 0)));
     // 컬럼 값은 cf로 모음
     Object.keys(v).filter((k) => k.startsWith("cf.")).forEach((k) => { v.cf = Object.assign({}, w.cf, v.cf, { [k.slice(3)]: v[k] }); delete v[k]; });
     // WBS 번호는 자동: 수정은 그대로, 새로 만들면 맨 뒤 (하위 추가면 그 아래 맨 뒤)
@@ -94,9 +98,11 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
     }
     let casc = 0;
     if (id) {
-      const ov = { owner: w.owner || "", cf: Object.assign({}, w.cf) };
+      const ov = { owner: w.owner || "", start: w.start || "", end: w.end || "", cf: Object.assign({}, w.cf) };
       Object.assign(w, v);
       casc += E.wbsCascade(w, "owner", ov.owner, w.owner || "");
+      // 상위 기간을 바꾸면 날짜가 비었거나 상위와 같던 하위도 같이 (전체 기간에 맞춤)
+      casc += E.wbsCascade(w, "start", ov.start, w.start || "") + E.wbsCascade(w, "end", ov.end, w.end || "");
       E.wbsCols(w.projectId).forEach((c) => (casc += E.wbsCascade(w, "cf." + c.id, ov.cf[c.id] || "", (w.cf || {})[c.id] || "")));
     } else S.wbs.push(Object.assign({ id: E.uid("w"), projectId: w.projectId }, v));
     if (casc) setTimeout(() => E.toast(`하위 ${casc}개도 같이 바꿨어`, true), 0);

@@ -128,27 +128,25 @@ function TodayCard({ pid, alerts }) {
   );
 }
 
-// 프로젝트 한 곳의 현황: 상태 개요 · 메뉴별 화면 (날짜 없는 항목은 아래에서)
+// 프로젝트 한 곳의 현황: 상태 개요 · 메뉴별 기간(얼마나 지났나) (날짜 없는 항목은 아래에서)
 function ProjDash({ pid }) {
   const { S } = useStore();
   const T = E.wbsTree(pid), isGrp = (w) => (T.kids[w.code] || []).length || T.level(w) === 1;
   const leafOf = (w) => (isGrp(w) ? (T.kids[w.code] || []).flatMap(leafOf) : [w]);
-  const all = T.roots.flatMap(leafOf), avg = (l) => (l.length ? Math.round(l.reduce((a, w) => a + E.wbsLeafProg(w).progress, 0) / l.length) : 0);
-  const cnt = (l, f) => { const n = l.filter(f).length; return <span className={n === l.length && l.length ? "ok-t" : ""}>{n}/{l.length}</span>; };
   return (
     <>
       <div className="card"><div className="card-h"><h3>상태 개요</h3></div><div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview3 pid={pid} /></Suspense></div></div>
       <div className="card mt-[14px]">
-        <div className="card-h"><h3>메뉴별 진척</h3><div className="actions"><button className="btn sm" onClick={() => selTab("timeline")}>타임라인</button></div></div>
-        {" "}<div className="tbl-wrap"><table className="t"><thead><tr><th className="w-[1%]">ID</th><th>메뉴</th><th className="w-[30%]">진척</th></tr></thead><tbody>
+        <div className="card-h"><h3>메뉴별 기간</h3><div className="actions"><button className="btn sm" onClick={() => selTab("timeline")}>타임라인</button></div></div>
+        {" "}<div className="tbl-wrap"><table className="t"><thead><tr><th className="w-[1%]">ID</th><th>메뉴</th><th className="nowrap w-[1%]">기간</th><th className="w-[30%]">지남</th></tr></thead><tbody>
           {T.roots.length ? T.roots.map((w) => {
-            const l = leafOf(w), pc = avg(l);
-            const late = l.filter((x) => x.end && x.end < E.today() && E.wbsLeafProg(x).progress < 100).length;
+            const l = leafOf(w), r = T.roll.get(w.id) || {}, pc = r.progress || 0;
             return (
-              <tr key={w.id}><td className="mono small nowrap">{w.wid || ""}</td><td><b>{w.title}</b> <span className="small muted">{l.length}</span>{late ? <>{" "}<span className="badge b-red">지연 {late}</span></> : null}{" "}</td>
+              <tr key={w.id}><td className="mono small nowrap">{w.wid || ""}</td><td><b>{w.title}</b> <span className="small muted">{l.length}</span></td>
+                <td className="small nowrap">{r.start && r.end ? `${E.shortD(r.start)} ~ ${E.shortD(r.end)}` : <span className="muted">-</span>}</td>
                 <td><div className="flex items-center gap-2"><span className="ov-bar"><i style={{ width: `${pc}%` }}></i></span><span className="small w-[36px] text-right">{pc}%</span></div></td></tr>
             );
-          }) : <tr><td colSpan={3} className="empty">메뉴별 WBS가 아직 없어</td></tr>}
+          }) : <tr><td colSpan={4} className="empty">메뉴별 WBS가 아직 없어</td></tr>}
         </tbody></table></div>
       </div>
     </>

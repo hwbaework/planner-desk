@@ -27,7 +27,7 @@ export default function WeekGantt({ from, pids }) {
     rows.set(k, { kind, title, a, b, done, late: !done && e0 < t, click: `${kind === "wbs" ? "editWBS" : "editTask"}('${x.id}')` });
   };
   E.S.tasks.filter(inP).forEach((x) => span("task", x, x.start, x.due, x.title, x.status === "완료"));
-  E.S.wbs.filter(inP).forEach((x) => span("wbs", x, x.start, x.end, x.title, E.wbsLeafProg(x).progress >= 100));
+  E.S.wbs.filter(inP).forEach((x) => span("wbs", x, x.start, x.end, x.title, !!x.end && x.end < E.today()));
   const list = [...rows.values()].sort((x, y) => x.a.localeCompare(y.a) || x.b.localeCompare(y.b));
   if (!list.length) return null;
   const col = (d) => days.indexOf(d) + 2;
