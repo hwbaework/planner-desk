@@ -119,6 +119,9 @@ function StateCell({ row }) {
   if (r.grp) return <span className="gt-who gt-set" onClick={() => E.editProject(r.p.id)}>{r.p.start && r.p.end ? "사업 기간" : "사업 기간 설정"}</span>;
   if (r.epic) return <span className="gt-who">{r.st}</span>;
   const w = wbsOf(r);
+  // 업무가 붙은 화면은 진척을 고르지 않고 업무 단계를 따라감
+  const ws = w?.code ? E.wbsScr(w) : null;
+  if (ws?.auto) return <span className="gt-who" title="붙은 업무 단계를 따라감"><span className={`scr-st s-${ws.st}`}>{ws.st}</span> {E.wbsLeafProg(w).progress}%</span>;
   if (w?.code) return (
     <span className="gt-who">
       <select className={`inline scr-st ${w.scrSt ? "s-" + w.scrSt : ""}`} value={w.scrSt || ""} onChange={(e) => E.setWBS(w.id, "scrSt", e.target.value)}>

@@ -347,10 +347,11 @@ function computeAlerts(pid) {
       const miss = wbsDocs(w).filter((x) => !x.doc || !["완료", "해당없음"].includes(x.doc.status));
       out.push({ level: "warn", kind: "산출물 미완료", ref: ["wbs", w.id], pid: w.projectId, days: w.end ? calDays(w.end) : 0, title: w.title, desc: miss.map((x) => `${x.name} ${x.doc ? x.doc.status : "없음"}`).join(" · ") });
     }
-    if (w.end && w.end < t && wbsLeafProg(w).progress < 100) out.push({ level: "warn", kind: "WBS 지연", ref: ["wbs", w.id], pid: w.projectId, due: w.end, dueL: "종료", days: calDays(w.end), title: w.title, desc: `종료 ${shortD(w.end)} (${dday(w.end)}) · 진척 ${wbsLeafProg(w).progress}%` });
+    if (w.end && w.end < t && !wbsScr(w).auto && wbsLeafProg(w).progress < 100) out.push({ level: "warn", kind: "WBS 지연", ref: ["wbs", w.id], pid: w.projectId, due: w.end, dueL: "종료", days: calDays(w.end), title: w.title, desc: `종료 ${shortD(w.end)} (${dday(w.end)}) · 진척 ${wbsLeafProg(w).progress}%` });
   });
   S.tasks.filter(scope).forEach((x) => {
-    if (isOpenTask(x) && x.due && x.due < t) out.push({ level: "warn", kind: "마감 지연", ref: ["task", x.id], pid: x.projectId, due: x.due, dueL: "마감", days: calDays(x.due), title: x.title, desc: `마감 ${shortD(x.due)} (${dday(x.due)}) · ${x.status}${x.owner ? " · " + x.owner : ""}` });
+    const due = isOpenTask(x) ? taskDueOf(x) : "";
+    if (due && due < t) out.push({ level: "warn", kind: "마감 지연", ref: ["task", x.id], pid: x.projectId, due, dueL: x.due ? "마감" : "WBS 종료", days: calDays(due), title: x.title, desc: `${x.due ? "마감" : "WBS 종료"} ${shortD(due)} (${dday(due)}) · ${x.status}${x.owner ? " · " + x.owner : ""}` });
   });
   S.datas.filter(scope).forEach((x) => {
     if (["합의", "수신 중"].includes(x.status) && x.dueDate && x.dueDate < t && !(x.lastReceivedAt && x.lastReceivedAt >= x.dueDate))
@@ -514,7 +515,7 @@ function gSearchItems(q) {
 // 막대 = 시작~종료. 날짜 없는 항목은 그 자리에서 바로 날짜를 입력한다.
 const TL_KIND = {
   wbs: { l: "WBS", list: () => S.wbs, title: (x) => (x.code ? x.code + " " : "") + x.title, s: "start", e: "end", who: (x) => x.owner, st: (x) => `${wbsLeafProg(x).progress}%`, done: (x) => wbsLeafProg(x).progress >= 100, open: (x) => `editWBS('${x.id}')` },
-  task: { l: "업무", list: () => S.tasks, title: (x) => x.title, s: "start", e: "due", who: (x) => x.owner, st: (x) => x.status, done: (x) => !isOpenTask(x), open: (x) => `editTask('${x.id}')`, icon: (x) => (x.bug ? "bug" : "task") },
+  task: { l: "업무", list: () => S.tasks, title: (x) => x.title, s: "start", e: "due", who: (x) => x.owner, st: (x) => (x.status === "완료" ? "완료(제출)" : (x.stage ? (x.stage === "협의" ? "협의(회의)" : x.stage) : "일반 업무") + (x.status === "대기" ? " · 대기" : "")), done: (x) => !isOpenTask(x), open: (x) => `editTask('${x.id}')`, icon: (x) => (x.bug ? "bug" : "task") },
   data: { l: "데이터 협의", list: () => S.datas, title: (x) => `${x.org ? x.org + " · " : ""}${x.name}`, s: "requestedAt", e: "dueDate", who: (x) => x.contact, st: (x) => x.status, done: (x) => x.status === "수신 완료", open: (x) => `openData('${x.id}')` },
   doc: { l: "산출물 계획", list: () => S.docs, title: (x) => x.name, s: null, e: "plan", who: (x) => x.owner, st: (x) => x.status, done: (x) => ["완료", "해당없음"].includes(x.status), open: (x) => `editDoc('${x.id}')` },
 };
@@ -580,6 +581,7 @@ function tlRows(pid) {
   projects.forEach((p) => {
     const rows = [];
     // WBS 작업에 연결된 산출물은 그 작업 아래에 보여주고, 따로 '산출물 계획'에는 연결 안 된 것만
+    const nestTk = kinds.wbs && kinds.task, underW = new Set(), tkRows = (w, ind) => { if (!nestTk) return; wbsLinked(w).filter((x) => !underW.has(x.id)).filter(keep("task", TL_KIND.task)).forEach((x) => { underW.add(x.id); rows.push({ kind: "task", x, K: TL_KIND.task, indent: ind }); }); };
     const nest = kinds.wbs && kinds.doc, linked = new Set(nest ? S.wbs.filter((w) => w.projectId === p.id).flatMap((w) => wbsDocs(w).map((o) => o.doc?.id).filter(Boolean)) : []);
     Object.entries(TL_KIND).forEach(([k, K]) => {
       if (!kinds[k]) return;
@@ -595,9 +597,10 @@ function tlRows(pid) {
           if (ch.length) {
             const fk = `w:${p.id}:${w.code}`;
             rows.push({ epic: true, kind: "wbs", title: `${w.code} ${w.title}`, color: lv === 0 ? "#2f5d8a" : lv === 1 ? "#3a97b0" : "#4688ec", s: r.start, e: r.end, st: `${r.progress}%`, pid: p.id, fk, folded: !!fold[fk], lvl: lv, wid: w.id });
-            if (!fold[fk]) ch.forEach((c) => walk(c, lv + 1));
+            if (!fold[fk]) { ch.forEach((c) => walk(c, lv + 1)); tkRows(w, lv + 1); }
           } else {
             rows.push({ kind: k, x: w, K, indent: lv + 1 });
+            tkRows(w, lv + 2);
             if (nest) wbsDocs(w).map((o) => o.doc).filter(Boolean).filter(keep("doc", TL_KIND.doc)).forEach((dc) => rows.push({ kind: "doc", x: dc, K: TL_KIND.doc, indent: lv + 2 }));
           }
         };
@@ -615,7 +618,7 @@ function tlRows(pid) {
             if (nest) wbsDocs(x).map((o) => o.doc).filter(Boolean).filter(keep("doc", TL_KIND.doc)).forEach((dc) => rows.push({ kind: "doc", x: dc, K: TL_KIND.doc, indent: 2 }));
           });
         });
-      } else items.sort((a, b) => (a[K.e] || "9").localeCompare(b[K.e] || "9")).forEach((x) => rows.push({ kind: k, x, K }));
+      } else items.filter((x) => !(k === "task" && underW.has(x.id))).sort((a, b) => (a[K.e] || "9").localeCompare(b[K.e] || "9")).forEach((x) => rows.push({ kind: k, x, K }));
     });
     const fk = `p:${p.id}`;
     if (rows.length || pid) out.push({ grp: true, p, n: rows.filter((r) => !r.epic).length, fk, folded: !!fold[fk] }, ...(fold[fk] ? [] : rows));
@@ -1130,9 +1133,30 @@ const funcTC = (f) => S.tcs.find((c) => c.funcId === f.id);
 // 화면(WBS) 진척 = 화면 상태: 기획 25 · 개발 50 · 테스트 75 · 완료 100 (예전 수행 단계 작업만 직접 넣은 값)
 const SCR_ST = ["기획", "개발", "테스트", "완료"];
 const SCR_PCT = { 기획: 25, 개발: 50, 테스트: 75, 완료: 100 };
+// WBS 줄에 붙은 업무 = 업무의 관련 WBS(wbsId) 이거나 같은 화면(screenIds). 같은 일을 WBS 와 업무에 따로 적지 않게, 진척·지연은 이 업무를 따라간다
+function wbsLinked(w) {
+  const sc = w.code ? w.screenIds || [] : [];
+  return S.tasks.filter((t) => t.projectId === w.projectId && (t.wbsId === w.id || (sc.length && (t.screenIds || []).some((y) => sc.includes(y)))));
+}
+// 업무 단계 → 화면 진척 이름: 완료 → 완료, 개발 다음 단계 → 테스트, 개발 → 개발, 그 앞 → 기획
+const taskScr = (t) => (t.status === "완료" ? "완료" : flowIdx(t.stage) > flowIdx("개발") ? "테스트" : t.stage === "개발" ? "개발" : "기획");
+// WBS 진척 이름: 붙은 업무(결함 제외)가 있으면 그중 가장 덜 된 것 (auto), 없으면 직접 고른 값
+function wbsScr(w) {
+  const tk = wbsLinked(w).filter((t) => !t.bug);
+  if (!tk.length) return { st: w.scrSt || "", auto: false, n: 0 };
+  return { st: tk.map(taskScr).sort((a, b) => SCR_ST.indexOf(a) - SCR_ST.indexOf(b))[0], auto: true, n: tk.length };
+}
 function wbsLeafProg(w) {
   if (!w.code) return { progress: Number(w.progress) || 0, n: 0, auto: false };
-  return { progress: SCR_PCT[w.scrSt] || 0, n: 0, auto: true };
+  const s = wbsScr(w);
+  return { progress: SCR_PCT[s.st] || 0, n: s.n, auto: s.auto };
+}
+// 업무에 마감이 없으면 붙은 WBS 의 종료일을 마감으로 봄 (지연은 업무 한 곳에서만 잡힘)
+function taskDueOf(t) {
+  if (t.due) return t.due;
+  if (t.bug) return "";
+  const sc = t.screenIds || [];
+  return S.wbs.filter((w) => w.projectId === t.projectId && w.code && w.end && (t.wbsId === w.id || (w.screenIds || []).some((y) => sc.includes(y)))).map((w) => w.end).sort()[0] || "";
 }
 function wbsTree(pid) {
   const coded = S.wbs.filter((w) => w.projectId === pid && w.code).sort((a, b) => wbsCodeKey(a.code).localeCompare(wbsCodeKey(b.code)));
@@ -1790,6 +1814,8 @@ const _G = {
   SCR_ST: { get: () => SCR_ST },
   SCR_PCT: { get: () => SCR_PCT },
   wbsLeafProg: { get: () => wbsLeafProg },
+  wbsLinked: { get: () => wbsLinked },
+  wbsScr: { get: () => wbsScr },
   wbsTree: { get: () => wbsTree },
   wbsSelectOpts: { get: () => wbsSelectOpts },
   wbsSiblings: { get: () => wbsSiblings },
@@ -1847,4 +1873,4 @@ const _G = {
 };
 for (const k in _G) Object.defineProperty(window, k, { ..._G[k], configurable: true });
 
-export { setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, EMBEDDED_DATA, STORE_KEY, ACT_DOCS, PHASES, SCREEN_ST, SCREEN_ROW, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, TASK_CLS, EVENT_TYPES, DATA_ST, DATA_CLS, DATA_METHOD, DATA_CYCLE, DATA_LOG, REQ_ST, RISK_ST, RISK_LV, devImpactBadge, TC_RES, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, EPIC_COLORS, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, openPath, ICO_LINK, ICO_FOLDER, download, phase, phaseColor, load, lastJson, undoStack, lastPushAt, lastCount, suppressUndo, snapshot, writeLocal, undo, syncFuncTCs, persist, commit, saveFile, toggleSide, updateSaveDir, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goWork, goHome, persistUI, weekSummary, missingDates, QUICK, quickCreate, quickOpen, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlPids, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, calProjSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, editEvent, setData, dataFields, editData, openData, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, dataOfTask, flowNext, reqToDev, workAddIssue, dataToPlan, dataWait, workItems, flowMove, flowDropBefore, boardSort, markDone, logTask, setTask, editTask, ICO_EDIT, ICO_DEL, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncScreens, syncCodes, me, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskToTask, riskTaskDone, reqTrace, reqTasks, reqScreens, setReq, editReq, exportReqCsv, rowClick, dblEdit, setScreen, editScreen, wbsCodeKey, wbsParentCode, funcTC, SCR_ST, SCR_PCT, wbsLeafProg, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, normDate, tcStats, nextTCCode, tcResultChanged, editTC, tcDefect, tcDefectSend, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, findDate, noteActions, noteSuggestions, noteSections, noteToTasks, delNote, editProject, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, setMemo, openModal, modalSnap, tryCloseModal, closeModal, closeModalInner, lastTick, tick, reidPending, boot, setStage, mergeHandoffs };
+export { setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, EMBEDDED_DATA, STORE_KEY, ACT_DOCS, PHASES, SCREEN_ST, SCREEN_ROW, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, TASK_CLS, EVENT_TYPES, DATA_ST, DATA_CLS, DATA_METHOD, DATA_CYCLE, DATA_LOG, REQ_ST, RISK_ST, RISK_LV, devImpactBadge, TC_RES, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, EPIC_COLORS, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, openPath, ICO_LINK, ICO_FOLDER, download, phase, phaseColor, load, lastJson, undoStack, lastPushAt, lastCount, suppressUndo, snapshot, writeLocal, undo, syncFuncTCs, persist, commit, saveFile, toggleSide, updateSaveDir, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goWork, goHome, persistUI, weekSummary, missingDates, QUICK, quickCreate, quickOpen, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlPids, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, calProjSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, editEvent, setData, dataFields, editData, openData, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, dataOfTask, flowNext, reqToDev, workAddIssue, dataToPlan, dataWait, workItems, flowMove, flowDropBefore, boardSort, markDone, logTask, setTask, editTask, ICO_EDIT, ICO_DEL, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncScreens, syncCodes, me, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskToTask, riskTaskDone, reqTrace, reqTasks, reqScreens, setReq, editReq, exportReqCsv, rowClick, dblEdit, setScreen, editScreen, wbsCodeKey, wbsParentCode, funcTC, SCR_ST, SCR_PCT, wbsLeafProg, wbsLinked, wbsScr, taskDueOf, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, normDate, tcStats, nextTCCode, tcResultChanged, editTC, tcDefect, tcDefectSend, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, findDate, noteActions, noteSuggestions, noteSections, noteToTasks, delNote, editProject, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, setMemo, openModal, modalSnap, tryCloseModal, closeModal, closeModalInner, lastTick, tick, reidPending, boot, setStage, mergeHandoffs };

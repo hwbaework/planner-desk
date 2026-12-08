@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
@@ -30,7 +30,7 @@ export function useForm(fields, obj) {
   // 조건 칸: 기준 칸 값이 맞을 때만 보임 (기준 칸이 없으면 보임)
   const test = (k, want) => { if (!(k in vals)) return true; return want.startsWith("!") ? vals[k] !== want.slice(1) : vals[k] === want; };
   const cell = (f, full = f.full) => {
-    if (f.inLabel) return null;   // 다른 칸 이름 줄 오른쪽에 붙는 체크 (aside 로 그림)
+    if (f.inLabel || f.t === "hidden") return null;   // 다른 칸 이름 줄 오른쪽에 붙는 체크 (aside 로 그림)
     if (f.t === "check") return <div className="full" key={f.k}><label className="check"><input type="checkbox" data-k={f.k} data-check="1" checked={!!vals[f.k]} onChange={(e) => set(f.k, e.target.checked)} /> {f.l}</label></div>;
     let input;
     const on = (e) => set(f.k, e.target.value);
@@ -43,7 +43,7 @@ export function useForm(fields, obj) {
       <div key={f.k} className={full ? "full" : ""} style={shown ? undefined : { display: "none" }}>
         {f.aside
           ? <div className="lab-row"><label>{f.l}</label><label className="check lab-aside" title={f.aside.title || ""}><input type="checkbox" data-k={f.aside.k} data-check="1" checked={!!vals[f.aside.k]} onChange={(e) => set(f.aside.k, e.target.checked)} /> {f.aside.l}</label></div>
-          : <label>{f.l}{f.req ? <> <span className="req">*</span></> : null}</label>}{input}{f.hint ? <div className="hint">{f.hint}</div> : null}
+          : <label>{typeof f.l === "function" ? f.l(vals) : f.l}{f.req ? <> <span className="req">*</span></> : null}</label>}{input}{f.hint ? <div className="hint">{f.hint}</div> : null}
       </div>
     );
   };
@@ -81,26 +81,30 @@ function TaskForm({ id, preset }) {
   const fromNote = x.noteId && S.notes.find((n) => n.id === x.noteId);
   const [fields] = useState(() => [
     ...(id && x.code ? [{ k: "_code", l: "번호", t: "ro", v: x.code }] : []),
-    { k: "kind", l: "구분", t: "select", opts: [["task", "업무"], ["req", "요구사항"], ...(id ? [] : [["recur", "정기 업무"]])], v: x.kind || "task" },
-    ...(id ? [] : [{ k: "_issue", l: "이슈로도 등록", t: "check" }]),
-    { k: "title", l: "업무", t: "text", full: true, req: true, ph: "예: 협력사 자료 회신 확인" },
+    // 새로 만들 때 맨 위 업무 | 이슈 | 산출물 (이슈 = 이슈 + 처리할 업무, 산출물 = 산출물 목록의 그 단계에 들어감, 업무 목록·보드에도 같은 산출물로 보임)
+    ...(id ? [] : [{ k: "_type", t: "hidden", v: "task" }]),
+    { k: "title", l: (v) => (v._type === "doc" ? "산출물명" : v._type === "issue" ? "이슈" : "업무"), t: "text", full: true, req: true, ph: "예: 협력사 자료 회신 확인" },
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
-    // 상태와 단계는 "단계" 하나로 고른다 (lib/step.js). 개발로 넘어가도 같은 업무의 단계일 뿐. 회신·자료를 기다리는 중이면 대기 표시
-    { k: "_step", l: "단계", t: "select", opts: stepOpts(), aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중" } },
+    ...(id ? [] : [{ k: "phase", l: "방법론 단계", t: "select", opts: E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`]), v: E.currentPhase(x.projectId) || "P1", show: ["_type", "doc"] }]),
+    // 무슨 일인지(일반 업무·정기 업무·협의(회의)·기획 …)는 "단계" 하나로 고른다. 정기 업무는 새로 만들 때만 (lib/step.js). 개발로 넘어가도 같은 업무의 단계일 뿐. 회신·자료를 기다리는 중이면 대기 표시
+    { k: "_step", l: "단계", t: "select", opts: id ? stepOpts() : [stepOpts()[0], ["_recur", "정기 업무"], ...stepOpts().slice(1)], aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중" } },
     { k: "_wait", l: "대기 중", t: "check", inLabel: true },   // 단계 이름 줄 오른쪽에 작게 (aside)
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: [["", "-"], ...E.wbsSelectOpts(x.projectId)] },
     { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장", v: id ? undefined : E.myName() },
     { k: "start", l: "시작일", t: "date" },
     { k: "due", l: "마감일", t: "date" },
     { k: "link", l: "링크 (메일·문서·폴더)", t: "text", full: true, ph: "메일 제목·주소, https://..., \\\\server\\폴더 — 붙여넣기" },
-    // 구분이 정기 업무일 때만
-    ...(id ? [] : [{ k: "freq", l: "주기", t: "select", opts: [["weekly", "매주"], ["monthly", "매월"]], show: ["kind", "recur"] },
-      { k: "wday", l: "요일", t: "select", opts: [..."일월화수목금토"].map((d, i) => [String(i), d + "요일"]), v: "3", show: ["kind", "recur", "freq", "weekly"] },
-      { k: "mday", l: "매월 며칠", t: "number", v: 1, show: ["kind", "recur", "freq", "monthly"] },
-      { k: "nextDue", l: "다음 예정일", t: "date", show: ["kind", "recur"] },
-      { k: "recipient", l: "수신 / 보고 대상", t: "text", show: ["kind", "recur"] }]),
+    // 단계가 정기 업무일 때만
+    ...(id ? [] : [{ k: "freq", l: "주기", t: "select", opts: [["weekly", "매주"], ["monthly", "매월"]], show: ["_step", "_recur"] },
+      { k: "wday", l: "요일", t: "select", opts: [..."일월화수목금토"].map((d, i) => [String(i), d + "요일"]), v: "3", show: ["_step", "_recur", "freq", "weekly"] },
+      { k: "mday", l: "매월 며칠", t: "number", v: 1, show: ["_step", "_recur", "freq", "monthly"] },
+      { k: "nextDue", l: "다음 예정일", t: "date", show: ["_step", "_recur"] },
+      { k: "recipient", l: "수신 / 보고 대상", t: "text", show: ["_step", "_recur"] }]),
     { k: "memo", l: "받은 내용 / 메모", t: "textarea", side: true, ph: "받았을 때의 요청 내용, 배경, 참고사항" },
-  ].map((f) => (!id && ["_issue", "_step", "_wait", "wbsId", "owner", "start", "due"].includes(f.k) ? Object.assign({}, f, { show: ["kind", "!recur"] }) : f)));
+  ].map((f) => (id ? f
+    : f.k === "_step" ? Object.assign({}, f, { show: ["_type", "!doc"] })
+    : ["_wait", "wbsId", "start"].includes(f.k) ? Object.assign({}, f, { show: ["_step", "!_recur", "_type", "!doc"] })
+    : ["owner", "due"].includes(f.k) ? Object.assign({}, f, { show: ["_step", "!_recur"] }) : f)));
   const obj = Object.assign({}, x, { _step: stepOf(x), _wait: x.status === "대기" });
   const form = useForm(fields, obj);
   useFirstFocus(bodyRef);
@@ -116,10 +120,15 @@ function TaskForm({ id, preset }) {
   const tlExtra = () => { const to = tlTo.trim(), link = tlLink.trim(); return Object.assign({}, to ? { to } : {}, link ? { link } : {}); };
 
   const onSave = (v) => {
-    // 구분이 요구사항·이슈면 그쪽으로 저장 (업무 화면에서는 같은 한 줄로 보임)
-    const kind = v.kind; delete v.kind;
-    v.kind = kind === "req" ? "req" : undefined;   // 구분: 업무 / 요구사항 (같은 업무, 표시만 다름)
-    if (!id && kind === "recur") {   // 정기 업무로 저장 (정기 업무 창과 같은 값)
+    const type = v._type || "task"; delete v._type;
+    if (!id && type === "doc") {   // 산출물로 저장 (산출물 창과 같은 값)
+      S.docs.push({ id: E.uid("d"), name: v.title, projectId: v.projectId, phase: v.phase || "P1", status: "미착수", version: "v0.1", owner: v.owner || "", plan: v.due || "", path: v.link || "", memo: v.memo || "",
+        requestedAt: "", approvedAt: "", order: 99, history: [{ at: E.today(), ts: new Date().toISOString(), text: "추가 (미착수)" }] });
+      E.commit(); E.toast("산출물 추가했어"); return;
+    }
+    delete v.phase;
+    v._issue = type === "issue";
+    if (!id && v._step === "_recur") {   // 정기 업무로 저장 (정기 업무 창과 같은 값)
       const r = { id: E.uid("r"), title: v.title, projectId: v.projectId, freq: v.freq || "weekly", recipient: v.recipient || "", path: v.link || "", memo: v.memo || "", history: [], lastDone: "" };
       r.day = r.freq === "monthly" ? Math.max(1, Math.min(31, Number(v.mday) || 1)) : Number(v.wday) || 0;
       r.nextDue = v.nextDue || E.recurFirst(r); S.recurring.push(r); E.commit(); E.toast("정기 업무 추가했어"); return;
@@ -148,6 +157,9 @@ function TaskForm({ id, preset }) {
     E.commit();
   };
   const save = () => form.submit(onSave);
+  // 업무 | 이슈 | 산출물을 바꿔도 창 높이는 그대로 (처음 연 업무 칸 높이로 고정)
+  const splitRef = useRef(null), [minH, setMinH] = useState(0);
+  useLayoutEffect(() => { if (!id && splitRef.current) setMinH(splitRef.current.offsetHeight); }, []);
   // 오프라인판 formSaveThen: 저장해서 창이 닫혔으면 다음 동작
   const saveThen = (fn) => { if (save()) fn(); };
 
@@ -178,10 +190,13 @@ function TaskForm({ id, preset }) {
 
   return (
     <Modal title={id ? "업무·일정" : "업무·일정 추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={logDirty}>
-      <div className={`form-split log-split three ${logFolded ? "folded" : ""}`} id="fForm">
+      <div className={`form-split log-split three ${logFolded ? "folded" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
         <div className="fs-main">
+          {id ? null : <div className="seg add-type">{[["task", "업무"], ["issue", "이슈"], ["doc", "산출물"]].map(([k, l]) => (
+            <button key={k} type="button" className={(form.vals._type || "task") === k ? "on" : ""} onClick={() => { form.set("_type", k); if (k === "doc" && form.vals._step === "_recur") form.set("_step", ""); }}>{l}</button>
+          ))}</div>}
           <div className="form">{fields.filter((f) => !f.side).map((f) => form.cell(f))}</div>
-          <div className="log-in">
+          <div className="log-in" style={form.vals._type === "doc" ? { display: "none" } : undefined}>
             {risk ? <div className="small mt-3">출처 이슈: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); E.editRisk(risk.id); }}>{risk.code} {risk.title}</a> <Raw html={E.devImpactBadge(risk)} /></div> : null}
             {fromNote ? <div className="small mt-3">출처 회의록: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); S.ui.pid = fromNote.projectId; S.ui.noteId = fromNote.id; E.selTab("notes"); }}>{fromNote.title || fromNote.date}</a></div> : null}
             <div className="sec-t log-h">진행 기록{id ? <>
