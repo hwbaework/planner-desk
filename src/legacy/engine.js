@@ -1554,9 +1554,10 @@ function calItems(from, to, pid, kinds = calViewKinds()) {
 }
 // 캘린더에서 볼 프로젝트: 사이드바에서 하나 골랐으면 그것, 전체 보기면 칩으로 고른 것들(없으면 전부)
 // 캘린더·타임라인 공통 (key = calProjs / tlProjs)
+// 캘린더·타임라인에서 볼 프로젝트 = 왼쪽 메뉴에서 고른 것 하나 (전체 보기면 전부). 화면 안 프로젝트 칩은 없앰: 프로젝트마다 들어가서 봄
 function projSet(key) {
   if (S.ui.pid !== "all") return [S.ui.pid];
-  return (S.ui[key] || []).filter((id) => proj(id) && !proj(id).archived);
+  return [];
 }
 function toggleProjSet(key, id) {
   let set = projSet(key);

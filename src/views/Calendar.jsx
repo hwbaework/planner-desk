@@ -12,23 +12,6 @@ const openItem = (i) => OPEN[i.kind](i.id);
 const rerender = () => { E.persistUI(); E.render(); };
 
 // 오프라인판 projTag
-function ProjTag({ id }) {
-  return <span className="ptag"><i style={{ background: E.projColor(id) }}></i>{E.projName(id)}</span>;
-}
-
-// 오프라인판 projChips (key = calProjs)
-function ProjChips({ k }) {
-  const set = E.projSet(k);
-  return (
-    <>
-      <button className={`chip ${set.length ? "" : "active"}`} onClick={() => E.toggleProjSet(k, "all")}>전체</button>
-      {E.activeProjects().map((p) => (
-        <button key={p.id} className={`chip ${set.includes(p.id) ? "active" : ""}`} onClick={() => E.toggleProjSet(k, p.id)}
-          title={set.includes(p.id) ? "누르면 빼기" : "누르면 같이 보기"}><ProjTag id={p.id} /></button>
-      ))}
-    </>
-  );
-}
 
 function CalPill({ i }) {
   const tag = E.CAL_TAG[i.kind];
@@ -104,7 +87,7 @@ export default function Calendar() {
         {" "}<button className="btn sm ghost" onClick={() => { S.ui.calMonth = ""; S.ui.calSel = ""; E.render(); }}>오늘</button>
       </div>
       <div className="filters">
-        <ProjChips k="calProjs" />{" "}
+        
         <span className="f-right">
           {E.CAL_KINDS.map(([k, l]) => (
             <button key={k} className={`chip kchip ${S.ui.calKinds[k] ? "active" : ""}`}

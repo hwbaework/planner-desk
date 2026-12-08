@@ -12,22 +12,6 @@ const GanttChart = lazy(() => import("./timeline/GanttChart.jsx"));
 
 const ui = (fn) => () => { fn(E.S.ui); E.persistUI(); E.render(); };
 
-function ProjTag({ id }) {
-  return <span className="ptag"><i style={{ background: E.projColor(id) }}></i>{E.projName(id)}</span>;
-}
-
-// 볼 프로젝트 고르기 (key = tlProjs)
-function ProjChips({ k }) {
-  const set = E.projSet(k);
-  return (
-    <>
-      <button className={`chip ${set.length ? "" : "active"}`} onClick={() => E.toggleProjSet(k, "all")}>전체</button>
-      {E.activeProjects().map((p) => (
-        <button key={p.id} className={`chip ${set.includes(p.id) ? "active" : ""}`} onClick={() => E.toggleProjSet(k, p.id)} title={set.includes(p.id) ? "누르면 빼기" : "누르면 같이 보기"}><ProjTag id={p.id} /></button>
-      ))}
-    </>
-  );
-}
 
 function Tog({ on, onClick, label, icon }) {
   return <button className={`chip kchip ${on ? "active" : ""}`} onClick={ui(onClick)} title={on ? "누르면 끄기" : "누르면 켜기"}>{icon}{label}</button>;
@@ -72,7 +56,7 @@ export default function Timeline() {
           ))}</div>
         </span>
       </div>
-      <div className="filters"><ProjChips k="tlProjs" /><span className="f-sep"></span>
+      <div className="filters">
         {Object.entries(E.TL_KIND).map(([k, K]) => (
           <Tog key={k} on={S.ui.tlKinds[k]} onClick={(u) => { u.tlKinds[k] = u.tlKinds[k] ? 0 : 1; }} label={K.l} icon={<TypeIcon kind={k} />} />
         ))}{" "}
