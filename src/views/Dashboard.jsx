@@ -2,6 +2,7 @@ import { useState, lazy, Suspense } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { stepOf, stepOpts } from "../lib/step.js";
+import { ProjPosts } from "../components/Posts.jsx";
 import { PageHead, Badge, TypeIcon, IconBtn, Icon, Avatar } from "../components/ui.jsx";
 
 export const tabs = ["dash"];
@@ -44,6 +45,7 @@ export default function Dashboard() {
       <>
         <PageHead title={p.name}
           actions={<><button className="btn" onClick={() => E.editProject(pid)}>프로젝트 정보</button><button className="btn primary" onClick={() => E.editTask()}><Icon n="add" />업무 추가</button></>} />
+        <ProjPosts pid={pid} />
         <TodayCard pid={pid} alerts={alerts} />
         <ProjDash pid={pid} />
         <div className="mt-[14px]"><MissingCard pid={pid} /></div>

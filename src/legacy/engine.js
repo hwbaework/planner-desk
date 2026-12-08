@@ -80,7 +80,7 @@ const MINE_EV = ["planned", "confirm", "sent", "answer", "nudge", "verified", "r
 const SCREEN_ST = ["작성중", "검토중", "확정", "변경중"];
 const SCREEN_ROW = { 작성중: "sc-draft", 검토중: "sc-review", 확정: "sc-done", 변경중: "sc-change" };
 const SCREEN_CLS = { "작성중": "blue", "검토중": "violet", "확정": "green", "변경중": "amber" };
-const TABS = [["dash", "대시보드"], ["feed", "피드"], ["board", "보드"], ["cal", "캘린더"], ["timeline", "타임라인 (WBS)"], ["tasks", "업무"], ["data", "데이터 협의"], ["ho", "개발 전달·노티"], ["docs", "산출물"], ["reqs", "요구사항"], ["risks", "이슈·리스크"], ["screens", "화면설계서"], ["wbs", "WBS"], ["funcs", "기능정의서"], ["tc", "테스트 케이스"], ["notes", "메모·회의록"]];
+const TABS = [["dash", "대시보드"], ["board", "보드"], ["cal", "캘린더"], ["timeline", "타임라인 (WBS)"], ["tasks", "업무"], ["data", "데이터 협의"], ["ho", "개발 전달·노티"], ["docs", "산출물"], ["reqs", "요구사항"], ["risks", "이슈·리스크"], ["screens", "화면설계서"], ["wbs", "WBS"], ["funcs", "기능정의서"], ["tc", "테스트 케이스"], ["notes", "메모·회의록"]];
 // 프로젝트 색 = Tailwind 500 (shadcn/ui 차트·배지와 같은 색 계열). 예전 색은 불러올 때 같은 자리 새 색으로 (OLD_PROJ_COLORS)
 const PROJ_COLORS = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899", "#71717a"];
 const OLD_PROJ_COLORS = ["#2563eb", "#d9473f", "#18864b", "#d47414", "#6d4fd8", "#0e8a9a", "#b5487a", "#5b6474"];
@@ -759,6 +759,7 @@ function render() {
   document.documentElement.setAttribute("data-theme", S.settings.theme === "dark" ? "dark" : "light");
   document.body.style.zoom = Number(S.settings.fontScale) || 1;
   if (S.ui.tab === "board") S.ui.tab = "tasks";   // 보드 메뉴 없앰 (업무 단계 보드로)
+  if (S.ui.tab === "feed") S.ui.tab = "dash";   // 피드 메뉴 없앰 (글은 프로젝트 대시보드 맨 위 한 줄 목록)
   const v = { funcs: renderFuncs, dash: renderDash, board: renderBoard, timeline: renderTimeline, cal: renderCal, tasks: renderTasks, data: renderData, ho: renderTasks, docs: renderDocs, reqs: renderReqs, risks: renderRisks, screens: renderScreens, wbs: renderWBS, tc: renderTC, notes: renderNotes }[S.ui.tab] || renderDash;
   const _react = window.__reactTabs?.has(S.ui.tab);
   $("view").innerHTML = _react ? "" : v();
@@ -784,9 +785,9 @@ function renderSide() {
   }
   $("side").innerHTML = h + `<div id="sideNav" class="side-nav"></div>`;
 }
-const NAV_SHORT = { dash: "대시", feed: "피드", cal: "일정", timeline: "타임", tasks: "업무", risks: "이슈", docs: "산출", wbs: "WBS", funcs: "기능", screens: "화면", tc: "테스트", notes: "메모" };
+const NAV_SHORT = { dash: "대시", cal: "일정", timeline: "타임", tasks: "업무", risks: "이슈", docs: "산출", wbs: "WBS", funcs: "기능", screens: "화면", tc: "테스트", notes: "메모" };
 // WBS와 타임라인은 같은 계획 → 메뉴는 "타임라인" 하나, 캘린더 다음 (지라의 타임라인 자리). WBS 표는 그 화면 안에서 본다
-const NAV_GROUPS = [["한눈에", ["dash", "feed", "cal", "timeline"]], ["관리", ["tasks", "risks", "docs"]], ["설계", ["funcs", "screens", "tc"]], ["기록", ["notes"]]];
+const NAV_GROUPS = [["한눈에", ["dash", "cal", "timeline"]], ["관리", ["tasks", "risks", "docs"]], ["설계", ["funcs", "screens", "tc"]], ["기록", ["notes"]]];
 const NAV_ALERT = { risks: ["risk"], reqs: ["req"], screens: ["screen"], tasks: ["task", "recur", "ho", "req"], data: ["data"], docs: ["doc"], wbs: ["wbs"], tc: ["tc"] };
 function renderTabs() {
   const pid = S.ui.pid === "all" ? null : S.ui.pid;
