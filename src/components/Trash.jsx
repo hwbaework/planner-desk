@@ -47,7 +47,7 @@ function TrashModal() {
                   <td className="nowrap small muted">{it.by} · {when(it.at)}</td>
                   <td className="nowrap" style={{ textAlign: "right" }}>
                     <button className="btn sm" onClick={() => restore(it)}>되살리기</button>{" "}
-                    <button className="btn sm danger" onClick={twice(key, () => purge(it))}>{sure === key ? "한 번 더" : "완전 삭제"}</button>
+                    <button className="btn sm danger" onClick={twice(key, () => purge(it))}>{sure === key ? "한 번 더 누르면 삭제" : "완전 삭제"}</button>
                   </td>
                 </tr>
               );

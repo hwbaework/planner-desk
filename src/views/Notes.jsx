@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
-import { PageHead, Badge, TypeIcon, IconBtn, stLabel, Icon } from "../components/ui.jsx";
+import { PageHead, Badge, TypeIcon, IconBtn, stLabel, Icon, DelIcon } from "../components/ui.jsx";
 
 export const tabs = ["notes"];
 
@@ -41,7 +41,7 @@ function NoteLink({ cur }) {
     if (v === (cur.link || "")) return;
     cur.link = v; cur.updatedAt = new Date().toISOString(); E.persist();
   };
-  const isUrl = /^https?:///i.test(link.trim());
+  const isUrl = /^https?:\/\//i.test(link.trim());
   return (
     <div className="full flex gap-1.5 items-center">
       <input type="url" value={link} placeholder="원본 회의록 링크 (비즈플레이 등)" className="flex-1 min-w-0"
@@ -63,18 +63,20 @@ function NoteEditor({ cur }) {
   }, []);
   return (
     <>
+      <div className="note-head">
+        <input type="text" id="noteTitle" defaultValue={cur.title} placeholder="제목 (예: 1015 화면설계 리뷰 회의)" />
+        <span className="muted small nowrap" id="noteSaved">저장됨</span>
+        <button className="btn sm" onClick={() => E.noteToTasks(cur.id)}>업무·결정·리스크 등록</button>
+        <IconBtn icon="copy" title="복사" onClick={() => E.copyText(document.getElementById("noteContent").value)} />
+        <DelIcon gate={false} onDel={() => E.delNote(cur.id)} />
+        <button className="btn sm primary" onClick={() => E.saveNote()}>저장</button>
+      </div>
       <div className="form mb-[10px]">{" "}
-        <div className="full"><input type="text" id="noteTitle" defaultValue={cur.title} placeholder="제목 (예: 1015 화면설계 리뷰 회의)" className="text-[15px] font-semibold" /></div>{" "}
         <div><select id="noteProj" defaultValue={cur.projectId}>{S.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>{" "}
         <div><input type="date" id="noteDate" defaultValue={cur.date || ""} /></div>{" "}
         <NoteLink cur={cur} />
       </div>{" "}
       <textarea id="noteContent" placeholder="회의 내용, 결정사항, 액션아이템…" defaultValue={cur.content || ""}></textarea>{" "}
-      <div className="flex gap-1.5 mt-2 items-center"><span className="muted small" id="noteSaved">자동 저장됨</span>{" "}
-        <button className="btn sm ml-auto" onClick={() => E.noteToTasks(cur.id)}>업무·결정·리스크 등록</button>{" "}
-        <IconBtn icon="copy" title="복사" onClick={() => E.copyText(document.getElementById("noteContent").value)} />
-        <IconBtn icon="del" title="삭제" onClick={() => E.delNote(cur.id)} />
-      </div>{" "}
       <NoteTasks n={cur} />
     </>
   );
@@ -88,7 +90,7 @@ export default function Notes() {
     <>
       <PageHead title="메모 · 회의록" actions={<button className="btn primary" onClick={() => E.newNote()}><Icon n="add" />메모 추가</button>} />
       <div className="notes-wrap">
-        <div className="card max-h-[72vh] overflow-y-auto">
+        <div className="card note-list">
           {list.length ? list.map((n) => (
             <div key={n.id} className={`note-item ${cur && n.id === cur.id ? "active" : ""}`} onClick={() => { S.ui.noteId = n.id; E.render(); }}>
               <div className="t">{n.title || "(제목 없음)"}</div><div className="m">{n.date || ""} · {E.projName(n.projectId)}</div>

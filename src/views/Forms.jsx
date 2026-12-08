@@ -56,7 +56,7 @@ function FormCard({ f, v, editing, setEditId }) {
       <input type="text" value={cur.where} placeholder="채널 (예: #보고-일일변동)" onChange={(e) => set("where", e.target.value)} />
       <textarea className="sf-text editing" value={cur.t} spellCheck={false} onChange={(e) => set("t", e.target.value)} />
       <div className="sf-h">
-        <button className={`btn sm ${armDel ? "danger" : ""}`} onClick={del}><Icon n="del" />{armDel ? "한 번 더 누르면 삭제" : "삭제"}</button>
+        <button className="btn sm danger" onClick={del}><Icon n="del" />{armDel ? "한 번 더 누르면 삭제" : "삭제"}</button>
         <span className="ml-auto" />
         <button className="btn sm" onClick={close}>취소</button>
         <button className="btn sm primary" onClick={save}>저장</button>

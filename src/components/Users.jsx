@@ -220,9 +220,9 @@ function UsersModal({ onCount }) {
                       <button type="button" className="btn sm" onClick={() => setForm(u.id)}>수정</button>
                       {!u.admin && !u.me && <>{" "}
                         {u.active
-                          ? <button type="button" className="btn sm danger" onClick={() => twice("off:" + u.id, () => post({ act: "off", name: u.id }))}>{ask === "off:" + u.id ? "정말 추방?" : "추방"}</button>
+                          ? <button type="button" className="btn sm danger" onClick={() => twice("off:" + u.id, () => post({ act: "off", name: u.id }))}>{ask === "off:" + u.id ? "한 번 더 누르면 추방" : "추방"}</button>
                           : <button type="button" className="btn sm" onClick={() => post({ act: "on", name: u.id })}>다시 허용</button>}{" "}
-                        <button type="button" className="btn sm ghost" onClick={() => twice("del:" + u.id, () => post({ act: "del", name: u.id }))}>{ask === "del:" + u.id ? "정말 삭제?" : "삭제"}</button>
+                        <button type="button" className="btn sm danger" onClick={() => twice("del:" + u.id, () => post({ act: "del", name: u.id }))}>{ask === "del:" + u.id ? "한 번 더 누르면 삭제" : "삭제"}</button>
                       </>}
                     </td>
                   </tr>

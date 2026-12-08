@@ -31,6 +31,15 @@ function initVals(fields, obj) {
 export const isWide = (fields) => fields.length > 9 || fields.some((f) => f.side);
 export const formButtons = (extraBtns, save) => [...extraBtns, { l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }];
 
+// 링크 칸 옆 "열기": 주소(https)면 새 창, 폴더·파일 경로(\\server\…, C:\…)는 탐색기로 (E.openHref → plannerdesk-open:, PC에 tools/open-path/install.cmd 한 번 설치).
+//  설치 안 한 PC는 아무 일도 없으니 옆 복사 아이콘으로 복사해 탐색기 주소창에 붙여넣기
+export function OpenLink({ to }) {
+  const url = /^https?:\/\//i.test(to);
+  return <>
+    <a className="btn sm flex-none" href={E.openHref(to)} target={url ? "_blank" : undefined} rel="noopener"><Icon n="link" />열기</a>
+    {url ? null : <button type="button" className="ico-btn flex-none" title="경로 복사" onClick={() => E.copyText(to, "경로 복사됨")}><Icon n="copy" /></button>}
+  </>;
+}
 export function useForm(fields, obj, onSave) {
   const [vals, setVals] = useState(() => initVals(fields, obj));
   const set = (k, x) => setVals((o) => ({ ...o, [k]: x }));
@@ -84,7 +93,11 @@ export function useForm(fields, obj, onSave) {
     }
     else input = (
       <>
-        <input type={f.t} data-k={f.k} value={v} placeholder={f.ph || ""} list={f.list ? `dl_${f.k}` : undefined} onChange={(e) => set(f.k, e.target.value)} />
+        {f.open ? <div className="flex gap-1.5 items-center">
+          <input type={f.t} data-k={f.k} value={v} placeholder={f.ph || ""} className="flex-1 min-w-0" onChange={(e) => set(f.k, e.target.value)} />
+          {String(v || "").trim() ? <OpenLink to={String(v).trim()} /> : null}
+        </div>
+        : <input type={f.t} data-k={f.k} value={v} placeholder={f.ph || ""} list={f.list ? `dl_${f.k}` : undefined} onChange={(e) => set(f.k, e.target.value)} />}
         {f.list ? <datalist id={`dl_${f.k}`}>{f.list.map((o) => <option key={o} value={o} />)}</datalist> : null}
       </>
     );

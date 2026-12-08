@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
-import { PageHead, Badge, TypeIcon, ChangeInput, IconBtn, Icon } from "../components/ui.jsx";
+import { PageHead, Badge, TypeIcon, ChangeInput, IconBtn, Icon, DelIcon } from "../components/ui.jsx";
 import { ColMenu } from "../components/ColMenu.jsx";
 
 // 표 칸: 처음엔 산출물·담당·마감일만 (많으면 쓰기 힘듦). 나머지는 표 머리 오른쪽 버튼으로 켬, 값은 산출물 창에서도 고침
@@ -52,13 +52,7 @@ function OwnerCell({ d }) {
 // 오프라인판 reviseDoc: [개정] → 칸이 '개정 내용' 입력으로 바뀌고 Enter·바깥 클릭이면 applyRevise, Esc면 취소
 // 산출물 지우기: 두 번 눌러야 지워짐 (지운 것은 관리자 휴지통에)
 function DocDel({ d }) {
-  const [ask, setAsk] = useState(false);
-  const del = (e) => {
-    e.stopPropagation();
-    if (!ask) { setAsk(true); setTimeout(() => setAsk(false), 3000); return; }
-    E.S.docs = E.S.docs.filter((x) => x.id !== d.id); E.commit(); E.toast("삭제했어", true);
-  };
-  return <button className={`btn sm ghost doc-del${ask ? " danger" : ""}`} onClick={del} title="삭제">{ask ? "한 번 더" : <Icon n="del" />}</button>;
+  return <DelIcon className="doc-del" onDel={() => { E.S.docs = E.S.docs.filter((x) => x.id !== d.id); E.commit(); E.toast("삭제했어", true); }} />;
 }
 
 // 방법론 산출물 목록 넣기: 빠진 것만 (같은 단계·같은 이름이 이미 있으면 건너뜀)
@@ -71,16 +65,31 @@ function addTemplateDocs(pid) {
   }));
   return n;
 }
-// 위쪽 버튼: 방법론 적용(빠진 것 채우기) · 초기화(이 프로젝트 산출물을 모두 지워 빈 상태로, 두 번 눌러야 함. 지운 것은 관리자 휴지통에)
+// 방법론 산출물 = 방법론 목록(PHASES.docs)에 있는 단계·이름. 직접 추가한 산출물은 아님
+const isTemplateDoc = (d) => (E.PHASES.find((p) => p.id === d.phase)?.docs || []).includes(d.name);
+// 위쪽 버튼 둘:
+//  - 방법론 산출물이 없으면 "방법론 적용"(목록 넣기), 있으면 "방법론 초기화"(방법론 산출물만 지움, 직접 추가한 것은 남김)
+//  - "전체 초기화"(이 프로젝트 산출물을 모두 지움, 산출물이 있을 때만)
+//  지우기는 두 번 눌러야 함. 지운 것은 관리자 휴지통에
 function DocTools({ pid }) {
-  const [ask, setAsk] = useState(false);
+  useStore();
+  const [ask, setAsk] = useState("");   // "tpl" | "all": 한 번 누른 버튼
+  const mine = E.S.docs.filter((d) => d.projectId === pid), applied = mine.some(isTemplateDoc);
+  const arm = (k) => { if (ask === k) { setAsk(""); return true; } setAsk(k); setTimeout(() => setAsk((a) => (a === k ? "" : a)), 3000); return false; };
   const apply = () => { const n = addTemplateDocs(pid); E.commit(); E.toast(n ? `방법론 산출물 ${n}개 넣었어` : "빠진 산출물 없음"); };
-  const reset = () => {
-    if (!ask) { setAsk(true); setTimeout(() => setAsk(false), 3000); return; }
-    setAsk(false);
-    E.S.docs = E.S.docs.filter((d) => d.projectId !== pid); E.commit(); E.toast("초기화했어", true);
+  const resetTpl = () => {
+    if (!arm("tpl")) return;
+    const n = mine.filter(isTemplateDoc).length;
+    E.S.docs = E.S.docs.filter((d) => !(d.projectId === pid && isTemplateDoc(d))); E.commit(); E.toast(`방법론 산출물 ${n}개 지웠어`, true);
   };
-  return <><button className="btn" onClick={apply}>방법론 적용</button><button className={`btn${ask ? " danger" : ""}`} onClick={reset}>{ask ? "한 번 더 누르면 초기화" : "초기화"}</button></>;
+  const resetAll = () => {
+    if (!arm("all")) return;
+    E.S.docs = E.S.docs.filter((d) => d.projectId !== pid); E.commit(); E.toast(`산출물 ${mine.length}개 모두 지웠어`, true);
+  };
+  return <>
+    {applied ? <button className="btn danger" onClick={resetTpl}>{ask === "tpl" ? "한 번 더 누르면 초기화" : "방법론 초기화"}</button> : <button className="btn" onClick={apply}>방법론 적용</button>}
+    {mine.length ? <button className="btn danger" onClick={resetAll}>{ask === "all" ? "한 번 더 누르면 전부 삭제" : "전체 초기화"}</button> : null}
+  </>;
 }
 
 // 줄 끝: 삭제만 (두 번). "개정"(버전업) 버튼은 없앰 — 파일이 바뀌면 파일 위치에 새 파일이 있음
@@ -88,16 +97,24 @@ function ReviseCell({ d }) {
   return <td className="nowrap"><DocDel d={d} /></td>;
 }
 
+// 줄 아래쪽 반에 놓으면 그 줄 뒤로
+const lowerHalf = (e) => { const r = e.currentTarget.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
 function DocRow({ d, hid }) {
   const on = (k) => !hid.has(k);
   const { S } = useStore();
   const late = d.plan && d.plan < E.today() && !["완료", "해당없음", "검토중"].includes(d.status);
   const hoCnt = S.tasks.filter((x) => (x.docIds || []).includes(d.id)).length;
   return (
-    <tr className="row-click" onClick={(e) => E.rowClick(e.nativeEvent, () => E.editDoc(d.id))} style={d.status === "해당없음" ? { opacity: 0.5 } : undefined}>
+    <tr className="row-click" draggable onClick={(e) => E.rowClick(e.nativeEvent, () => E.editDoc(d.id))} style={d.status === "해당없음" ? { opacity: 0.5 } : undefined}
+      onDragStart={(e) => { e.dataTransfer.setData("text/doc", d.id); e.dataTransfer.effectAllowed = "move"; }}
+      onDragOver={(e) => { if (!e.dataTransfer.types.includes("text/doc")) return; e.preventDefault(); const after = lowerHalf(e); e.currentTarget.classList.toggle("drop-after", after); e.currentTarget.classList.toggle("drop-before", !after); }}
+      onDragLeave={(e) => e.currentTarget.classList.remove("drop-before", "drop-after")}
+      onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove("drop-before", "drop-after"); E.moveDoc(e.dataTransfer.getData("text/doc"), d.id, lowerHalf(e)); }}>
       <td>
         <span className="link" onClick={() => E.editDoc(d.id)}><TypeIcon kind="doc" />{d.code ? <span className="doc-code">{d.code}</span> : null}<span className="tlabel">{d.name}</span></span>
-        <IconBtn icon="copy" title="파일 이름 복사 (PR10_산출물_날짜(이름))" onClick={(e) => { e.stopPropagation(); E.copyText(E.docFileName(d), "파일 이름 복사됨"); }} />
+        <IconBtn icon="copy" title="파일 이름 복사 (PR01_산출물_날짜(이름))" onClick={(e) => { e.stopPropagation(); E.copyText(E.docFileName(d), "파일 이름 복사됨"); }} />
+        {/* 저장한 링크 열기: 주소면 새 창, 폴더·파일 경로면 탐색기 (E.openHref) */}
+        {d.path ? <a className="ico-btn" href={E.openHref(d.path)} target={/^https?:/i.test(d.path) ? "_blank" : undefined} rel="noopener" title={`열기: ${d.path}`} onClick={(e) => e.stopPropagation()}><Icon n="link" /></a> : null}
         {/요구사항 정의서/.test(d.name) ? <ReqChip pid={d.projectId} /> : null}
         {hoCnt ? <>{" "}<span className="chip-ref" title="연결된 개발 업무">개발 {hoCnt}</span></> : null}
       </td>
@@ -150,6 +167,9 @@ export default function Docs() {
   // 해당없음은 예외: 목록엔 있지만 기본은 숨김
   const naN = S.docs.filter((d) => d.projectId === pid && d.status === "해당없음").length;
   const hid = new Set(S.ui.docHide || DOC_HIDE), cols = DOC_COLS.filter(([k]) => !hid.has(k));
+  // 단계 숨김 = 토글: 위 단계 칩(켠 것 = 보임)을 눌러 하나씩 숨기고 보이기. 프로젝트마다 (p.docOff, 산출물은 그대로)
+  const p = E.proj(pid), off = p.docOff || [];
+  const flip = (id) => { p.docOff = off.includes(id) ? off.filter((x) => x !== id) : [...off, id]; E.commit(); };
   const toggle = (k) => { const h = new Set(hid); if (h.has(k)) h.delete(k); else h.add(k); S.ui.docHide = [...h]; E.persistUI(); E.render(); };
   const onMenu = (e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); };
   return (
@@ -157,11 +177,11 @@ export default function Docs() {
       {menu ? <ColMenu x={menu.x} y={menu.y} items={DOC_COLS} hid={hid} toggle={toggle} close={() => setMenu(null)} /> : null}
       <PageHead title="산출물 관리"
         actions={<DocTools pid={pid} />} />
-      {naN ? <div className="filters"><button className={`chip ${S.ui.showNA ? "active" : ""}`} onClick={() => { S.ui.showNA = S.ui.showNA ? 0 : 1; E.persistUI(); E.render(); }}>해당없음 {naN}개 {S.ui.showNA ? "숨기기" : "보기"}</button></div> : null}
+      {<div className="filters">{E.PHASES.map((ph) => <button key={ph.id} className={`chip ${off.includes(ph.id) ? "" : "active"}`} onClick={() => flip(ph.id)} title={off.includes(ph.id) ? "보이기" : "숨기기"}><i className="ph-dot" style={{ background: ph.color }}></i>{ph.name}</button>)}{naN ? <button className={`chip ${S.ui.showNA ? "active" : ""}`} onClick={() => { S.ui.showNA = S.ui.showNA ? 0 : 1; E.persistUI(); E.render(); }}>해당없음 {naN}개 {S.ui.showNA ? "숨기기" : "보기"}</button> : null}</div>}
       {E.PHASES.map((ph) => {
         const ds = S.docs.filter((d) => d.projectId === pid && d.phase === ph.id && (S.ui.showNA || d.status !== "해당없음")).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
-        if (!ds.length && E.proj(pid).notLead) return null;
         const st = E.docStats(pid, ph.id);
+        if (off.includes(ph.id)) return null;
         return (
           <div className="mx" key={ph.id}>
             <div className="mx-ph" style={{ background: ph.color }}>

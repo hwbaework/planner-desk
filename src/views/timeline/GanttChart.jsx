@@ -3,7 +3,7 @@ import { Gantt, Willow } from "@svar-ui/react-gantt";
 import "@svar-ui/react-gantt/all.css";
 import "./gantt.css";
 import * as E from "../../legacy/engine.js";
-import { TypeIcon, IconBtn, Avatar, Icon } from "../../components/ui.jsx";
+import { TypeIcon, IconBtn, Avatar, Icon, DelIcon } from "../../components/ui.jsx";
 import { addWbs, finishWbs, editingId } from "./wbsAdd.js";
 import { ColMenu } from "../../components/ColMenu.jsx";
 
@@ -110,7 +110,7 @@ function NameCell({ row }) {
         : kind === "wbs" && it.wid ? <><span className="gt-code">{it.wid}</span><span className="nm cursor-pointer" onClick={() => OPEN[kind](it)} title={it.title}>{it.title}</span></>   /* WBS 줄은 항목 칸에 ID(KAN-…)를 기본으로 */
         : <span className="nm cursor-pointer" onClick={() => OPEN[kind](it)} title={title}>{title}</span>}
       <LevelBtns w={w} />
-      <IconBtn icon="del" className="gt-act" title="삭제" onClick={() => E.tlDel(kind, it.id)} /></div>
+      <DelIcon gate={false} className="gt-act" onDel={() => E.tlDel(kind, it.id)} /></div>
   );
 }
 

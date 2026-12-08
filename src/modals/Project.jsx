@@ -52,7 +52,7 @@ export default function ProjectModal({ args: [id] }) {
 
   // 브라우저 확인 창(confirm)은 앱 안 창에서 자동으로 '취소'가 돼서, 버튼을 두 번 누르게 함
   const [ask, setAsk] = useState(false);
-  const extraBtns = id ? [{ l: ask ? "정말 삭제? (관련 데이터 모두)" : "삭제", cls: "danger left", fn: () => {
+  const extraBtns = id ? [{ l: ask ? "한 번 더 누르면 삭제" : "삭제", cls: "danger left", fn: () => {
     if (!ask) { setAsk(true); E.toast(`「${p.name}」와 업무·일정·산출물·WBS·메모까지 모두 지워져. 되돌릴 수 없으니 한 번 더 누르면 삭제`); return; }
     closeModal(); deleteProject(id);
   } }, { l: p.archived ? "종료 풀기" : "종료", cls: "left", fn: () => {

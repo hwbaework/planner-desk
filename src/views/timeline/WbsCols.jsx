@@ -37,7 +37,7 @@ export default function WbsCols({ p }) {
             ? <input type="text" className="gt-col-inp" autoFocus defaultValue={c.name} onFocus={(e) => e.target.select()} onBlur={(e) => rename(c, e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") setEdit(null); }} />
             : <span className="cursor-pointer" onClick={() => setEdit(c.id)} title="이름 바꾸기">{c.name}</span>}
-          <IconBtn icon="del" title={del === c.id ? "한 번 더 누르면 삭제" : "컬럼 삭제"} className={del === c.id ? "danger" : ""} onClick={() => remove(c)} />
+          <IconBtn icon="del" title={del === c.id ? "한 번 더 누르면 삭제" : "컬럼 삭제"} className={del === c.id ? "on" : ""} onClick={() => remove(c)} />
         </span>
       ))}
       {cols.length >= E.WBS_MAX_COLS ? null : adding

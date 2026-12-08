@@ -25,7 +25,7 @@
 .gt-name.epic.wbs-parent { font-weight: 400; }   /* 하위가 생긴 WBS 작업도 글씨·아이콘은 그대로 (접기 버튼만 붙음) */
 .gt-name .gt-dot { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .gt-name .gt-act { visibility: hidden; flex: none; margin-left: auto; }
-.gt-name:hover .gt-act { visibility: visible; }
+.gt-name:hover .gt-act, .gt-name .gt-act.on { visibility: visible; }
 .gt-who { color: var(--dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 막대: 종류별 색 (종류 아이콘 색과 같음), 완료는 흐리게, 지연은 빨강 */

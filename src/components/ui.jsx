@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import * as E from "../legacy/engine.js";
 import { MI, ico } from "../lib/icons.js";
 
@@ -14,6 +14,17 @@ export function IconBtn({ icon, title, className = "", ...rest }) {
     <button type="button" className={`ico-btn ${icon === "del" ? "del " : ""}${className}`} title={title} aria-label={title} {...rest}
       dangerouslySetInnerHTML={{ __html: ico(icon === "plus" ? "add" : icon) }} />
   );
+}
+// 줄 끝 삭제 아이콘 (앱 전체 한 모양): 회색 휴지통(올리면 빨강) → 처음 누르면 빨갛게(.on, 4초) → 한 번 더 누르면 삭제.
+//  gate=false: 엔진 쪽이 두 번 누르기를 따로 셈(E.twice, 예: 메모·간트 줄) → 누를 때마다 onDel, 모양만 같이 바뀜
+export function DelIcon({ onDel, gate = true, title = "삭제", className = "" }) {
+  const [on, setOn] = useState(false), t = useRef(null);
+  const click = (e) => {
+    e.stopPropagation(); clearTimeout(t.current);
+    if (!on) { setOn(true); t.current = setTimeout(() => setOn(false), 4000); if (!gate) onDel(e); return; }
+    setOn(false); onDel(e);
+  };
+  return <IconBtn icon="del" className={`${className}${on ? " on" : ""}`} title={on ? "한 번 더 누르면 삭제" : title} onClick={click} />;
 }
 // 업무 상태 표시 이름: 저장값은 "완료" 그대로, 화면에는 "완료(제출)"
 // 단계 표시 이름: 저장값은 그대로, 화면에는 협의(회의) · 완료(제출)
