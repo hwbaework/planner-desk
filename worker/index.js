@@ -73,7 +73,7 @@ const esc = (t) => String(t || "").replace(/[<>&"]/g, "");
 function loginPage(wrong, id = "") {
   const msg = { off: "관리자가 막은 이름입니다", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "이름이나 비밀번호가 맞지 않습니다" : "");
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>기획 데스크</title><link rel="icon" href="/favicon.svg"><style>
+<title>기획 데스크</title>${ICON_LINKS}<style>
 /* 앱과 같은 shadcn/ui neutral: Card + Input(h-9) + Button(primary, h-9) */
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fafafa;font-family:'Pretendard','Malgun Gothic',sans-serif;color:#0a0a0a}
 form{background:#fff;border:1px solid #e5e5e5;border-radius:14px;padding:24px;width:min(340px,calc(100vw - 32px));box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,.05)}
@@ -142,10 +142,12 @@ async function gate(request, env) {
   return { res: loginPage(readCookie(request, COOKIE).split(".").length === 3 ? "kicked" : false) };
 }
 
+const ICON_PATHS = new Set(["/favicon.svg", "/favicon.ico", "/apple-touch-icon.png"]);
+const ICON_LINKS = '<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">';
 export default {
   async fetch(request, env) {
-    // 로고(탭 아이콘)는 로그인 전에도 보이게
-    if (new URL(request.url).pathname === "/favicon.svg") return env.ASSETS.fetch(request);
+    // 로고(탭 아이콘)는 로그인 전에도 보이게. 주소창 추천·즐겨찾기는 favicon.ico·PNG 를 찾으므로 같이 (없으면 기본 아이콘이 뜸)
+    if (ICON_PATHS.has(new URL(request.url).pathname)) return env.ASSETS.fetch(request);
     const { res, session } = await gate(request, env);
     if (res) return res;
     const url = new URL(request.url);
