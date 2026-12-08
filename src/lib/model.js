@@ -31,7 +31,6 @@ export function normalize(d) {
   s.projects.forEach((p, i) => { const oi = OLD_PROJ_COLORS.indexOf(p.color); if (oi >= 0) p.color = PROJ_COLORS[oi]; if (!p.color) p.color = PROJ_COLORS[i % PROJ_COLORS.length]; });
   // 예전 개발 전달(handoffs)은 업무로 합쳐짐 (engine.js mergeHandoffs, 처음 받을 때 한 번 저장). 원본은 merged 표시만 하고 남김
   s.handoffs.forEach((h) => { h.events = h.events || []; });
-  s.screens.forEach((x) => { x.history = x.history || []; });
   s.docs.forEach((x) => { x.history = x.history || []; });
   // 프로젝트 기록(플로우처럼 글을 쌓음): 예전 프로젝트 정보 메모는 첫 글로 한 번 옮김 (id 고정 → 여러 창에서 돌아도 하나). memo 값은 그대로 둠
   s.projects.forEach((p) => { if (!Array.isArray(p.posts)) p.posts = p.memo ? [{ id: "pm" + p.id, at: p.start || "", ts: "", who: "", text: p.memo }] : []; });

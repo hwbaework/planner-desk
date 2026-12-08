@@ -196,7 +196,7 @@ function syncEvents() {
   return true;
 }
 function persist() {
-  syncEvents(); mergeHandoffs(); screensToWbs(); issuesToTasks(); syncCodes();
+  syncEvents(); mergeHandoffs(); dropDesign(); issuesToTasks(); syncCodes();
   S.updatedAt = new Date().toISOString();
   ["tasks", "events", "recurring", "tcs", "reqs", "risks", "docs", "screens", "wbs", "notes"].forEach((k) => S[k].forEach((x) => { if (x.createdAt === undefined) x.createdAt = S.updatedAt; }));
   writeLocal(true);
@@ -364,7 +364,7 @@ const NAV_GROUPS = [["한눈에", ["dash", "cal", "timeline"]], ["관리", ["tas
 const NAV_ALERT = { risks: ["risk"], reqs: ["req"], tasks: ["task", "recur", "req"], docs: ["doc"], wbs: ["wbs"] };
 function selProject(id) { S.ui.pid = id; persistUI(); render(); }
 function selTab(k) {
-  if (k === "wbs" || k === "funcs" || k === "screens" || k === "tc") { k = "timeline"; S.ui.tlKinds.wbs = 1; }   // 기능정의서·화면·TC 화면은 없앰   // WBS 화면은 타임라인(WBS) 하나로 합침
+  if (k === "wbs") { k = "timeline"; S.ui.tlKinds.wbs = 1; }   // 기능정의서·화면·TC 화면은 없앰   // WBS 화면은 타임라인(WBS) 하나로 합침
   S.ui.tab = k === "ho" || k === "data" || k === "board" ? "tasks" : k; persistUI(); render();
 }
 // 업무 화면을 한 유형만 골라서 열기
@@ -711,8 +711,7 @@ function flowAdvance(kind, id) {
   if (!nxt || nxt === "완료") { setTask(id, "status", "완료"); return; }
   setStage(t, nxt); t.updatedAt = new Date().toISOString(); commit(); toast(`${nxt}(으)로`);
 }
-// 단계 바꾸기 (업무 하나): 바뀐 날을 기억(테스트 대기 알림). 처음 개발에 들어가면 개발 시작일과 넘긴 화면 버전을 남김.
-// 결함 업무가 테스트로 넘어왔는데 걸린 테스트 케이스가 이미 모두 Pass면 바로 완료
+// 단계 바꾸기 (업무 하나): 바뀐 날을 기억(테스트 대기 알림). 처음 개발에 들어가면 개발 시작일을 남김
 function setStage(t, name) {
   if (t.stage === name) return;
   t.stage = name; t.stageAt = today();
@@ -731,7 +730,7 @@ function flowNext(id) { flowAdvance("task", id); }
 function reqToDev(id) {
   const r = S.reqs.find((x) => x.id === id); if (!r) return;
   const t = { id: uid("t"), code: nextTaskCode(r.projectId), projectId: r.projectId, reqIds: [r.id], title: r.title, status: "진행중", stage: "", start: today(), due: "", owner: myName(),
-    screenIds: r.screenIds || [], memo: r.desc || "", log: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    memo: r.desc || "", log: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   S.tasks.push(t); setStage(t, "개발");
   if (r.status !== "확정") { r.status = "확정"; r.confirmedAt = r.confirmedAt || today(); }
   commit(); toast(`개발 단계로 넘어갔어 — ${t.code}`);
@@ -856,7 +855,7 @@ function nextTaskCode(pid) {
 // 예전 개발 전달(handoffs)을 업무 하나로 합침 (한 번만, 저장됨). 개발로 넘긴 일은 따로 된 두 번째 항목이 아니라 같은 업무의 단계
 //  짝 업무(t.hoId 또는 h.taskId)가 있으면 그 업무에, 없으면 업무를 새로 만듦(id "t_" + 전달 id → 여러 창에서 돌아도 하나).
 //  단계(개발·테스트·완료), 마감(업무에 없을 때), 개발 시작일, 연결 화면·산출물·요구사항, 사람이 쓴 개발 기록을 업무로 옮김.
-//  원본 전달은 지우지 않고 merged = 업무 id 만 표시 (화면은 더 이상 보지 않음). 테스트 케이스·화면·이슈가 가리키던 전달도 업무로.
+//  원본 전달은 지우지 않고 merged = 업무 id 만 표시 (화면은 더 이상 보지 않음). 이슈가 가리키던 전달도 업무로.
 function mergeHandoffs() {
   const todo = S.handoffs.filter((h) => !h.merged); if (!todo.length) return false;
   const st = flowSteps(), dev = st.indexOf("개발"), at = new Date().toISOString();
@@ -871,7 +870,7 @@ function mergeHandoffs() {
     if (!t.link && h.link) t.link = h.link;
     if (/^\[결함\]/.test(h.title || "")) t.bug = true;
     t.devAt = t.devAt || h.sentAt || lastAt(h, "sent") || "";
-    ["screenIds", "docIds", "reqIds"].forEach((k) => { const v = [...new Set([...(t[k] || []), ...(h[k] || [])])]; if (v.length) t[k] = v; });
+    ["docIds", "reqIds"].forEach((k) => { const v = [...new Set([...(t[k] || []), ...(h[k] || [])])]; if (v.length) t[k] = v; });
     // 단계: 예전 전달 상태 → 업무 단계
     const step = h.status === "plan" ? "기획" : h.step && st.indexOf(h.step) > dev ? h.step : h.status === "done" ? st[Math.min(dev + 1, st.length - 1)] : "개발";
     t.stage = step === "완료" ? "개발" : step; t.stageAt = h.status === "done" ? lastAt(h, "done") || t.devAt : t.stageAt || t.devAt;
@@ -887,25 +886,24 @@ function mergeHandoffs() {
     h.merged = t.id;
   });
   const to = Object.fromEntries(S.handoffs.filter((h) => h.merged).map((h) => [h.id, h.merged]));
-  S.tcs.forEach((c) => {
-    if (c.hoId && to[c.hoId]) { c.taskId = to[c.hoId]; delete c.hoId; }
-    if (c.prevHoIds) { c.prevTaskIds = [...new Set([...(c.prevTaskIds || []), ...c.prevHoIds.map((x) => to[x]).filter(Boolean)])]; delete c.prevHoIds; }
-    (c.history || []).forEach((y) => { if (y.ho !== undefined) { y.task = y.ho; delete y.ho; } });
-  });
-  S.screens.forEach((sc) => { if (sc.hoId && to[sc.hoId]) { sc.taskId = to[sc.hoId]; delete sc.hoId; } });
   S.risks.forEach((r) => { const m = /^ho:(.+)$/.exec(r.srcRef || ""); if (m && to[m[1]]) r.srcRef = "task:" + to[m[1]]; });
   S.tasks.forEach((t) => { if (t.hoId) delete t.hoId; });
   return true;
 }
-// 화면설계서는 없앴다: 화면(screenIds)으로만 WBS 줄에 붙어 있던 업무는 그 WBS 를 관련 WBS(wbsId)로 (한 번만, 저장됨. screenIds 값은 그대로)
-function screensToWbs() {
-  let n = 0;
+// 기능정의서·화면설계서·테스트 케이스는 데이터째 없앤다 (한 번, 저장됨. 지운 것은 서버 휴지통에 30일).
+//  화면(screenIds)으로만 WBS 줄에 붙어 있던 업무는 먼저 그 WBS 를 관련 WBS(wbsId)로 옮기고, 화면·기능·TC 목록과 그 연결 값을 모두 지운다
+function dropDesign() {
+  const has = S.screens.length || S.funcs.length || S.tcs.length || [...S.tasks, ...S.wbs, ...S.reqs].some((x) => "screenIds" in x || "fdDone" in x || "tcDone" in x) || S.projects.some((p) => "screenDir" in p || "funcDir" in p || "tcDir" in p);
+  if (!has) return false;
   S.tasks.forEach((t) => {
     if (t.wbsId || !(t.screenIds || []).length) return;
     const w = S.wbs.find((x) => x.projectId === t.projectId && x.code && (x.screenIds || []).some((y) => t.screenIds.includes(y)));
-    if (w) { t.wbsId = w.id; n++; }
+    if (w) t.wbsId = w.id;
   });
-  return n > 0;
+  [...S.tasks, ...S.wbs, ...S.reqs].forEach((x) => { delete x.screenIds; delete x.fdDone; delete x.tcDone; });
+  S.projects.forEach((p) => { delete p.screenDir; delete p.funcDir; delete p.tcDir; });
+  S.screens = []; S.funcs = []; S.tcs = [];
+  return true;
 }
 function syncCodes() {
   const born = (t) => t.createdAt || (t.log || []).map((e) => e.ts || e.at || "").filter(Boolean).sort()[0] || t.start || t.completedAt || "";
@@ -1378,7 +1376,7 @@ function closeModalInner() { $("modalBg").classList.remove("open"); }
 document.addEventListener("keydown", (e) => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && (e.code === "KeyS" || k === "s")) { e.preventDefault(); saveFile(); }
-  if (mod && (e.code === "KeyK" || k === "k")) { e.preventDefault(); $("gq")?.focus(); $("gq")?.select(); }
+  if (mod && (e.code === "KeyK" || k === "k")) { e.preventDefault(); $("gq")?.focus(); }
   if (e.key === "Escape" && $("modalBg")?.classList.contains("open")) tryCloseModal();
   const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
   if (!inField && !mod && !e.altKey && !$("modalBg")?.classList.contains("open") && !window.__reactModalOpen && (e.code === "KeyC" || k === "c" || e.key === "ㅊ")) { e.preventDefault(); quickCreate(); return; }
@@ -1401,7 +1399,7 @@ function reidPending() { const ps = S.projects.filter((p) => p._reid); if (!ps.l
 // ── 웹판 연결 ──
 S = desk.S;
 // 데이터를 받은 뒤 한 번: 오프라인판 부팅 때 하던 정리
-function boot() { const a = syncEvents(), b = mergeHandoffs(), c = screensToWbs(), d = issuesToTasks(); if (a || b || c || d) persist(); syncCodes(); reidPending(); lastTick = { date: today(), n: computeAlerts(null).length }; }
+function boot() { const a = syncEvents(), b = mergeHandoffs(), c = dropDesign(), d = issuesToTasks(); if (a || b || c || d) persist(); syncCodes(); reidPending(); lastTick = { date: today(), n: computeAlerts(null).length }; }
 let _booted = false;
 desk.onRemote((kind) => {
   if (!_booted || kind === "snapshot") { _booted = true; boot(); }

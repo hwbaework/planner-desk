@@ -159,7 +159,7 @@ function TaskForm({ id, preset }) {
       Object.assign(x, v); putStage(x); E.markDone(x, prev); if (prev !== x.status) E.logTask(x, "status", `${prev} → ${x.status}`); if (pend) E.logTask(x, "comment", pend, tlAt || E.today(), tlExtra());
     } else {
       // 다른 화면에서 넘겨준 연결(화면·산출물·요구사항·회의록·결함)은 칸이 없어도 그대로 가져감
-      const keep = Object.fromEntries(["screenIds", "docIds", "reqIds", "noteId", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
+      const keep = Object.fromEntries(["docIds", "reqIds", "noteId", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
       const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString() }, keep, v, log.length ? { log } : {}); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, tlAt || E.today(), tlExtra()); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
     E.commit();

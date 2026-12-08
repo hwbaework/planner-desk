@@ -12,7 +12,7 @@ import { Icon } from "./components/ui.jsx";
 // React로 옮긴 화면: 오프라인판 render()가 #view를 비워 두면 여기서 그림
 function ReactView() {
   const { ui } = useStore();
-  const V = VIEWS[ui.tab];
+  const V = VIEWS[ui.tab] || VIEWS.dash;   // 없앤 화면(기능정의서·화면설계서·TC 등)에 있던 사람은 대시보드로
   return V ? <V key={ui.tab} /> : null;
 }
 
