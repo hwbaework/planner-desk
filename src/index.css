@@ -539,13 +539,13 @@ input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
 .modal:not(.sheet) .form-split.log-split.three.no-log { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
 /* 기록 칸 = 채팅 모양 (shadcn Message·Bubble·Marker·InputGroup): 위에 말풍선(오래된 것이 위), 맨 아래 입력칸 + 보내기 */
 .modal:not(.sheet) .log-split.three:not(.folded) .log-side { display: flex; flex-direction: column; min-height: 0; }
-.log-side .msgs { flex: 1 1 0; height: 0; min-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px 4px 8px 0; }
+.log-side .msgs { flex: 1 1 0; height: 0; min-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 8px 4px 8px 0; }
 .msg { display: flex; align-items: flex-end; gap: 8px; }
 .msg.end { flex-direction: row-reverse; }
 .msg .avatar { flex: none; }
 .msg-c { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 84%; }
 .msg.end .msg-c { align-items: flex-end; }
-.bubble { padding: 8px 12px; border-radius: 16px; background: var(--accent); color: var(--on-accent); font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble { padding: 4px 12px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 13px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble.muted { background: var(--sub); color: var(--text); }
 .msg-f { font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
 .msg-act { display: none; align-items: center; gap: 2px; }

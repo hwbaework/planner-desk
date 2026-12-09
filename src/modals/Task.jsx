@@ -275,7 +275,7 @@ function TaskLog({ x, editing, setEditing, onDel, onSave }) {
         {e.type === "status"
           ? <div className="msg-mark msg-sys" data-lid={e.id}>{logText(e)}{acts(e, false)}</div>
           : <div className={"msg" + (mine ? " end" : "")} data-lid={e.id}>
-              <Avatar name={e.by || me} size={24} />
+              <Avatar name={e.by || me} size={20} />
               <div className="msg-c">
                 {editing === e.id ? <LogEdit e={e} onSave={(at, tx) => onSave(e.id, at, tx)} onCancel={() => setEditing(null)} /> : <>
                   <div className={"bubble" + (mine ? "" : " muted")}>{logText(e)}</div>
