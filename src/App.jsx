@@ -7,7 +7,6 @@ import Side, { Crumbs } from "./components/Side.jsx";
 import { ModalHost } from "./components/Modal.jsx";
 import Toast from "./components/Toast.jsx";
 import "./modals/index.js";
-import { Icon } from "./components/ui.jsx";
 
 // React로 옮긴 화면: 오프라인판 render()가 #view를 비워 두면 여기서 그림
 function ReactView() {
@@ -29,23 +28,9 @@ export default function App() {
       <div className="shell">
         <Side />
         <main>
-          <div id="bannerArea"></div>
           <Crumbs />
-          <section id="view"></section>
           <ReactView />
         </main>
-      </div>
-      <div className="modal-bg" id="modalBg" onMouseDown={(e) => { if (e.target === e.currentTarget) E.tryCloseModal(); }}>
-        <div className="modal" id="modal">
-          <div className="modal-h">
-            <h2 id="modalTitle"></h2>
-            <button className="btn ghost icon" onClick={() => E.tryCloseModal()} title="닫기 (Esc)">
-              <Icon n="close" />
-            </button>
-          </div>
-          <div className="modal-b" id="modalBody"></div>
-          <div className="modal-f" id="modalFoot"></div>
-        </div>
       </div>
       <ModalHost />
       <Toast />

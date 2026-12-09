@@ -467,10 +467,40 @@ export class Desk extends DurableObject {
     return new Response("Not found", { status: 404 });
   }
 
+  // 설정(settings)은 모두 같이 쓰지만 두 가지는 권한을 따른다:
+  //  - 주간보고 글(reportTexts, 열쇠 "범위|주 끝 날짜"): 일부 프로젝트만 보는 사람에게는 그 프로젝트 것만 보낸다.
+  //    그 사람의 "전체"(= 자기가 보는 프로젝트들) 글은 서버에 "all:아이디|날짜"로 따로 둔다 (남의 전체 글과 안 섞임).
+  //  - 업무 흐름 단계(flowSteps): 관리자만 바꾼다.
+  viewSettings(acc, st) {
+    if (acc.all || !st || !st.reportTexts) return st;
+    const rt = {}, mine = "all:" + acc.uid;
+    for (const [k, v] of Object.entries(st.reportTexts)) {
+      const i = k.lastIndexOf("|"), sc = k.slice(0, i), d = k.slice(i + 1);
+      if (sc === mine) rt["all|" + d] = v; else if (acc.set.has(sc)) rt[k] = v;
+    }
+    return { ...st, reportTexts: rt };
+  }
+  // 받은 설정을 저장할 모양으로: 못 바꾸는 값은 지금 값 그대로, 안 보이는 주간보고 글은 남긴다
+  mergeSettings(acc, data) {
+    if (acc.admin || !data || typeof data !== "object") return data;
+    const row = [...this.sql.exec("SELECT data FROM meta WHERE key = 'settings'")][0], cur = (row && JSON.parse(row.data)) || {};
+    const out = { ...data };
+    if ("flowSteps" in cur) out.flowSteps = cur.flowSteps; else delete out.flowSteps;
+    if (!acc.all) {
+      const rt = {}, mine = "all:" + acc.uid;
+      const scOf = (k) => k.slice(0, k.lastIndexOf("|"));
+      for (const [k, v] of Object.entries(cur.reportTexts || {})) { const sc = scOf(k); if (sc !== mine && !acc.set.has(sc)) rt[k] = v; }
+      for (const [k, v] of Object.entries(data.reportTexts || {})) { const sc = scOf(k); if (sc === "all") rt[mine + k.slice(k.lastIndexOf("|"))] = v; else if (acc.set.has(sc)) rt[k] = v; }
+      out.reportTexts = rt;
+    }
+    return out;
+  }
+
   // 전체 상태: 화면에서 쓰는 모양 그대로 (배열 + 설정)
   state(acc = { all: true }) {
     const s = {}, ords = {};
     for (const r of this.sql.exec("SELECT key, data FROM meta WHERE key != 'auth'").toArray()) s[r.key] = JSON.parse(r.data);
+    if (s.settings) s.settings = this.viewSettings(acc, s.settings);
     for (const c of COLS) { s[c] = []; ords[c] = []; }
     for (const r of this.sql.exec("SELECT col, ord, data FROM items ORDER BY col, ord").toArray()) {
       if (!s[r.col]) continue;
@@ -491,7 +521,10 @@ export class Desk extends DurableObject {
       // 한 번에 온 변경은 전부 저장되거나 전부 안 되거나
       this.ctx.storage.transactionSync(() => {
         if (m.type === "replace") this.replace(m.state || {});
-        else for (const op of m.ops || []) this.apply(op, acc.uid || this.adminName());
+        else for (const op of m.ops || []) {
+          if (op.t === "meta" && op.key === "settings") op.data = this.mergeSettings(acc, op.data);
+          this.apply(op, acc.uid || this.adminName());
+        }
         if (made.length) this.sql.exec("UPDATE members SET projects = ? WHERE name = ?", JSON.stringify([...acc.set, ...made]), acc.uid);
       });
       ws.send(JSON.stringify({ type: "ack", reqId: m.reqId }));
@@ -543,14 +576,15 @@ export class Desk extends DurableObject {
     const cache = {};
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except) continue;
-      const acc = this.accessOfWs(ws);
-      if (!(acc.key in cache)) {
+      const acc = this.accessOfWs(ws), ck = acc.all ? acc.key : acc.key + "|" + acc.uid;   // 일부만 보는 사람은 사람마다 (자기 전체 주간보고 글)
+      if (!(ck in cache)) {
         let out = msg;
         if (msg.type === "snapshot") out = { type: "snapshot", state: this.state(acc) };
-        else if (msg.type === "ops" && !acc.all) out = { type: "ops", ops: msg.ops.map((op) => (op.t === "put" && !this.sees(acc, op.col, op.data) ? { t: "del", col: op.col, id: op.id } : op)) };
-        cache[acc.key] = JSON.stringify(out);
+        else if (msg.type === "ops" && !acc.all) out = { type: "ops", ops: msg.ops.map((op) => (op.t === "put" && !this.sees(acc, op.col, op.data) ? { t: "del", col: op.col, id: op.id }
+          : op.t === "meta" && op.key === "settings" ? { ...op, data: this.viewSettings(acc, op.data) } : op)) };
+        cache[ck] = JSON.stringify(out);
       }
-      try { ws.send(cache[acc.key]); } catch {}
+      try { ws.send(cache[ck]); } catch {}
     }
   }
 

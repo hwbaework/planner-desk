@@ -50,7 +50,7 @@
   @media print {
     :root, [data-theme="dark"] { --bg: #fff; --panel: #fff; --sub: #f4f5f7; --hover: #fff; --line: #c9ced6; --text: #000; --dim: #333; --faint: #555; }
     body { background: #fff; zoom: 1 !important; font-size: 12px; }
-    .top, .side, #bannerArea, .tabs .crumb, .tabs .sep, .page-head .actions, .card-h .actions, .filters, .seg, .cal-bar button,
+    .top, .side, .tabs .crumb, .tabs .sep, .page-head .actions, .card-h .actions, .filters, .seg, .cal-bar button,
     .btn, .next, .add, #toast, #toasts, .modal-bg, select.inline::after { display: none !important; }
     .shell { display: block; }
     main { padding: 0; }

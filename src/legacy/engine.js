@@ -505,7 +505,8 @@ function tlRows(pid) {
     const rows = [];
     // WBS 작업에 연결된 산출물은 그 작업 아래에 보여주고, 따로 '산출물 계획'에는 연결 안 된 것만
     const nestTk = kinds.wbs && kinds.task, underW = new Set(), tkRows = (w, ind) => { if (!nestTk) return; wbsLinked(w).filter((x) => !underW.has(x.id)).filter(keep("task", TL_KIND.task)).forEach((x) => { underW.add(x.id); rows.push({ kind: "task", x, K: TL_KIND.task, indent: ind }); }); };
-    const nest = kinds.wbs && kinds.doc, linked = new Set(nest ? S.wbs.filter((w) => w.projectId === p.id).flatMap((w) => wbsDocs(w).map((o) => o.doc?.id).filter(Boolean)) : []);
+    const nest = kinds.wbs && kinds.doc, linked = new Set();   // 화면에 나온 WBS 줄 아래로 간 산출물만 (걸러져 안 보이는 WBS 의 산출물은 "산출물 계획"에 그대로)
+    const docRows = (w, ind) => { if (!nest) return []; const ds = wbsDocs(w).map((o) => o.doc).filter(Boolean).filter(keep("doc", TL_KIND.doc)).filter((dc) => !linked.has(dc.id)); ds.forEach((dc) => linked.add(dc.id)); return ds.map((dc) => ({ kind: "doc", x: dc, K: TL_KIND.doc, indent: ind })); };
     Object.entries(TL_KIND).forEach(([k, K]) => {
       if (!kinds[k]) return;
       let items = K.list().filter((x) => x.projectId === p.id && !(k === "doc" && linked.has(x.id))).filter(keep(k, K));
@@ -518,13 +519,13 @@ function tlRows(pid) {
           if (!vis(w)) return;
           const ch = T.kids[w.code] || [], r = T.roll.get(w.id);
           if (ch.length) {
-            const fk = `w:${p.id}:${w.code}`;
+            const fk = `w:${p.id}:${w.code}`, own = docRows(w, lv + 1);   // 상위 WBS 에 붙은 산출물도 그 아래에
             rows.push({ epic: true, kind: "wbs", title: `${w.code} ${w.title}`, color: lv === 0 ? "#2f5d8a" : lv === 1 ? "#3a97b0" : "#4688ec", s: r.start, e: r.end, st: `${r.progress}%`, plan: r.elapsed, pid: p.id, fk, folded: !!fold[fk], lvl: lv, wid: w.id });
-            if (!fold[fk]) { ch.forEach((c) => walk(c, lv + 1)); tkRows(w, lv + 1); }
+            if (!fold[fk]) { ch.forEach((c) => walk(c, lv + 1)); tkRows(w, lv + 1); rows.push(...own); }
           } else {
             rows.push({ kind: k, x: w, K, indent: lv + 1 });
             tkRows(w, lv + 2);
-            if (nest) wbsDocs(w).map((o) => o.doc).filter(Boolean).filter(keep("doc", TL_KIND.doc)).forEach((dc) => rows.push({ kind: "doc", x: dc, K: TL_KIND.doc, indent: lv + 2 }));
+            rows.push(...docRows(w, lv + 2));
           }
         };
         T.roots.forEach((w) => walk(w, 0));
@@ -1048,8 +1049,9 @@ function wbsIdPrefix(pid) { return proj(pid)?.idPrefix || "KAN"; }
 // 바뀌면 화면 ID · 요구사항 번호 · 기능 ID도 같이 바꿈
 function wbsIdMap(pid) {
   const key = wbsIdPrefix(pid), map = {};
+  const all = S.wbs.filter((x) => x.projectId === pid && x.code), size = wbsSiblings(pid, "").some((m) => all.filter((x) => x.code.startsWith(m.code + ".")).length >= 100) ? 1000 : 100;
   wbsSiblings(pid, "").forEach((m, mi) => {
-    const block = (mi + 1) * 100;
+    const block = (mi + 1) * size;
     map[m.id] = `${key}-${block}`;
     let k = 0;
     const walk = (x) => wbsSiblings(pid, x.code).forEach((c) => { k++; map[c.id] = `${key}-${block + k}`; walk(c); });
@@ -1261,30 +1263,7 @@ function printReport(text, title) {
 }
 function openReport(...a) { return window.__reactModals.openReport(...a); }
 
-function openModal(title, body, buttons = [], wide = false) {
-  $("modalTitle").textContent = title;
-  $("modalBody").innerHTML = body;
-  $("modal").className = "modal" + (wide ? " wide" : "");
-  const f = $("modalFoot"); f.innerHTML = "";
-  buttons.forEach((b, i) => {
-    const isLeft = /\bleft\b/.test(b.cls || "");
-    if (!isLeft && i > 0 && /\bleft\b/.test(buttons[i - 1].cls || "")) { const sp = document.createElement("span"); sp.style.flex = "1"; f.appendChild(sp); }
-    const el = document.createElement("button"); el.className = "btn " + (b.cls || "").replace(/\bleft\b/, ""); el.textContent = b.l; el.onclick = b.fn === closeModal ? tryCloseModal : b.fn; if (/primary/.test(b.cls || "")) el.title = "Ctrl+Enter"; f.appendChild(el);
-  });
-  f.style.display = buttons.length ? "flex" : "none";
-  $("modalBg").classList.add("open");
-  window._modalSnap = null; setTimeout(() => (window._modalSnap = modalSnap()), 60);
-}
-// 창 안 입력값을 한 줄로: 열 때와 다르면 '고친 게 있다'
-function modalSnap() { return [...$("modalBody").querySelectorAll("input, textarea, select")].map((el) => (el.type === "checkbox" ? el.checked : el.value)).join(""); }
-// Esc · × · 바깥 클릭 · 취소: 고친 게 있을 때만 물어보고 닫음 (저장은 그대로)
-function tryCloseModal() {
-  if (!$("modalBg").classList.contains("open")) return;
-  if (window._modalSnap != null && modalSnap() !== window._modalSnap && !twice("작성 중인 내용이 있어. 저장하지 않고 닫을까?")) return;
-  closeModal();
-}
-function closeModal() { window.__closeReactModal?.(); closeModalInner(); const b = window._modalBack; window._modalBack = null; if (b) setTimeout(b, 0); }
-function closeModalInner() { $("modalBg").classList.remove("open"); }
+function closeModal() { window.__closeReactModal?.(); const b = window._modalBack; window._modalBack = null; if (b) setTimeout(b, 0); }
 
  
 
@@ -1293,9 +1272,8 @@ document.addEventListener("keydown", (e) => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && (e.code === "KeyS" || k === "s")) { e.preventDefault(); saveFile(); }
   if (mod && (e.code === "KeyK" || k === "k")) { e.preventDefault(); $("gq")?.focus(); }
-  if (e.key === "Escape" && $("modalBg")?.classList.contains("open")) tryCloseModal();
   const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
-  if (!inField && !mod && !e.altKey && !$("modalBg")?.classList.contains("open") && !window.__reactModalOpen && (e.code === "KeyC" || k === "c" || e.key === "ㅊ")) { e.preventDefault(); quickCreate(); return; }
+  if (!inField && !mod && !e.altKey && !window.__reactModalOpen && (e.code === "KeyC" || k === "c" || e.key === "ㅊ")) { e.preventDefault(); quickCreate(); return; }
   if (mod && !e.shiftKey && (e.code === "KeyZ" || k === "z") && !inField) { e.preventDefault(); undo(); }
 });
 
@@ -1303,7 +1281,7 @@ let lastTick = { date: "", n: -1 };
 function tick() {
   checkNotify();
   const a = document.activeElement, typing = a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-  if (document.hidden || typing || $("modalBg").classList.contains("open") || window.__reactModalOpen) return;
+  if (document.hidden || typing || window.__reactModalOpen) return;
   const now = { date: today(), n: computeAlerts(null).length };
   if (now.date !== lastTick.date || now.n !== lastTick.n) { lastTick = now; render(); }
 }
@@ -1320,11 +1298,11 @@ desk.onRemote((kind) => {
   if (!_booted || kind === "snapshot") { _booted = true; boot(); }
   // 입력 중이거나 창이 열려 있으면 다시 그리지 않음 (닫을 때 그려짐)
   const a = document.activeElement, typing = a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
-  if (typing || $("modalBg")?.classList.contains("open") || window.__reactModalOpen) return;
+  if (typing || window.__reactModalOpen) return;
   render();
 });
 setTimeout(() => checkNotify(), 3000);
 setInterval(tick, 30 * 60 * 1000);
 
 
-export { pref, setPrefs, delWork, openHref, moveDoc, delWbs, saveNote, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, EMBEDDED_DATA, STORE_KEY, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, EPIC_COLORS, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goWork, goHome, persistUI, weekSummary, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlPids, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, calProjSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, delNote, editProject, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, openModal, modalSnap, tryCloseModal, closeModal, closeModalInner, lastTick, tick, boot, setStage, mergeHandoffs };
+export { pref, setPrefs, delWork, openHref, moveDoc, delWbs, saveNote, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, EMBEDDED_DATA, STORE_KEY, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, EPIC_COLORS, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goWork, goHome, persistUI, weekSummary, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlPids, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, calProjSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, delNote, editProject, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, closeModal, lastTick, tick, boot, setStage, mergeHandoffs };
