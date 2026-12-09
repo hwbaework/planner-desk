@@ -110,15 +110,7 @@ export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
     E.commit();
   };
 
-  const del = () => {
-    const sub = w.code ? S.wbs.filter((x) => x.projectId === w.projectId && x.code && x.code.startsWith(w.code + ".")) : [];
-    const delIds = new Set([id, ...sub.map((x) => x.id)]);
-    S.wbs = S.wbs.filter((x) => !delIds.has(x.id));
-    S.tasks.forEach((t) => { if (delIds.has(t.wbsId)) t.wbsId = ""; });
-    // 지운 자리는 뒤 번호가 당겨 채우고 ID도 다시 매김
-    if (w.code) { E.wbsCloseGap(w.projectId, E.wbsParentCode(w.code)); E.wbsAutoIds(w.projectId); }
-    E.commit(); E.closeModal(); E.toast("삭제했어", true);
-  };
+  const del = () => { E.delWbs(w); E.closeModal(); };
 
   const nTk = menuWbs && id ? E.wbsTasksOf(w).length : 0;
   return (
