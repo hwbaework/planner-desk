@@ -462,9 +462,6 @@
   .form-below { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--line); }
   .log-split { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
   .log-side { border-left: 1px solid var(--line); padding-left: 18px; display: block; }
-  .log-in { margin-top: 16px; padding: 12px 14px 4px; background: var(--sub); border: 1px solid var(--line); border-radius: 5px; }
-  .log-in .sec-t { margin-top: 0; }
-  .log-in .evform { margin-bottom: 8px; }
   .log-side > * { flex: none; }
   .log-h { display: flex; align-items: center; gap: 6px; }
   .log-h .btn:first-of-type { margin-left: auto; }
@@ -529,8 +526,6 @@
 
   .evform { display: grid; grid-template-columns: 140px 140px 1fr auto; gap: 6px; align-items: start; margin-bottom: 14px; }
   .evform textarea { min-height: 38px; }
-  .evform.tlform { grid-template-columns: 140px 150px 1fr; }
-  .evform.tlform textarea { grid-column: 1 / -1; }
   .sec-t { font-size: 12px; font-weight: 700; color: var(--dim); margin: 14px 0 8px; }
 
   .banner { background: var(--warnw); color: var(--warn); border: 1px solid var(--warn); border-radius: 5px; padding: 9px 14px; margin-bottom: 12px; font-size: 12.5px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -578,7 +573,7 @@
     main { padding: 14px 16px 60px; }
   }
   @media (max-width: 600px) {
-    .evform, .evform.tlform { grid-template-columns: 1fr; }
+    .evform { grid-template-columns: 1fr; }
     .mrow { flex-wrap: wrap; }
     .mrow .nm { flex: 1 1 100%; white-space: normal; }
     .mrow input[type=date] { flex: 1 1 140px; width: auto; }

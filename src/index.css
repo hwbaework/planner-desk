@@ -409,7 +409,9 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 
 /* 업무 창 기록 칸: 접기 버튼은 "기록" 제목 옆. 접으면 좁은 줄(버튼만)로 남는다 */
 .log-side .log-h { display: flex; flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 6px; }
-.log-side .log-h .ico-btn { margin-left: auto; flex: none; }
+.log-side .log-h .ico-btn { flex: none; }
+.log-side .log-h .log-sort, .log-split.folded .log-side .log-h .ico-btn { margin-left: auto; }
+.log-split.folded .log-side .log-sort { display: none; }
 @media (min-width: 1101px) {
   .log-split.three.folded { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 80px; }
   .log-split.folded .log-side { display: block; padding-left: 12px; }
@@ -535,3 +537,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
 .card-h, .grid2 > .card > .card-h { min-height: 69px; }
 /* 업무·일정 창도 같은 최소 높이: 정기 업무처럼 칸이 적은 것으로 열어도 산출물·정기 업무 창(.same-split)과 같은 높이 */
 .modal:not(.sheet) .form-split.log-split.three { min-height: 580px; }
+/* 정기 업무로 만들 때: 기록 칸이 없어 두 칸 (정기 업무 창 .same-split 과 같은 배치) */
+.modal:not(.sheet) .form-split.log-split.three.no-log { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+/* 기록 칸: 맨 위 날짜 + 입력 한 줄(Enter 로 추가), 바로 아래에 기록. 접으면 입력도 숨음 */
+.log-side .log-new { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 10px; }
+.log-side .log-new input { width: 100%; }
+.log-side .log-new input[type=date] { width: 140px; }
+.log-split.folded .log-side .log-new { display: none; }

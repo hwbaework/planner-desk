@@ -121,14 +121,11 @@ function TaskForm({ id, preset }) {
   useFirstFocus(bodyRef);
   // 진행 기록 입력칸
   const [tlAt, setTlAt] = useState(() => E.today());
-  const [tlTo, setTlTo] = useState("");
-  const [tlLink, setTlLink] = useState("");
   const [tlText, setTlText] = useState("");
   const [editing, setEditing] = useState(null);
   // 기록은 창 안에서만 고치고(추가·수정·삭제) 저장을 눌러야 업무에 들어감. 취소하면 열 때 그대로
   const [log, setLog] = useState(() => (x.log || []).map((e) => ({ ...e })));
   const logDirty = JSON.stringify(log) !== JSON.stringify(x.log || []);
-  const tlExtra = () => { const to = tlTo.trim(), link = tlLink.trim(); return Object.assign({}, to ? { to } : {}, link ? { link } : {}); };
 
   // "완료"·"완료 취소" 버튼: 고른 단계 대신 이 단계로 저장 (완료 = 완료(제출), 완료 취소 = 끝내기 전 단계, 없으면 일반 업무)
   const stepRef = useRef(null);
@@ -163,11 +160,11 @@ function TaskForm({ id, preset }) {
       x.log = log;
       const prev = x.status, chg = [["owner", "담당"], ["due", "마감"], ["link", "링크"], ["stage", "단계"]].filter(([k]) => k in v && (x[k] || "") !== (v[k] || "")).map(([k, l]) => `${l}: ${x[k] || "없음"} → ${v[k] || "없음"}`);
       if (chg.length) E.logTask(x, "status", chg.join(" · "));
-      Object.assign(x, v); putStage(x); E.markDone(x, prev); if (prev !== x.status) E.logTask(x, "status", `${prev} → ${x.status}`); if (pend) E.logTask(x, "comment", pend, tlAt || E.today(), tlExtra());
+      Object.assign(x, v); putStage(x); E.markDone(x, prev); if (prev !== x.status) E.logTask(x, "status", `${prev} → ${x.status}`); if (pend) E.logTask(x, "comment", pend, tlAt || E.today());
     } else {
       // 다른 화면에서 넘겨준 연결(화면·산출물·요구사항·회의록·결함)은 칸이 없어도 그대로 가져감
       const keep = Object.fromEntries(["docIds", "reqIds", "noteId", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
-      const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString() }, keep, v, log.length ? { log } : {}); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, tlAt || E.today(), tlExtra()); S.tasks.push(n); }
+      const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString() }, keep, v, log.length ? { log } : {}); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, tlAt || E.today()); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
     E.commit();
   };
@@ -182,13 +179,17 @@ function TaskForm({ id, preset }) {
   // 기록 칸은 창을 열 때마다 접힌 채로 (펴 둔 것을 기억하지 않음). 새로 만들 때도 같은 모양
   const [logOpen, setLogOpen] = useState(false);
   const logFolded = !logOpen;
-  const toggleLogPane = () => setLogOpen((o) => !o);
+  // 기록 추가: 한 줄 적고 Enter (날짜는 처음에 오늘, 옆 날짜 칸에서 바꿈). 저장을 눌러야 들어감
   const addTaskLog = () => {
-    const text = tlText.trim(); if (!text) { E.toast("내용을 적어줘"); return; }
-    const tmp = { log: [...log] }; E.logTask(tmp, "comment", text, tlAt || E.today(), tlExtra()); setLog(tmp.log);
-    if (logFolded) toggleLogPane();   // 접혀 있으면 펴서 방금 적은 줄이 보이게
-    setTlText(""); setTlLink(""); setEditing(null);
+    const text = tlText.trim(); if (!text) return;
+    const tmp = { log: [...log] }; E.logTask(tmp, "comment", text, tlAt || E.today()); setLog(tmp.log);
+    setTlText(""); setEditing(null);
   };
+  const newRef = useRef(null);
+  // 기록 순서: 최신순(처음) ↔ 오래된순. 고른 것은 이 브라우저에 기억 (S.ui.logAsc)
+  const [logAsc, setLogAsc] = useState(() => !!S.ui.logAsc);
+  const toggleLogSort = () => { S.ui.logAsc = !logAsc; E.persistUI(); setLogAsc(!logAsc); };
+  const openLogPane = () => { setLogOpen((o) => !o); setTimeout(() => newRef.current?.focus(), 0); };
   const delTaskLog = (lid) => { setLog((l) => l.filter((e) => e.id !== lid)); setEditing(null); };
   const saveTaskLog = (lid, at, text) => {
     if (!log.some((z) => z.id === lid)) return;
@@ -196,6 +197,8 @@ function TaskForm({ id, preset }) {
     setLog((l) => l.map((e) => (e.id === lid ? { ...e, text: tx, at: at || e.at } : e))); setEditing(null);
   };
 
+  // 산출물·정기 업무에는 기록이 없다: 산출물 탭이나 단계 정기 업무면 기록 칸을 숨김 (그 창들과 같은 모양: 칸들 | 메모)
+  const noLog = !id && (form.vals._type === "doc" || form.vals._step === "_recur");
   const side = fields.filter((f) => f.side);
   // 다음 단계 버튼: "다음 →" 하나 (어디로 가는지는 마우스를 올리면)
   const nextName = id ? E.flowNextName("task", x) : "";
@@ -205,34 +208,30 @@ function TaskForm({ id, preset }) {
       ? [{ l: "완료 취소", cls: "left", title: "끝내기 전 단계로 되돌려 저장", fn: () => saveAs(x.stage && x.stage !== DONE ? x.stage : "") }]
       : [{ l: "완료", cls: "left ok", title: "완료(제출)로 바꿔 저장", fn: () => saveAs(DONE) }])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }])
-    // 저장 옆: 저장하고 다음 단계로 (진행 기록 칸에는 "+ 추가"만 둠)
+    // 저장 옆: 저장하고 다음 단계로
     .concat(id && nextName ? [{ l: nextLabel, title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
 
   return (
     <Modal title={id ? (x.riskId ? "이슈" : "업무·일정") : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : fresh._recur ? "정기 업무 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={logDirty}>
-      <div className={`form-split log-split three ${logFolded ? "folded" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
+      <div className={`form-split log-split three ${logFolded ? "folded" : ""}${noLog ? " no-log" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
         <div className="fs-main">
           {id || one ? null : <div className="seg add-type">{[["task", "업무"], ["issue", "이슈"], ["doc", "산출물"]].map(([k, l]) => (
             <button key={k} type="button" className={(form.vals._type || "task") === k ? "on" : ""} onClick={() => { form.set("_type", k); if (k === "doc" && form.vals._step === "_recur") form.set("_step", ""); }}>{l}</button>
           ))}</div>}
           <div className="form">{fields.filter((f) => !f.side).map((f) => form.cell(f))}</div>
-          <div className="log-in" style={form.vals._type === "doc" ? { display: "none" } : undefined}>
-            {fromNote ? <div className="small mt-3">출처 회의록: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); S.ui.pid = fromNote.projectId; S.ui.noteId = fromNote.id; E.selTab("notes"); }}>{fromNote.title || fromNote.date}</a></div> : null}
-            <div className="sec-t log-h">진행 기록{<>
-              <button className="btn sm" onClick={addTaskLog} title="적은 내용을 기록에 추가"><Icon n="add" />추가</button>
-            </>}</div>
-            <div className="evform tlform">
-              <input type="date" id="tlAt" value={tlAt} onChange={(e) => setTlAt(e.target.value)} />
-              <input type="text" id="tlTo" placeholder="누구에게" value={tlTo} onChange={(e) => setTlTo(e.target.value)} />
-              <input type="text" id="tlLink" placeholder="메일 제목·링크" value={tlLink} onChange={(e) => setTlLink(e.target.value)} />
-              <textarea id="tlText" placeholder="예: 자료 요청 메일 보냄, 금요일 회신 예정" value={tlText} onChange={(e) => setTlText(e.target.value)} />
-            </div>
-          </div>
+          {fromNote ? <div className="small mt-3">출처 회의록: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); S.ui.pid = fromNote.projectId; S.ui.noteId = fromNote.id; E.selTab("notes"); }}>{fromNote.title || fromNote.date}</a></div> : null}
         </div>
         <div className="fs-mid">{side.map((f) => form.cell(f, true))}</div>
-        <div className="fs-side log-side">
-          <div className="sec-t log-h"><span className="log-t">기록</span><FoldIcon folded={logFolded} onClick={toggleLogPane} /></div>
-          <ul className="tl" id="taskLog"><TaskLog x={{ ...x, log }} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></ul>
+        <div className="fs-side log-side" style={noLog ? { display: "none" } : undefined}>
+          <div className="sec-t log-h"><span className="log-t">기록</span>
+            <button className="ico-btn log-sort" onClick={toggleLogSort} title={logAsc ? "오래된순 (누르면 최신순)" : "최신순 (누르면 오래된순)"} aria-label="기록 순서 바꾸기"><Icon n={logAsc ? "sortAsc" : "sortDesc"} /></button>
+            <FoldIcon folded={logFolded} onClick={openLogPane} /></div>
+          <div className="log-new">
+            <input type="date" id="tlAt" value={tlAt} onChange={(e) => setTlAt(e.target.value)} />
+            <input type="text" id="tlText" ref={newRef} placeholder="한 줄 적고 Enter" value={tlText} onChange={(e) => setTlText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); addTaskLog(); } }} />
+          </div>
+          <ul className="tl" id="taskLog"><TaskLog x={{ ...x, log }} asc={logAsc} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></ul>
         </div>
       </div>
     </Modal>
@@ -253,8 +252,8 @@ const logText = (e) => (e.type === "status" || AUTO_LOG.test(e.text || "")
   : e.text);
 
 // 오프라인판 taskLogHtml + editTaskLog(그 자리에서 고치기)
-function TaskLog({ x, editing, setEditing, onDel, onSave }) {
-  const l = [...(x.log || [])].sort((a, b) => (b.at + (b.ts || "")).localeCompare(a.at + (a.ts || "")));
+function TaskLog({ x, asc, editing, setEditing, onDel, onSave }) {
+  const l = [...(x.log || [])].sort((a, b) => (b.at + (b.ts || "")).localeCompare(a.at + (a.ts || "")) * (asc ? -1 : 1));
   if (!l.length) return <li><div className="x muted">아직 기록이 없어</div></li>;
   const lk = (u) => (/^https?:\/\//i.test(u) ? <a href={u} target="_blank" rel="noopener">{u}</a> : <span className="link" onClick={() => E.copyText(u, "복사됨")} title="눌러서 복사">{u}</span>);
   return l.map((e) => (
