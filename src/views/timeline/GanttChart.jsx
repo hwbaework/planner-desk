@@ -6,6 +6,7 @@ import * as E from "../../legacy/engine.js";
 import { TypeIcon, IconBtn, Avatar, Icon, DelIcon } from "../../components/ui.jsx";
 import { addWbs, finishWbs, editingId } from "./wbsAdd.js";
 import { ColMenu } from "../../components/ColMenu.jsx";
+import WbsCols from "./WbsCols.jsx";
 
 // 타임라인(WBS)의 간트 차트 (SVAR React Gantt).
 // 줄 구성은 engine.tlRows() 그대로 받고, 여기서는 "그리기"와 간트가 알려 주는 조작(끌기·칸 고치기·순서 바꾸기·추가)을
@@ -217,7 +218,7 @@ function moveWbs(a, b, mode) {
   else { E.wbsDropBefore(a.id, b.id); E.wbsDropBefore(b.id, a.id); }   // 맨 끝으로: 앞에 넣은 뒤 서로 자리 바꿈
 }
 
-export default function GanttChart({ rows, r0, r1, zoom, cols = [] }) {
+export default function GanttChart({ rows, r0, r1, zoom, cols = [], proj = null }) {
   const today = E.today();
   const box = useRef(null);
   // 창 폭이 바뀌면 년·전체 보기의 칸 폭을 다시 맞춘다
@@ -284,7 +285,7 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [] }) {
 
   return (
     <div className="gt-box" ref={box} onDoubleClick={openBar} onContextMenu={onMenu}>
-      {menu ? <ColMenu x={menu.x} y={menu.y} items={hideable(cols)} hid={hid} toggle={toggleCol} close={() => setMenu(null)} /> : null}
+      {menu ? <ColMenu x={menu.x} y={menu.y} items={hideable(cols)} hid={hid} toggle={toggleCol} close={() => setMenu(null)} extraH={proj ? 48 + cols.length * 36 : 0}>{proj ? <WbsCols p={proj} /> : null}</ColMenu> : null}
       <Willow fonts={false}>
         <Gantt tasks={tasks} links={[]} taskTypes={TASK_TYPES} columns={columns} scales={scales} cellWidth={cellWidth} cellHeight={34} scaleHeight={30} gridWidth={GRID_W}
           start={day(r0)} end={day(E.addDays(r1, 1))} unscheduledTasks highlightTime={mark} taskTemplate={BarText} init={init} />

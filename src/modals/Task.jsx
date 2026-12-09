@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { DONE, stepOf, stepOpts, stepValues } from "../lib/step.js";
-import { stLabel, stageLabel, Icon, DelIcon } from "../components/ui.jsx";
+import { stLabel, stageLabel, Icon, DelIcon, Avatar } from "../components/ui.jsx";
 import * as E from "../legacy/engine.js";
 
 // 업무 창 (오프라인판 editTask: openForm + 진행 기록)
@@ -120,7 +120,6 @@ function TaskForm({ id, preset }) {
   const form = useForm(fields, obj);
   useFirstFocus(bodyRef);
   // 진행 기록 입력칸
-  const [tlAt, setTlAt] = useState(() => E.today());
   const [tlText, setTlText] = useState("");
   const [editing, setEditing] = useState(null);
   // 기록은 창 안에서만 고치고(추가·수정·삭제) 저장을 눌러야 업무에 들어감. 취소하면 열 때 그대로
@@ -160,11 +159,11 @@ function TaskForm({ id, preset }) {
       x.log = log;
       const prev = x.status, chg = [["owner", "담당"], ["due", "마감"], ["link", "링크"], ["stage", "단계"]].filter(([k]) => k in v && (x[k] || "") !== (v[k] || "")).map(([k, l]) => `${l}: ${x[k] || "없음"} → ${v[k] || "없음"}`);
       if (chg.length) E.logTask(x, "status", chg.join(" · "));
-      Object.assign(x, v); putStage(x); E.markDone(x, prev); if (prev !== x.status) E.logTask(x, "status", `${prev} → ${x.status}`); if (pend) E.logTask(x, "comment", pend, tlAt || E.today());
+      Object.assign(x, v); putStage(x); E.markDone(x, prev); if (prev !== x.status) E.logTask(x, "status", `${prev} → ${x.status}`); if (pend) E.logTask(x, "comment", pend, E.today(), { by: E.myName() });
     } else {
       // 다른 화면에서 넘겨준 연결(화면·산출물·요구사항·회의록·결함)은 칸이 없어도 그대로 가져감
       const keep = Object.fromEntries(["docIds", "reqIds", "noteId", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
-      const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString() }, keep, v, log.length ? { log } : {}); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, tlAt || E.today()); S.tasks.push(n); }
+      const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString() }, keep, v, log.length ? { log } : {}); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, E.today(), { by: E.myName() }); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
     E.commit();
   };
@@ -176,20 +175,20 @@ function TaskForm({ id, preset }) {
   const saveThen = (fn) => { if (save()) fn(); };
   const saveAs = (step) => { stepRef.current = step; if (!save()) stepRef.current = null; };
 
-  // 기록 칸은 창을 열 때마다 접힌 채로 (펴 둔 것을 기억하지 않음). 새로 만들 때도 같은 모양
-  const [logOpen, setLogOpen] = useState(false);
+  // 채팅 칸은 창을 열 때마다 펴져 있다 (접어 둔 것을 기억하지 않음). 제목 옆 아이콘으로 접었다 편다
+  const [logOpen, setLogOpen] = useState(true);
   const logFolded = !logOpen;
-  // 기록 추가: 한 줄 적고 Enter (날짜는 처음에 오늘, 옆 날짜 칸에서 바꿈). 저장을 눌러야 들어감
+  const openLogPane = () => { setLogOpen((o) => !o); setTimeout(() => newRef.current?.focus(), 0); };
+  // 기록 추가: 아래 입력칸에 적고 Enter·보내기 (날짜는 적은 날, 쓴 사람 by). 저장을 눌러야 들어감
   const addTaskLog = () => {
     const text = tlText.trim(); if (!text) return;
-    const tmp = { log: [...log] }; E.logTask(tmp, "comment", text, tlAt || E.today()); setLog(tmp.log);
+    const tmp = { log: [...log] }; E.logTask(tmp, "comment", text, E.today(), { by: E.myName() }); setLog(tmp.log);
     setTlText(""); setEditing(null);
   };
   const newRef = useRef(null);
-  // 기록 순서: 최신순(처음) ↔ 오래된순. 고른 것은 이 브라우저에 기억 (S.ui.logAsc)
-  const [logAsc, setLogAsc] = useState(() => !!S.ui.logAsc);
-  const toggleLogSort = () => { S.ui.logAsc = !logAsc; E.persistUI(); setLogAsc(!logAsc); };
-  const openLogPane = () => { setLogOpen((o) => !o); setTimeout(() => newRef.current?.focus(), 0); };
+  // 채팅처럼 오래된 것이 위·새 것이 아래: 열 때와 추가할 때 맨 아래로
+  const listRef = useRef(null);
+  useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [log.length, logOpen]);
   const delTaskLog = (lid) => { setLog((l) => l.filter((e) => e.id !== lid)); setEditing(null); };
   const saveTaskLog = (lid, at, text) => {
     if (!log.some((z) => z.id === lid)) return;
@@ -213,7 +212,7 @@ function TaskForm({ id, preset }) {
 
   return (
     <Modal title={id ? (x.riskId ? "이슈" : "업무·일정") : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : fresh._recur ? "정기 업무 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={logDirty}>
-      <div className={`form-split log-split three ${logFolded ? "folded" : ""}${noLog ? " no-log" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
+      <div className={`form-split log-split three${logFolded ? " folded" : ""}${noLog ? " no-log" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
         <div className="fs-main">
           {id || one ? null : <div className="seg add-type">{[["task", "업무"], ["issue", "이슈"], ["doc", "산출물"]].map(([k, l]) => (
             <button key={k} type="button" className={(form.vals._type || "task") === k ? "on" : ""} onClick={() => { form.set("_type", k); if (k === "doc" && form.vals._step === "_recur") form.set("_step", ""); }}>{l}</button>
@@ -223,24 +222,24 @@ function TaskForm({ id, preset }) {
         </div>
         <div className="fs-mid">{side.map((f) => form.cell(f, true))}</div>
         <div className="fs-side log-side" style={noLog ? { display: "none" } : undefined}>
-          <div className="sec-t log-h"><span className="log-t">기록</span>
-            <button className="ico-btn log-sort" onClick={toggleLogSort} title={logAsc ? "오래된순 (누르면 최신순)" : "최신순 (누르면 오래된순)"} aria-label="기록 순서 바꾸기"><Icon n={logAsc ? "sortAsc" : "sortDesc"} /></button>
-            <FoldIcon folded={logFolded} onClick={openLogPane} /></div>
-          <div className="log-new">
-            <input type="date" id="tlAt" value={tlAt} onChange={(e) => setTlAt(e.target.value)} />
-            <input type="text" id="tlText" ref={newRef} placeholder="한 줄 적고 Enter" value={tlText} onChange={(e) => setTlText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); addTaskLog(); } }} />
+          <div className="sec-t log-h"><span className="log-t">채팅</span><FoldIcon folded={logFolded} onClick={openLogPane} /></div>
+          <div className="msgs" id="taskLog" ref={listRef} role="log"><TaskLog x={{ ...x, log }} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></div>
+          <div className="msg-in">
+            <textarea id="tlText" ref={newRef} rows={2} placeholder="메시지 입력" value={tlText} onChange={(e) => setTlText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); addTaskLog(); } }} />
+            <div className="msg-in-b">
+              <button type="button" className="btn sm primary icon msg-send" onClick={addTaskLog} title="보내기 (Enter)" aria-label="보내기"><Icon n="arrowUp" /></button>
+            </div>
           </div>
-          <ul className="tl" id="taskLog"><TaskLog x={{ ...x, log }} asc={logAsc} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></ul>
         </div>
       </div>
     </Modal>
   );
 }
 
-// 오른쪽 기록 칸 접기·펴기: "기록" 제목 옆 아이콘 하나. 접으면 그 칸이 좁은 줄로 남아 같은 자리에서 다시 편다
+// 오른쪽 채팅 칸: 화면 이름 "채팅", 저장값은 log 그대로. 접기·펴기는 "채팅" 제목 옆 아이콘 하나 (접어도 좁은 줄로 남아 자리가 안 바뀜)
 const FoldIcon = ({ folded, onClick }) => (
-  <button className="ico-btn" onClick={onClick} title={folded ? "기록 칸 펴기" : "기록 칸 접기"} aria-label={folded ? "기록 칸 펴기" : "기록 칸 접기"}>
+  <button className="ico-btn" onClick={onClick} title={folded ? "채팅 펴기" : "채팅 접기"} aria-label={folded ? "채팅 펴기" : "채팅 접기"}>
     <Icon n={folded ? "panelOpen" : "panelClose"} />
   </button>
 );
@@ -252,29 +251,49 @@ const logText = (e) => (e.type === "status" || AUTO_LOG.test(e.text || "")
   : e.text);
 
 // 오프라인판 taskLogHtml + editTaskLog(그 자리에서 고치기)
-function TaskLog({ x, asc, editing, setEditing, onDel, onSave }) {
-  const l = [...(x.log || [])].sort((a, b) => (b.at + (b.ts || "")).localeCompare(a.at + (a.ts || "")) * (asc ? -1 : 1));
-  if (!l.length) return <li><div className="x muted">아직 기록이 없어</div></li>;
+// 기록 = 채팅 모양 (shadcn Message·Bubble·Marker): 날짜마다 구분선, 내가 쓴 것은 오른쪽 검정 말풍선·다른 사람은 왼쪽 회색, 쓴 사람 동그라미.
+// 쓴 사람(by)이 없는 예전 기록은 내 것으로 보인다. 자동으로 남았던 줄(변경)은 가운데 작은 글. 말풍선에 올리면 수정·삭제
+function TaskLog({ x, editing, setEditing, onDel, onSave }) {
+  const me = E.myName();
+  const l = [...(x.log || [])].sort((a, b) => (a.at + (a.ts || "")).localeCompare(b.at + (b.ts || "")));
+  if (!l.length) return <div className="msg-mark msg-empty">아직 메시지가 없어</div>;
   const lk = (u) => (/^https?:\/\//i.test(u) ? <a href={u} target="_blank" rel="noopener">{u}</a> : <span className="link" onClick={() => E.copyText(u, "복사됨")} title="눌러서 복사">{u}</span>);
-  return l.map((e) => (
-    <li key={e.id} className={e.type === "status" ? "mine" : "resp"} data-lid={e.id}>
-      {editing === e.id ? <LogEdit e={e} onSave={(at, tx) => onSave(e.id, at, tx)} onCancel={() => setEditing(null)} /> : <>
-        <div className="h"><b>{e.type === "status" ? "변경" : "기록"}</b> · {e.at} ({E.wd(e.at)}){e.to ? <> · → <b>{e.to}</b></> : null}
-          <span className="log-act">
-            <button className="ico-btn" onClick={() => setEditing(e.id)} title="수정" aria-label="수정" dangerouslySetInnerHTML={{ __html: E.ICO_EDIT }} />
-            <DelIcon onDel={() => onDel(e.id)} />
-          </span></div>
-        <div className="x">{logText(e)}</div>{e.link ? <div className="small">{lk(e.link)}</div> : null}
-      </>}
-    </li>
-  ));
+  const acts = (e, edit) => (
+    <span className="msg-act">
+      {edit ? <button className="ico-btn" onClick={() => setEditing(e.id)} title="수정" aria-label="수정" dangerouslySetInnerHTML={{ __html: E.ICO_EDIT }} /> : null}
+      <DelIcon onDel={() => onDel(e.id)} />
+    </span>
+  );
+  let day = "";
+  return l.map((e) => {
+    const mark = e.at !== day ? <div className="msg-mark">{e.at} ({E.wd(e.at)})</div> : null;
+    day = e.at;
+    const mine = !e.by || e.by === me;
+    return (
+      <Fragment key={e.id}>
+        {mark}
+        {e.type === "status"
+          ? <div className="msg-mark msg-sys" data-lid={e.id}>{logText(e)}{acts(e, false)}</div>
+          : <div className={"msg" + (mine ? " end" : "")} data-lid={e.id}>
+              <Avatar name={e.by || me} size={24} />
+              <div className="msg-c">
+                {editing === e.id ? <LogEdit e={e} onSave={(at, tx) => onSave(e.id, at, tx)} onCancel={() => setEditing(null)} /> : <>
+                  <div className={"bubble" + (mine ? "" : " muted")}>{logText(e)}</div>
+                  {e.to || e.link ? <div className="msg-f">{e.to ? <>→ {e.to}</> : null}{e.to && e.link ? " · " : null}{e.link ? lk(e.link) : null}</div> : null}
+                  {acts(e, true)}
+                </>}
+              </div>
+            </div>}
+      </Fragment>
+    );
+  });
 }
 function LogEdit({ e, onSave, onCancel }) {
-  const [at, setAt] = useState(e.at || ""), [tx, setTx] = useState(e.text || "");
+  const at = e.at || "", [tx, setTx] = useState(e.text || "");
   const ref = useRef(null);
   useEffect(() => { ref.current?.focus(); }, []);
   return (
-    <div className="log-edit"><input type="date" value={at} className="le-at" onChange={(ev) => setAt(ev.target.value)} /><textarea className="le-tx" ref={ref} value={tx} onChange={(ev) => setTx(ev.target.value)} />
+    <div className="log-edit"><textarea className="le-tx" ref={ref} value={tx} onChange={(ev) => setTx(ev.target.value)} />
       <div><button className="btn sm primary" onClick={() => onSave(at, tx)}>저장</button> <button className="btn sm" onClick={onCancel}>취소</button></div></div>
   );
 }

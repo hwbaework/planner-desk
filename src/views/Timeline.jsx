@@ -2,7 +2,6 @@ import { lazy, Suspense } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { PageHead, TypeIcon, Raw, MonthJump, Icon } from "../components/ui.jsx";
-import WbsCols from "./timeline/WbsCols.jsx";
 import { addWbs } from "./timeline/wbsAdd.js";
 
 export const tabs = ["timeline", "wbs"];   // 예전 WBS 화면 주소로 들어와도 여기로
@@ -65,10 +64,9 @@ export default function Timeline() {
           <Tog on={S.ui.tlMissing} onClick={(u) => { u.tlMissing = u.tlMissing ? 0 : 1; }} label="날짜 없는 것도" />
         </span>
       </div>
-      {one && S.ui.tlKinds.wbs ? <div className="filters"><WbsCols p={one} /></div> : null}
       {/* 항목이 없는 기간(예: 2030년)도 달력 눈금은 그대로 보여 준다 */}
       <Suspense fallback={<div className="card"><div className="empty">간트 차트 불러오는 중</div></div>}>
-        <GanttChart rows={rows} r0={r0} r1={r1} zoom={S.ui.tlZoom} cols={one ? E.wbsCols(one.id) : []} />
+        <GanttChart rows={rows} r0={r0} r1={r1} zoom={S.ui.tlZoom} cols={one ? E.wbsCols(one.id) : []} proj={one && S.ui.tlKinds.wbs ? one : null} />
       </Suspense>
     </>
   );

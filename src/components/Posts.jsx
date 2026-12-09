@@ -25,7 +25,7 @@ export function ProjPosts({ pid }) {
   const shown = more ? posts : posts.slice(0, 5);
   return (
     <div className="card pp-list">
-      <div className="card-h"><h3>글</h3>{posts.length ? <span className="badge cnt-b">{posts.length}</span> : null}
+      <div className="card-h"><h3>글</h3>{posts.length ? <span className="sub">{posts.length}건</span> : null}
         <div className="actions"><button className="btn sm" onClick={() => openPost(pid, null)}><Icon n="add" />글 추가</button></div></div>
       {shown.map((x) => (
         <div key={x.id} className={"pp-row" + (x.pin ? " pinned" : "")} onClick={() => openPost(pid, x.id)}>

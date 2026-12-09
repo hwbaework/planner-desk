@@ -56,7 +56,7 @@ export default function Search() {
       <Icon n="search" />
       <input ref={input} id="gq" type="text" placeholder="검색" autoComplete="off"
         value={q} onChange={(e) => show(e.target.value)} onKeyDown={onKey} onFocus={() => setOpen(true)} />
-      {open ? null : <kbd className="cmd-kbd">Ctrl K</kbd>}
+      {open ? null : <span className="kbd-group"><kbd className="kbd">Ctrl</kbd><kbd className="kbd">K</kbd></span>}
       {open ? (
         <div ref={box} className="cmd-list" role="listbox">
           {flat.length ? groups.map(([g, l], gi) => (

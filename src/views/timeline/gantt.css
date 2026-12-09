@@ -49,10 +49,6 @@
 .gt-set { cursor: pointer; text-decoration: underline dotted; }
 .gt-set:hover { color: var(--accent); }
 .gt-box select.scr-st { height: 24px; padding: 0 4px; font-size: 12px; }
-.gt-col { display: inline-flex; align-items: center; gap: 2px; }
-/* 컬럼 이름 칸: 앱 입력칸 그대로(input[type=text]), 높이만 작은 버튼(h-8)에 맞춤 */
-.gt-col-inp[type=text] { width: 140px; height: 32px; }
-.gt-col-new { display: inline-flex; align-items: center; gap: 6px; }
 /* "+" 칸 (AddCell): 프로젝트·WBS 줄에만, Lucide plus */
 .gt-box .gt-add { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--dim); cursor: pointer; }
 .gt-box .gt-add:hover { background: var(--sub); color: var(--text); }

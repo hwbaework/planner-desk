@@ -70,7 +70,7 @@ export default function Dashboard() {
         {stats.map(([v, c, on, l]) => <div key={l} className={`stat ${c}`} onClick={on}><div className="stat-l">{l}</div><div className="stat-v">{v}</div></div>)}
       </div>
       <div className="grid2 mt-[14px]">
-        {" "}<div className="card"><div className="card-h"><h3>확인 필요</h3>{alerts.length ? <span className="badge cnt-b">{alerts.length}</span> : null}</div>
+        {" "}<div className="card"><div className="card-h"><h3>확인 필요</h3>{alerts.length ? <span className="sub">{alerts.length}건</span> : null}</div>
           {" "}{alerts.length ? alerts.slice(0, 30).map((a, i) => <AlertRow key={i} a={a} />) : <div className="empty">지금은 확인할 게 없어</div>}</div>
         {" "}<div><div className="card"><div className="card-h"><h3>다가오는 일정</h3><div className="actions"><IconBtn icon="calendar" title="캘린더 보기" onClick={() => selTab("cal")} /></div></div><UpcomingList pid={pid} n={14} /></div>
           {" "}<div className="card"><div className="card-h"><h3>상태 개요</h3><div className="actions"><button className="btn sm" onClick={() => selTab("tasks")}>모든 업무 보기</button></div></div><div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview pid={pid} /></Suspense></div></div>
@@ -111,8 +111,8 @@ function TodayCard({ pid, alerts }) {
     );
   };
   const it = (i, d, k) => <div key={k} className="td-i" onClick={() => openCal(i)}><TypeIcon kind={i.icon || i.kind} /><span className="nm">{d ? <><b>{E.shortD(i.date)}</b>{" "}</> : null}{i.title}</span></div>;
-  const col = (title, n, items, more, empty) => (
-    <div className="td-col"><div className="td-h">{title} <span className={`cnt ${n ? "" : "gray"}`}>{n}</span></div>
+  const col = (title, n, items, more, empty, danger) => (
+    <div className="td-col"><div className="td-h">{title} <span className={"sub" + (danger && n ? " danger" : "")}>{n}건</span></div>
       {items.length ? <>{items}{more}</> : <div className="small muted py-[6px]">{empty}</div>}</div>
   );
   return (
@@ -120,7 +120,7 @@ function TodayCard({ pid, alerts }) {
       <div className="card-h"><h3>오늘 할 일</h3>
         {" "}{miss ? <div className="actions"><button className="btn sm" onClick={() => document.getElementById("missingCard")?.scrollIntoView({ behavior: "smooth" })}>날짜 없는 항목 {miss}건</button></div> : null}</div>
       {" "}<div className="td-grid">
-        {col("지난 것 · 확인 필요", overdue.length, overdue.slice(0, 8).map(al), overdue.length > 8 ? <div className="small muted">외 {overdue.length - 8}건</div> : null, "밀린 일 없음")}
+        {col("지난 것 · 확인 필요", overdue.length, overdue.slice(0, 8).map(al), overdue.length > 8 ? <div className="small muted">외 {overdue.length - 8}건</div> : null, "밀린 일 없음", true)}
         {" "}{col("오늘", todays.length, todays.map((i, k) => it(i, false, k)), null, "오늘 잡힌 일정 없음")}
         {" "}{col("이번 주", week.length, week.slice(0, 8).map((i, k) => it(i, true, k)), week.length > 8 ? <div className="small muted">외 {week.length - 8}건</div> : null, "다음 7일 일정 없음")}
       </div>
@@ -230,7 +230,7 @@ function MissingCard({ pid }) {
     </>
   ) : null;
   return (
-    <div className="card" id="missingCard"><div className="card-h"><h3>날짜 없는 항목</h3><span className="badge cnt-b">{total}</span></div><div className="card-b">
+    <div className="card" id="missingCard"><div className="card-h"><h3>날짜 없는 항목</h3><span className="sub">{total}건</span></div><div className="card-b">
       {sec("마감일 없는 업무", m.task, (x) => row("task", x, x.title, () => { go(x, "tasks"); E.editTask(x.id); }), "tasks", "업무")}
       {sec("일정 없는 WBS", m.wbs, (x) => row("wbs", x, `${x.wid ? x.wid + " " : ""}${x.title}`, () => go(x, "wbs")), "wbs", "WBS")}
       {sec("마감일 없는 산출물", m.doc, (x) => row("doc", x, `${x.phase} ${x.name}`, () => go(x, "docs")), "docs", "산출물")}
@@ -259,6 +259,6 @@ function RecentActivity({ pid }) {
   S.docs.filter((d) => !pid || d.projectId === pid).forEach((d) => d.history.forEach((e) => items.push({ at: e.at, ts: e.ts || "", b: d.name, tail: e.text, cls: e.text.includes("승인") ? "resp" : "", click: () => E.editDoc(d.id) })));
   S.tasks.filter((t) => !pid || t.projectId === pid).forEach((t) => (t.log || []).forEach((e) => items.push({ at: e.at, ts: e.ts || "", b: t.title, tail: e.type === "status" ? e.text : "— " + e.text.split("\n")[0].slice(0, 60), cls: e.type === "status" ? "mine" : "resp", click: () => E.editTask(t.id) })));
   const real = items.filter((i) => !AUTO.test(`${i.b} ${i.tail}`)).sort((a, b) => (b.at + b.ts).localeCompare(a.at + a.ts));
-  if (!real.length) return <div className="empty">아직 기록이 없어</div>;
+  if (!real.length) return <div className="empty">아직 활동이 없어</div>;
   return <ul className="tl">{real.slice(0, 14).map((i, k) => <li key={k} className={i.cls}><div className="h">{E.shortD(i.at)}</div><div className="x cursor-pointer" onClick={i.click}><b>{i.b}</b> {i.tail}</div></li>)}</ul>;
 }
