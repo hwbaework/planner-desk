@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { OpenForm } from "./_openForm.jsx";
+import { stageLabel } from "../components/ui.jsx";
 
 // WBS 작업 (오프라인판 editWBS)
 export const opens = ["editWBS"];
@@ -17,12 +18,12 @@ function workOpen(it) {
 function TaskBoard({ w }) {
   const list = E.wbsTasksOf(w), FL = E.flowSteps();
   if (!list.length) return <span className="muted small">-</span>;
-  const cols = [["일반", (it) => it.flow < 0 && !E.workDone(it)], ...FL.map((n, i) => [n, (it) => (E.workDone(it) ? i === FL.length - 1 : it.flow === i)])].filter(([n, f]) => n !== "일반" || list.some(f));
+  const cols = [["일반 업무", (it) => it.flow < 0 && !E.workDone(it)], ...FL.map((n, i) => [n, (it) => (E.workDone(it) ? i === FL.length - 1 : it.flow === i)])].filter(([n, f]) => n !== "일반 업무" || list.some(f));
   return (
     <div className="wbs-tk-in" style={{ gridTemplateColumns: `repeat(${cols.length},minmax(160px,1fr))` }}>
       {cols.map(([n, f]) => { const its = list.filter(f);
         return (
-          <div key={n} className="wbs-tk-col"><div className="wbs-tk-h">{n} <span className="muted">{its.length}</span></div>
+          <div key={n} className="wbs-tk-col"><div className="wbs-tk-h">{stageLabel(n)} <span className="muted">{its.length}</span></div>
             {its.map((it, i) => (
               <div key={it.x.id || i} className={`wbs-tk-i ${E.workDone(it) ? "is-done" : ""}`}
                 onClick={() => { E.closeModal(); window._modalBack = () => E.editWBS(w.id); workOpen(it); }}>
@@ -35,7 +36,13 @@ function TaskBoard({ w }) {
   );
 }
 
-export default function WbsModal({ args: [id, phaseId, pid, parentCode] }) {
+export default function WbsModal({ args }) {
+  const { S } = useStore();
+  if (args[0] && !S.wbs.some((x) => x.id === args[0])) return <Gone />;   // 다른 사람이 지웠으면 닫음
+  return <WbsForm args={args} />;
+}
+
+function WbsForm({ args: [id, phaseId, pid, parentCode] }) {
   const { S } = useStore();
   // 새 작업: 열 때 한 번만 (번호 미리 보기)
   const [init] = useState(() => {

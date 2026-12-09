@@ -11,7 +11,10 @@ const join = (parent, n) => (parent ? parent + "." : "") + n;
 
 export function addWbs(pid, after) {
   if (!pid) { E.toast("프로젝트를 먼저 만들어줘"); return; }
-  if (editingId) return;   // 적고 있는 줄이 있으면 그것부터
+  if (editingId) {   // 적고 있는 줄이 있으면 그것부터. 그 줄이 없어졌거나(다시 연결) 이름 칸이 화면에 없으면 정리하고 새로
+    if (document.querySelector(".gt-new") && E.S.wbs.some((x) => x.id === editingId)) return;
+    finishWbs(editingId, "");
+  }
   const parent = after?.code ? parentOf(after.code) : "";
   let code = E.wbsNextChild(pid, parent);
   if (after?.code) {
@@ -24,6 +27,9 @@ export function addWbs(pid, after) {
   // 보이게: WBS 켜고, 프로젝트·상위 묶음 펼침
   const ui = E.S.ui;
   ui.tlKinds.wbs = 1;
+  // 새 줄(이름 없음·오늘 시작)이 걸러져 안 보이면 이름을 못 적는다: 검색은 비우고 오늘이 있는 기간으로
+  if (ui.tlQ) { ui.tlQ = ""; const q = document.querySelector('input.search[placeholder="타임라인 검색"]'); if (q) q.value = ""; }
+  ui.tlAnchor = "";
   ui.tlFold = ui.tlFold || {};
   delete ui.tlFold[`p:${pid}`];
   for (let c = parent; c; c = parentOf(c)) delete ui.tlFold[`w:${pid}:${c}`];

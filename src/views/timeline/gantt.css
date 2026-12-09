@@ -48,7 +48,6 @@
 /* WBS: 사업 기간 설정(누르는 글자), 화면 상태 고르기, 컬럼 이름 칩 */
 .gt-set { cursor: pointer; text-decoration: underline dotted; }
 .gt-set:hover { color: var(--accent); }
-.gt-box select.scr-st { height: 24px; padding: 0 4px; font-size: 12px; }
 /* "+" 칸 (AddCell): 프로젝트·WBS 줄에만, Lucide plus */
 .gt-box .gt-add { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--dim); cursor: pointer; }
 .gt-box .gt-add:hover { background: var(--sub); color: var(--text); }

@@ -4,9 +4,9 @@ import { PageHead, TypeIcon, Raw, MonthJump, Icon } from "../components/ui.jsx";
 
 export const tabs = ["cal"];
 
-// calItems 의 click 문자열(editEvent('id') 등)과 같은 함수
+// calItems 의 종류마다 여는 창
 // 일정은 모두 업무로 합쳐져서(engine syncEvents) 캘린더의 일정 = 업무 창
-const OPEN = { event: E.editEvent, task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS };
+const OPEN = { task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS };
 const openItem = (i) => OPEN[i.kind](i.id);
 
 const rerender = () => { E.persistUI(); E.render(); };

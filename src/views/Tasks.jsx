@@ -234,7 +234,7 @@ export default function Tasks() {
 
   const head = (
     <PageHead title="업무 관리" actions={<>
-      {S.reqs.some(E.inScope) ? <button className="btn" onClick={() => E.selTab("reqs")}>요구사항 추적표</button> : null}
+      {E.reqTasks().some(E.inScope) ? <button className="btn" onClick={() => E.selTab("reqs")}>요구사항 추적표</button> : null}
       <button className="btn primary" onClick={() => E.editTask(null, { _one: 1 })}><Icon n="add" />업무 추가</button>
     </>} />
   );

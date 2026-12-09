@@ -1,9 +1,9 @@
-import { useState, lazy, Suspense } from "react";
+import { lazy, Suspense } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { stepOf, stepOpts } from "../lib/step.js";
 import { ProjPosts } from "../components/Posts.jsx";
-import { PageHead, Badge, TypeIcon, IconBtn, Icon, Avatar } from "../components/ui.jsx";
+import { PageHead, TypeIcon, IconBtn, Icon } from "../components/ui.jsx";
 
 export const tabs = ["dash"];
 
@@ -20,7 +20,7 @@ function openRef(type, id, pid) {
 }
 // calItems 항목의 click 문자열과 같은 동작
 function openCal(i) {
-  ({ event: E.editEvent, task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS })[i.kind]?.(i.id);
+  ({ task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS })[i.kind]?.(i.id);
 }
 const selTab = (k) => E.selTab(k);
 
@@ -35,10 +35,9 @@ export default function Dashboard() {
   const docs = S.docs.filter(E.inScope);
   const late = alerts.filter((a) => a.kind === "마감 지연").length;
   const mine = alerts.filter((a) => a.kind === "테스트 대기").length;
-  const devNow = S.tasks.filter((x) => E.inScope(x) && E.isOpenTask(x) && E.flowIdx(x.stage) >= E.flowIdx("개발")).length;   // 개발 단계 이후에 있는 업무
   const openTasks = S.tasks.filter((x) => E.inScope(x) && E.isOpenTask(x)).length;
 
-  if (pid) {
+  if (pid && E.proj(pid)) {
     const p = E.proj(pid);
     return (
       <>
@@ -55,11 +54,10 @@ export default function Dashboard() {
   const wk = E.weekSummary(pid);
   // 숫자 카드 한 줄 (shadcn 대시보드 Section Cards): 늘 보이는 2개(끝난 일 수는 두지 않음) + 챙길 것(0이면 안 보임). 누르면 그 화면으로
   const stats = [
-    [openTasks, "", () => { S.ui.taskFilter = "open"; selTab("tasks"); }, "진행 중 업무", 1],
+    [openTasks, "", () => selTab("tasks"), "진행 중 업무", 1],
     [wk.due, "", () => selTab("cal"), "마감 예정 · 7일", 1],
     [late, "danger", () => E.goWork("task"), "마감 지연"],
     [mine, "", () => E.goWork("task"), "테스트 대기"],
-    [devNow, "", () => E.goWork("task"), "개발 중 업무"],
   ].filter((k) => k[4] || k[0]);
   return (
     <>
@@ -82,21 +80,8 @@ export default function Dashboard() {
   );
 }
 
-// 오프라인판 conceptHtml: [제목] 줄은 소제목, "- " 줄은 항목, 들여쓴 "·" 줄은 하위 항목으로
-export function Concept({ t }) {
-  return String(t).split(/\r?\n/).map((l, i) => {
-    const x = l.trim();
-    if (!x) return <div key={i} className="cc-gap"></div>;
-    const m = x.match(/^\[(.+?)\]\s*(.*)$/);
-    if (m) return <div key={i} className="cc-h">{m[1]}{m[2] ? <>{" "}<span className="muted small">{m[2]}</span></> : null}</div>;
-    if (/^[-•]\s*/.test(x)) return <div key={i} className="cc-li">{x.replace(/^[-•]\s*/, "")}</div>;
-    if (/^[·*]\s*/.test(x) || /^\s{2,}/.test(l)) return <div key={i} className="cc-sub">{x.replace(/^[·*]\s*/, "")}</div>;
-    return <div key={i} className="cc-p">{x}</div>;
-  });
-}
-
 // 아침에 열면 바로 보는 칸: 지난 것 / 오늘 / 이번 주
-const OVERDUE_KINDS = ["마감 지연", "정기 업무 지남", "승인 회신 없음", "테스트 대기", "결함 미전달", "재테스트 필요", "이슈·리스크 기한 지남", "WBS 지연", "산출물 일정 지연"];
+const OVERDUE_KINDS = ["마감 지연", "테스트 대기", "이슈·리스크 기한 지남"];
 function TodayCard({ pid, alerts }) {
   const t = E.today();
   const overdue = alerts.filter((a) => OVERDUE_KINDS.includes(a.kind));
@@ -243,7 +228,6 @@ function AlertRow({ a }) {
   const [type, id] = a.ref;
   let acts = null;
   if (type === "task") acts = <button className="btn sm" onClick={() => E.setTask(id, "status", "완료")}>완료(제출)</button>;
-  if (type === "doc" && a.kind === "승인 회신 없음") acts = <button className="btn sm" onClick={() => E.setDocStatus(id, "완료")}>제출 완료</button>;
   return (
     <div className={`alert ${a.level}`}><span className="ic"></span><div className="body">
       {" "}<div className="k">{a.kind}{S.ui.pid === "all" ? <>{" · "}<span className="muted">{E.projName(a.pid)}</span></> : null}</div>

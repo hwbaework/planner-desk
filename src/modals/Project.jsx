@@ -4,6 +4,7 @@ import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { useForm, FormBody, isWide, formButtons } from "./kit/form.jsx";
+import { Gone } from "./Task.jsx";
 
 // 프로젝트 추가·정보 
 export const opens = ["editProject"];
@@ -21,6 +22,12 @@ export function deleteProject(id) {
 const COLOR_NAMES = ["파랑", "빨강", "초록", "주황", "보라", "청록", "자주", "회색"];
 
 export default function ProjectModal({ args: [id] }) {
+  const { S } = useStore();
+  if (id && !S.projects.some((x) => x.id === id)) return <Gone />;   // 다른 사람이 지웠으면 닫음
+  return <ProjectForm id={id} />;
+}
+
+function ProjectForm({ id }) {
   const { S } = useStore();
   const p = id ? E.proj(id) : { archived: false };
 
@@ -56,8 +63,10 @@ export default function ProjectModal({ args: [id] }) {
     if (!ask) { setAsk(true); E.toast(`「${p.name}」와 업무·일정·산출물·WBS·메모까지 모두 지워져. 되돌릴 수 없으니 한 번 더 누르면 삭제`); return; }
     closeModal(); deleteProject(id);
   } }, { l: p.archived ? "종료 풀기" : "종료", cls: "left", fn: () => {
-    p.archived = !p.archived; if (p.archived && S.ui.pid === id) S.ui.pid = "all";
-    if (form.save()) E.toast(p.archived ? `「${p.name}」 종료` : `「${p.name}」 종료 풀기`);   // 고친 칸도 같이 저장
+    p.archived = !p.archived;
+    if (!form.save()) { p.archived = !p.archived; return; }   // 저장이 안 되면(이름 없음 등) 종료도 되돌림
+    if (p.archived && S.ui.pid === id) { S.ui.pid = "all"; E.commit(); }
+    E.toast(p.archived ? `「${p.name}」 종료` : `「${p.name}」 종료 풀기`);   // 고친 칸도 같이 저장
   } }] : [];
 
   return (

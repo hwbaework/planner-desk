@@ -61,8 +61,8 @@ export function Modal({ title, wide = false, side = false, buttons = [], childre
             {buttons.map((b, i) => (
               <span key={i} style={{ display: "contents" }}>
                 {!isLeft(b) && i > 0 && isLeft(buttons[i - 1]) && <span style={{ flex: 1 }} />}
-                <button className={"btn " + (b.cls || "").replace(/\bleft\b/, "")} title={/primary/.test(b.cls || "") ? "Ctrl+Enter" : undefined}
-                  onClick={() => press(b, i)} onMouseLeave={() => armed === i && setArmed(-1)} title={b.title}>{armed === i ? b.ask || "한 번 더 누르면 삭제" : b.l}</button>
+                <button className={"btn " + (b.cls || "").replace(/\bleft\b/, "")} 
+                  onClick={() => press(b, i)} onMouseLeave={() => armed === i && setArmed(-1)} title={b.title || (/primary/.test(b.cls || "") ? "Ctrl+Enter" : undefined)}>{armed === i ? b.ask || "한 번 더 누르면 삭제" : b.l}</button>
               </span>
             ))}
           </div>

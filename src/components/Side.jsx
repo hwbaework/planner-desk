@@ -6,7 +6,7 @@ import { AdminNav } from "./Users.jsx";
 import { Icon } from "./ui.jsx";
 
 // 왼쪽 메뉴: 프로젝트 목록(빨간 숫자 = 위험 경고) + 화면 메뉴(경고 수·진행 중 수). 오프라인판 renderSide·renderTabs
-const TASK_KINDS = ["마감 지연", "정기 업무 지남", "개발 기한 지남", "테스트 대기"];
+const TASK_KINDS = ["마감 지연", "테스트 대기"];
 
 export default function Side() {
   const { S } = useStore();

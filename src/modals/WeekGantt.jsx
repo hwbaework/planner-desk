@@ -15,7 +15,7 @@ export default function WeekGantt({ from, pids }) {
     const r = rows.get(k);
     if (r) { r.a = r.a < i.date ? r.a : i.date; r.b = r.b > i.date ? r.b : i.date; r.done = r.done && i.done; r.late ||= i.late; continue; }
     const w = i.kind === "wbs" && E.S.wbs.find((x) => x.id === i.id);
-    const a = w ? (w.start > from ? w.start : from) : i.date, b = w ? (w.end < to ? w.end : to) : i.date;
+    const a = w ? (w.start > from ? w.start : from) : i.date, b = w ? (w.end && w.end < to ? w.end : to) : i.date;
     rows.set(k, { kind: i.icon === "bug" ? "bug" : i.kind, title: w ? w.title : i.title, a, b, done: !!i.done, late: !!i.late, click: i.click });
   }
   // 이 주를 통째로 지나가는 긴 업무·WBS 도 (캘린더는 마감일에만 보이므로) 그 주 안 구간으로

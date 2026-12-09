@@ -18,7 +18,7 @@ const openPost = (pid, id) => openModal(PostPanel, { pid, id });
 
 export function ProjPosts({ pid }) {
   useStore();
-  const p = E.proj(pid);
+  const p = E.proj(pid) || {};
   const [more, setMore] = useState(false);
   const key = (x) => x.ts || x.at || "";
   const posts = [...(p.posts || [])].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || key(b).localeCompare(key(a)));
@@ -41,7 +41,7 @@ export function ProjPosts({ pid }) {
 // 글 하나를 오른쪽 옆 패널로: 열면 바로 제목·내용 칸(누르면 바로 고침, "수정" 버튼 없음). 저장해야 들어감, 고친 채로 닫으면 한 번 알림
 function PostPanel({ pid, id }) {
   useStore();
-  const p = E.proj(pid), x = id ? (p.posts || []).find((y) => y.id === id) : null;
+  const p = E.proj(pid) || {}, x = id ? (p.posts || []).find((y) => y.id === id) : null;
   const [title, setTitle] = useState(x?.title || ""), [txt, setTxt] = useState(x?.text || "");
   if (id && !x) return null;
   const save = () => {

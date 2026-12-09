@@ -214,7 +214,12 @@ export class Desk extends DurableObject {
   accessOfWs(ws) {
     const sid = this.ctx.getTags(ws)[0];
     if (sid === "local") return this.access(null);
-    return this.access(sid ? this.session(sid) : { uid: "" });
+    const me = sid ? this.session(sid) : null;
+    if (!me) {   // 로그인이 끝난 연결: 아무것도 못 보게 하고 끊는다 (access(null) 은 관리자라서 넘기면 안 됨)
+      try { ws.close(4001, "expired"); } catch (e) {}
+      return { key: "x", all: false, edit: false, set: new Set() };
+    }
+    return this.access(me);
   }
   sees(acc, col, item) {
     if (acc.all) return true;

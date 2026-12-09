@@ -1,4 +1,3 @@
-import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 
@@ -10,14 +9,13 @@ const Row = ({ k, v }) => (
 );
 
 export default function Help() {
-  const { S } = useStore();
   return (
     <Modal title="사용 안내" buttons={[{ l: "닫기", cls: "primary", fn: closeModal }]}>
       <div className="sec-t">하루 흐름</div>
       <Row k="아침" v="대시보드 '오늘 할 일' → 지난 것부터 처리" />
       <Row k="일정이 생기면" v="캘린더 날짜 더블클릭 → 업무·일정 추가 (업무 목록·D-day에도 나옴)" />
       <Row k="단계 넘길 때" v="업무 창 '다음 →' 버튼. 개발로 넘겨도 같은 업무 하나 (기획·협의로 되돌릴 수 있음)" />
-      <Row k="회의 끝나고" v="메모·회의록 작성 → 액션 → 업무 만들기" />
+      <Row k="회의 끝나고" v="메모·회의록에 적어 두기 (업무는 업무 관리에서 추가)" />
       <Row k="계획 볼 때" v="타임라인 (WBS) → 제목(연·월)을 눌러 원하는 달로. 기획·개발 언제부터 같은 건 WBS 창 메모에" />
       <Row k="주말 전" v="상단 주간보고 → 복사" />
       <div className="sec-t">단축키</div>

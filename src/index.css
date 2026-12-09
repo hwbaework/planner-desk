@@ -271,7 +271,6 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); b
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 1.33; }
 
 /* 프로젝트 정보 메모: 패널 아래까지 길게, 글이 길면 그만큼 늘어남(다 보이게) */
-textarea.memo-long { min-height: max(240px, calc(100vh - 680px)); field-sizing: content; resize: vertical; }
 
 /* 업무 보드: 추가한 단계 칸 머리의 삭제 x(마우스 올리면 보임, 한 번 누르면 빨강 → 한 번 더 누르면 삭제), 맨 끝 "단계 추가" 칸 */
 .flow-board .col-h { display: flex; align-items: center; gap: 4px; }
@@ -303,7 +302,7 @@ textarea.memo-long { min-height: max(240px, calc(100vh - 680px)); field-sizing: 
 .flow-add input { flex: 1; }
 
 /* Card: rounded-xl border bg-card shadow-sm, 안쪽 좌우 여백 16px, 제목 font-semibold */
-.card, .kpi, .wk, .ov3, .mx, .cal, .tlw, .sb { border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel); box-shadow: var(--shadow); }
+.card, .wk, .mx, .cal, .sb { border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel); box-shadow: var(--shadow); }
 .card { overflow: hidden; }
 /* 전체 보기 맨 위 프로젝트 카드 (플로우 프로젝트 홈처럼) */
 /* 프로젝트 기록 (대시보드, 플로우처럼 글이 쌓임) */
@@ -332,8 +331,8 @@ textarea.memo-long { min-height: max(240px, calc(100vh - 680px)); field-sizing: 
 .card-h { padding: 8px 16px; min-height: 0; border-bottom: 1px solid var(--line); }
 .card-h h3 { font-size: 16px; font-weight: 600; line-height: 1; }
 .card-b { padding: 16px; }
-.kpi, .wk, .sb { padding: 20px 24px; }
-.kpi:hover, .sb:hover { border-color: var(--line); box-shadow: var(--shadow-md); }
+.wk, .sb { padding: 20px 24px; }
+.sb:hover { border-color: var(--line); box-shadow: var(--shadow-md); }
 
 /* 보드: 칸은 muted, 카드는 작은 Card */
 .col { border-radius: var(--r-xl); background: var(--sub); }
@@ -430,7 +429,6 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 .badge.cnt-b { background: var(--sub); color: var(--text); margin-left: 6px; }
 
 /* 시스템 접속 = shadcn 표: 이름 · 주소 · 아이디 · 비밀번호, 값 옆에 복사·보기 아이콘 */
-.acc-t .acc-url { max-width: 0; width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 프로젝트 색 고르기: 색 동그라미, 고른 것은 체크 + 테두리 고리 */
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 36px; }

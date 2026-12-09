@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { DONE, stepOf, stepOpts, stepValues } from "../lib/step.js";
-import { stLabel, stageLabel, Icon, DelIcon, Avatar } from "../components/ui.jsx";
+import { Icon, DelIcon, Avatar } from "../components/ui.jsx";
 import * as E from "../legacy/engine.js";
 
 // 업무 창 (오프라인판 editTask: openForm + 진행 기록)
@@ -15,18 +15,24 @@ export function Bail({ msg }) {
   return null;
 }
 
+// 열어 둔 항목이 없어졌을 때(다른 사람이 지움): 빈 창을 남기지 않고 닫는다
+export function Gone() {
+  useEffect(() => { closeModal(); }, []);
+  return null;
+}
+
 // ── 오프라인판 openForm 의 칸 정의(fields)를 그대로 그리는 도우미 ──
 const NO_KEY = ["ro", "html", "raw", "sec"];
-const optsOf = (f) => f.opts.map((o) => (Array.isArray(o) ? o : [o, o]));
+const optsOf = (f, vals) => (typeof f.opts === "function" ? f.opts(vals || {}) : f.opts).map((o) => (Array.isArray(o) ? o : [o, o]));
 const initOf = (f, obj) => {
   const v = obj[f.k] !== undefined && obj[f.k] !== null && obj[f.k] !== "" ? obj[f.k] : f.v ?? "";
   if (f.t === "check") return !!v;
-  if (f.t === "select") { const ov = optsOf(f).map(([x]) => String(x)); return ov.includes(String(v)) ? String(v) : ov[0] ?? ""; }   // 맞는 항목이 없으면 브라우저처럼 첫 항목
+  if (f.t === "select") { const ov = optsOf(f, obj).map(([x]) => String(x)); return ov.includes(String(v)) ? String(v) : ov[0] ?? ""; }   // 맞는 항목이 없으면 브라우저처럼 첫 항목
   return String(v);
 };
 export function useForm(fields, obj) {
   const [vals, setVals] = useState(() => Object.fromEntries(fields.filter((f) => !NO_KEY.includes(f.t)).map((f) => [f.k, initOf(f, obj)])));
-  const set = (k, v) => setVals((o) => ({ ...o, [k]: v }));
+  const set = (k, v) => setVals((o) => ({ ...o, [k]: v, ...(k === "projectId" && "wbsId" in o && o.projectId !== v ? { wbsId: "" } : {}) }));   // 프로젝트를 바꾸면 관련 WBS 는 비움
   // 조건 칸: 기준 칸 값이 맞을 때만 보임 (기준 칸이 없으면 보임)
   const test = (k, want) => { if (!(k in vals)) return true; return want.startsWith("!") ? vals[k] !== want.slice(1) : vals[k] === want; };
   const cell = (f, full = f.full) => {
@@ -35,7 +41,7 @@ export function useForm(fields, obj) {
     let input;
     const on = (e) => set(f.k, e.target.value);
     if (f.t === "textarea") input = <textarea data-k={f.k} placeholder={f.ph || ""} value={vals[f.k]} onChange={on} />;
-    else if (f.t === "select") input = <select data-k={f.k} value={vals[f.k]} onChange={on}>{optsOf(f).map(([ov, ol]) => <option key={ov} value={ov}>{ol}</option>)}</select>;
+    else if (f.t === "select") input = <select data-k={f.k} value={vals[f.k]} onChange={on}>{optsOf(f, vals).map(([ov, ol]) => <option key={ov} value={ov}>{ol}</option>)}</select>;
     else if (f.t === "ro") input = <input type="text" value={initOf(f, obj)} disabled className="mono" />;
     else input = <input type={f.t} data-k={f.k} value={vals[f.k]} placeholder={f.ph || ""} onChange={on} />;
     const shown = !f.show || (test(f.show[0], f.show[1]) && (!f.show[2] || test(f.show[2], f.show[3])));
@@ -52,8 +58,9 @@ export function useForm(fields, obj) {
     const v = {};
     fields.filter((f) => !NO_KEY.includes(f.t)).forEach((f) => (v[f.k] = f.t === "check" ? !!vals[f.k] : String(vals[f.k] ?? "").trim()));
     const miss = fields.find((f) => f.req && !v[f.k]);
-    if (miss) { E.toast(`${miss.l} 입력 필요`); return false; }
-    if (v.start && ((v.end && v.start > v.end) || (v.due && v.start > v.due))) { E.toast("시작일이 종료일보다 늦을 수 없어"); return false; }
+    if (miss) { E.toast(`${typeof miss.l === "function" ? miss.l(vals) : miss.l} 입력 필요`); return false; }
+    const noStart = v._type === "doc" || v._step === "_recur";   // 시작일 칸이 안 보이는 종류
+    if (!noStart && v.start && ((v.end && v.start > v.end) || (v.due && v.start > v.due))) { E.toast("시작일이 종료일보다 늦을 수 없어"); return false; }
     if (onSave(v) === false) return false;
     E.closeModal(); return true;
   };
@@ -67,13 +74,12 @@ export function useFirstFocus(ref) {
 export default function TaskModal({ args: [id, preset] }) {
   const { S } = useStore();
   if (!E.activeProjects().length) return <Bail msg="프로젝트를 먼저 만들어줘" />;
-  if (id && !S.tasks.some((t) => t.id === id)) return null;
+  if (id && !S.tasks.some((t) => t.id === id)) return <Gone />;
   return <TaskForm id={id} preset={preset} />;
 }
 
 function TaskForm({ id, preset }) {
   const { S } = useStore();
-  const [, bump] = useReducer((n) => n + 1, 0);
   const bodyRef = useRef(null);
   // 정기 업무 칸에서 연 "추가"(kind: recur)는 단계가 정기 업무로 시작 (업무에 kind 값은 남기지 않음)
   const [fresh] = useState(() => {
@@ -96,9 +102,9 @@ function TaskForm({ id, preset }) {
     { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
     ...(id ? [] : [{ k: "phase", l: "방법론 단계", t: "select", opts: E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`]), v: E.currentPhase(x.projectId) || "P1", show: ["_type", "doc"] }]),
     // 무슨 일인지(일반 업무·정기 업무·협의(회의)·기획 …)는 "단계" 하나로 고른다. 정기 업무는 새로 만들 때만 (lib/step.js). 개발로 넘어가도 같은 업무의 단계일 뿐. 회신·자료를 기다리는 중이면 대기 표시
-    { k: "_step", l: "단계", t: "select", opts: id ? stepOpts() : [stepOpts()[0], ["_recur", "정기 업무"], ...stepOpts().slice(1)], aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중" } },
+    { k: "_step", l: "단계", t: "select", opts: (v) => (id || v._type === "issue" ? stepOpts() : [stepOpts()[0], ["_recur", "정기 업무"], ...stepOpts().slice(1)]), aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중" } },
     { k: "_wait", l: "대기 중", t: "check", inLabel: true },   // 단계 이름 줄 오른쪽에 작게 (aside)
-    { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: [["", "-"], ...E.wbsSelectOpts(x.projectId)] },
+    { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: (v) => [["", "-"], ...E.wbsSelectOpts(v.projectId || x.projectId)] },
     { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장", v: id ? undefined : E.myName() },
     { k: "start", l: "시작일", t: "date" },
     { k: "due", l: "마감일", t: "date" },
@@ -122,9 +128,14 @@ function TaskForm({ id, preset }) {
   // 진행 기록 입력칸
   const [tlText, setTlText] = useState("");
   const [editing, setEditing] = useState(null);
-  // 기록은 창 안에서만 고치고(추가·수정·삭제) 저장을 눌러야 업무에 들어감. 취소하면 열 때 그대로
-  const [log, setLog] = useState(() => (x.log || []).map((e) => ({ ...e })));
-  const logDirty = JSON.stringify(log) !== JSON.stringify(x.log || []);
+  // 채팅은 보내는 즉시 저장된다(수정·삭제도): 이미 있는 업무는 바로 업무에 적고 commit. 새로 만드는 중이면 만들 때 같이 들어감
+  const [newLog, setNewLog] = useState([]);
+  const log = id ? x.log || [] : newLog;
+  const putLog = (make) => {
+    if (!id) { setNewLog(make(newLog)); return; }
+    if (!S.tasks.includes(x)) return;
+    x.log = make(x.log || []); x.updatedAt = new Date().toISOString(); E.commit();
+  };
 
   // "완료"·"완료 취소" 버튼: 고른 단계 대신 이 단계로 저장 (완료 = 완료(제출), 완료 취소 = 끝내기 전 단계, 없으면 일반 업무)
   const stepRef = useRef(null);
@@ -133,7 +144,7 @@ function TaskForm({ id, preset }) {
     const rDesc = v._desc, rPlan = v._plan; delete v._desc; delete v._plan;
     if (!id && type === "doc") {   // 산출물로 저장 (산출물 창과 같은 값)
       S.docs.push({ id: E.uid("d"), name: v.title, projectId: v.projectId, phase: v.phase || "P1", status: "미착수", version: "v0.1", owner: v.owner || "", plan: v.due || "", path: v.link || "", memo: v.memo || "",
-        requestedAt: "", approvedAt: "", order: 99, history: [{ at: E.today(), ts: new Date().toISOString(), text: "추가 (미착수)" }] });
+        requestedAt: "", approvedAt: "", order: 99, history: [] });
       E.commit(); E.toast("산출물 추가했어"); return;
     }
     delete v.phase;
@@ -143,7 +154,7 @@ function TaskForm({ id, preset }) {
       r.day = r.freq === "monthly" ? Math.max(1, Math.min(31, Number(v.mday) || 1)) : Number(v.wday) || 0;
       r.nextDue = E.recurFirst(r); S.recurring.push(r); E.commit(); E.toast("정기 업무 추가했어"); return;
     }
-    ["freq", "wday", "mday", "nextDue", "recipient"].forEach((k) => delete v[k]);
+    ["freq", "wday", "mday"].forEach((k) => delete v[k]);
     // 고른 단계 → 저장값(status, stage). 단계가 바뀐 날·개발 시작일은 E.setStage 가 적음
     const step = stepRef.current ?? v._step ?? "", wait = !!v._wait; delete v._step; delete v._wait;
     const sv = stepValues(step, wait); v.status = sv.status; const newStage = "stage" in sv ? sv.stage : undefined;
@@ -151,18 +162,16 @@ function TaskForm({ id, preset }) {
     // 이슈로도 등록: 이슈를 만들고 이 업무와 연결 (이슈에서 업무 단계·완료가 보이고, 업무에는 출처 이슈)
     const issueR = !id && v._issue ? E.workAddIssue(v, rDesc || "") : null;
     if (issueR) { v.riskId = issueR.id; issueR.plan = rPlan || ""; }
-    if (id && risk && rDesc !== undefined) { risk.desc = rDesc; risk.plan = rPlan || ""; risk.title = v.title || risk.title; risk.updatedAt = new Date().toISOString(); }
+    if (id && risk && rDesc !== undefined) { risk.desc = rDesc; risk.plan = rPlan || ""; risk.title = v.title || risk.title; if ("owner" in v) risk.owner = v.owner; if ("due" in v) risk.due = v.due; risk.updatedAt = new Date().toISOString(); }
     delete v._issue;
     v.updatedAt = new Date().toISOString();
     const pend = tlText.trim();
     if (id) {
-      x.log = log;
-      const prev = x.status, chg = [["owner", "담당"], ["due", "마감"], ["link", "링크"], ["stage", "단계"]].filter(([k]) => k in v && (x[k] || "") !== (v[k] || "")).map(([k, l]) => `${l}: ${x[k] || "없음"} → ${v[k] || "없음"}`);
-      if (chg.length) E.logTask(x, "status", chg.join(" · "));
-      Object.assign(x, v); putStage(x); E.markDone(x, prev); if (prev !== x.status) E.logTask(x, "status", `${prev} → ${x.status}`); if (pend) E.logTask(x, "comment", pend, E.today(), { by: E.myName() });
+      const prev = x.status;
+      Object.assign(x, v); putStage(x); E.markDone(x, prev); if (pend) E.logTask(x, "comment", pend, E.today(), { by: E.myName() });
     } else {
       // 다른 화면에서 넘겨준 연결(화면·산출물·요구사항·회의록·결함)은 칸이 없어도 그대로 가져감
-      const keep = Object.fromEntries(["docIds", "reqIds", "noteId", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
+      const keep = Object.fromEntries(["kind", "docIds", "reqIds", "noteId", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
       const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString() }, keep, v, log.length ? { log } : {}); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, E.today(), { by: E.myName() }); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
     E.commit();
@@ -179,43 +188,42 @@ function TaskForm({ id, preset }) {
   const [logOpen, setLogOpen] = useState(true);
   const logFolded = !logOpen;
   const openLogPane = () => { setLogOpen((o) => !o); setTimeout(() => newRef.current?.focus(), 0); };
-  // 기록 추가: 아래 입력칸에 적고 Enter·보내기 (날짜는 적은 날, 쓴 사람 by). 저장을 눌러야 들어감
+  // 기록 추가: 아래 입력칸에 적고 Enter·보내기 (날짜는 적은 날, 쓴 사람 by). 바로 저장(putLog)
   const addTaskLog = () => {
     const text = tlText.trim(); if (!text) return;
-    const tmp = { log: [...log] }; E.logTask(tmp, "comment", text, E.today(), { by: E.myName() }); setLog(tmp.log);
+    putLog((l) => { const tmp = { log: [...l] }; E.logTask(tmp, "comment", text, E.today(), { by: E.myName() }); return tmp.log; });
     setTlText(""); setEditing(null);
   };
   const newRef = useRef(null);
   // 채팅처럼 오래된 것이 위·새 것이 아래: 열 때와 추가할 때 맨 아래로
   const listRef = useRef(null);
   useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [log.length, logOpen]);
-  const delTaskLog = (lid) => { setLog((l) => l.filter((e) => e.id !== lid)); setEditing(null); };
-  const saveTaskLog = (lid, at, text) => {
+  const delTaskLog = (lid) => { putLog((l) => l.filter((e) => e.id !== lid)); setEditing(null); };
+  const saveTaskLog = (lid, text) => {
     if (!log.some((z) => z.id === lid)) return;
     const tx = text.trim(); if (!tx) { E.toast("내용을 적어줘"); return; }
-    setLog((l) => l.map((e) => (e.id === lid ? { ...e, text: tx, at: at || e.at } : e))); setEditing(null);
+    putLog((l) => l.map((e) => (e.id === lid ? { ...e, text: tx } : e))); setEditing(null);
   };
 
   // 산출물·정기 업무에는 기록이 없다: 산출물 탭이나 단계 정기 업무면 기록 칸을 숨김 (그 창들과 같은 모양: 칸들 | 메모)
   const noLog = !id && (form.vals._type === "doc" || form.vals._step === "_recur");
   const side = fields.filter((f) => f.side);
   // 다음 단계 버튼: "다음 →" 하나 (어디로 가는지는 마우스를 올리면)
-  const nextName = id ? E.flowNextName("task", x) : "";
-  const nextLabel = nextName ? "다음 →" : "완료됨";
-  const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.tasks = S.tasks.filter((t) => t.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
+  const nextName = id && x.status !== DONE ? E.flowNextName("task", x) : "";
+  const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { E.closeModal(); E.delWork("task", id); } }] : [])
     .concat(!id ? [] : form.vals._step === DONE
       ? [{ l: "완료 취소", cls: "left", title: "끝내기 전 단계로 되돌려 저장", fn: () => saveAs(x.stage && x.stage !== DONE ? x.stage : "") }]
       : [{ l: "완료", cls: "left ok", title: "완료(제출)로 바꿔 저장", fn: () => saveAs(DONE) }])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }])
     // 저장 옆: 저장하고 다음 단계로
-    .concat(id && nextName ? [{ l: nextLabel, title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
+    .concat(id && nextName ? [{ l: "다음 →", title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
 
   return (
-    <Modal title={id ? (x.riskId ? "이슈" : "업무·일정") : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : fresh._recur ? "정기 업무 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={logDirty}>
+    <Modal title={id ? (x.riskId ? "이슈" : "업무·일정") : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : fresh._recur ? "정기 업무 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={!id && newLog.length > 0}>
       <div className={`form-split log-split three${logFolded ? " folded" : ""}${noLog ? " no-log" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
         <div className="fs-main">
           {id || one ? null : <div className="seg add-type">{[["task", "업무"], ["issue", "이슈"], ["doc", "산출물"]].map(([k, l]) => (
-            <button key={k} type="button" className={(form.vals._type || "task") === k ? "on" : ""} onClick={() => { form.set("_type", k); if (k === "doc" && form.vals._step === "_recur") form.set("_step", ""); }}>{l}</button>
+            <button key={k} type="button" className={(form.vals._type || "task") === k ? "on" : ""} onClick={() => { form.set("_type", k); if (k !== "task" && form.vals._step === "_recur") form.set("_step", ""); }}>{l}</button>
           ))}</div>}
           <div className="form">{fields.filter((f) => !f.side).map((f) => form.cell(f))}</div>
           {fromNote ? <div className="small mt-3">출처 회의록: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); S.ui.pid = fromNote.projectId; S.ui.noteId = fromNote.id; E.selTab("notes"); }}>{fromNote.title || fromNote.date}</a></div> : null}
@@ -277,7 +285,7 @@ function TaskLog({ x, editing, setEditing, onDel, onSave }) {
           : <div className={"msg" + (mine ? " end" : "")} data-lid={e.id}>
               <Avatar name={e.by || me} size={24} />
               <div className="msg-c">
-                {editing === e.id ? <LogEdit e={e} onSave={(at, tx) => onSave(e.id, at, tx)} onCancel={() => setEditing(null)} /> : <>
+                {editing === e.id ? <LogEdit e={e} onSave={(tx) => onSave(e.id, tx)} onCancel={() => setEditing(null)} /> : <>
                   <div className="bubble-w"><div className={"bubble" + (mine ? "" : " muted")}>{logText(e)}</div>{acts(e, true)}</div>
                   {e.to || e.link ? <div className="msg-f">{e.to ? <>→ {e.to}</> : null}{e.to && e.link ? " · " : null}{e.link ? lk(e.link) : null}</div> : null}
                 </>}
@@ -288,11 +296,11 @@ function TaskLog({ x, editing, setEditing, onDel, onSave }) {
   });
 }
 function LogEdit({ e, onSave, onCancel }) {
-  const at = e.at || "", [tx, setTx] = useState(e.text || "");
+  const [tx, setTx] = useState(e.text || "");
   const ref = useRef(null);
   useEffect(() => { ref.current?.focus(); }, []);
   return (
     <div className="log-edit"><textarea className="le-tx" ref={ref} value={tx} onChange={(ev) => setTx(ev.target.value)} />
-      <div><button className="btn sm primary" onClick={() => onSave(at, tx)}>저장</button> <button className="btn sm" onClick={onCancel}>취소</button></div></div>
+      <div><button className="btn sm primary" onClick={() => onSave(tx)}>저장</button> <button className="btn sm" onClick={onCancel}>취소</button></div></div>
   );
 }

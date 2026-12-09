@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import * as E from "../legacy/engine.js";
 import { openModal } from "../lib/modal.js";
 import { Modal } from "./Modal.jsx";
-import { useStore } from "../lib/store.js";
+import { useStore, clearLocal } from "../lib/store.js";
 import { openTrash } from "./Trash.jsx";
 import { Avatar, Icon } from "./ui.jsx";
 
@@ -52,7 +52,7 @@ export function Account() {
   useOutside(open, setOpen, ".acc-wrap");
   if (!me || !me.id) return null;
   const go = (fn) => () => { setOpen(false); fn(); };
-  const dark = S.settings?.theme === "dark";
+  const dark = E.pref("theme") === "dark";
   return (
     <span className="me-wrap acc-wrap">
       <button className="me-btn" title={me.name || me.id} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}><Avatar name={me.name || me.id} size={28} /></button>
@@ -63,7 +63,7 @@ export function Account() {
           <div className="sel-it" role="menuitem" onClick={go(() => E.openSettings())}><Icon n="settings" />설정</div>
           <div className="sel-it" role="menuitem" onClick={go(() => E.toggleTheme())}><Icon n="contrast" />{dark ? "라이트 모드" : "다크 모드"}</div>
           <div className="sel-sep"></div>
-          <div className="sel-it" role="menuitem" onClick={go(() => (location.href = "/__logout"))}><Icon n="logout" />로그아웃</div>
+          <div className="sel-it" role="menuitem" onClick={go(() => { clearLocal(); location.href = "/__logout"; })}><Icon n="logout" />로그아웃</div>
         </div>
       ) : null}
     </span>

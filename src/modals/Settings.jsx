@@ -1,27 +1,15 @@
 import { useState } from "react";
 import * as E from "../legacy/engine.js";
-import { Avatar, Icon } from "../components/ui.jsx";
+import { Icon } from "../components/ui.jsx";
 import { addFlowStep, delFlowStep, moveFlowStep } from "../lib/step.js";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { useMe, renameMe } from "../components/Users.jsx";
-import { useForm, FormBody, isWide, formButtons } from "./kit/form.jsx";
+import { useForm, FormBody, formButtons } from "./kit/form.jsx";
 
 // 설정 (오프라인판 openSettings, 웹판: 다른 이름으로 저장 없음)
 export const opens = ["openSettings"];
-
-// 오프라인판 dataInfo
-function DataInfo({ S }) {
-  const kb = Math.round(JSON.stringify(S).length / 1024);
-  const n = S.tasks.length + S.docs.length + S.reqs.length + S.risks.length + S.wbs.length + S.notes.length + S.events.length;
-  return (
-    <div className="note-box" style={{ marginTop: 14 }}>
-      데이터 {n.toLocaleString()}건 · 약 {kb.toLocaleString()}KB (브라우저 저장 한도는 보통 5MB)
-      {" "}· 마지막 파일 저장 {S.fileSavedAt ? S.fileSavedAt.slice(0, 16).replace("T", " ") : "없음"}
-    </div>
-  );
-}
 
 // 이름은 로그인한 계정 이름을 쓰고(메일 문구), 저장 폴더·추가 휴일은 웹판에선 안 씀(예전 값은 그대로 둠).
 // 업무 흐름 단계는 모두가 같이 쓰는 값이라 관리자만 고침.
@@ -55,7 +43,7 @@ function FlowSteps() {
           </span>
         ))}
       </div>
-      <div className="flow-add">
+      <div className="flow-add" data-nosnap="1">
         <select value={after} onChange={(e) => setAfter(e.target.value)} aria-label="넣을 자리">
           {steps.slice(0, -1).map((s) => <option key={s} value={s}>{s} 다음</option>)}
         </select>
@@ -93,9 +81,10 @@ function SettingsForm({ admin, name, id }) {
     { k: "desktopNotify", l: "알림", t: "select", opts: [["off", "끄기"], ["on", "켜기"]] },
     admin ? { k: "flow", l: "업무 흐름 단계", t: "raw", full: true, html: <FlowSteps /> } : null,
   ].filter(Boolean);
-  const form = useForm(fields, S.settings, (v) => {
-    const turnOn = v.desktopNotify === "on" && S.settings.desktopNotify !== "on";
-    Object.assign(S.settings, v); E.commit();
+  // 글자 크기·테마·알림은 내 화면 설정: 이 브라우저에만 (E.setPrefs)
+  const form = useForm(fields, { fontScale: E.pref("fontScale"), theme: E.pref("theme"), desktopNotify: E.pref("desktopNotify") }, (v) => {
+    const turnOn = v.desktopNotify === "on" && E.pref("desktopNotify") !== "on";
+    E.setPrefs(v);
     if (turnOn) E.enableNotify();
   });
   const extraBtns = [
@@ -106,7 +95,7 @@ function SettingsForm({ admin, name, id }) {
   ].filter(Boolean);
   return (
     <Modal title="설정" wide buttons={formButtons(extraBtns, form.save)}>
-      <FormBody form={form} fields={fields} extra={<DataInfo S={S} />} />
+      <FormBody form={form} fields={fields} />
     </Modal>
   );
 }

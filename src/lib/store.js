@@ -54,7 +54,6 @@ function getSnap() {
 }
 const subscribe = (f) => { subs.add(f); return () => subs.delete(f); };
 export const useStore = () => useSyncExternalStore(subscribe, getSnap, getSnap);
-export const getState = () => S;
 // S를 직접 고치고 저장 없이 화면만 다시 그릴 때 (필터·접기 등)
 export const touch = () => emit();
 
@@ -100,7 +99,6 @@ export function undo() {
   if (ops.length) send(ops); else emit();
   return undoStack.length;
 }
-export const undoCount = () => undoStack.length;
 
 // 바뀐 것만 골라 op로
 function diff() {
@@ -133,6 +131,9 @@ function diff() {
 }
 
 // 가져오기: 서버 데이터를 통째로 바꿈
+// 로그아웃할 때: 이 브라우저에 둔 데이터와 아직 못 보낸 변경을 지운다 (다음에 들어오는 사람에게 안 보이게)
+export function clearLocal() { try { localStorage.removeItem(CACHE_KEY); localStorage.removeItem(PENDING_KEY); } catch {} }
+
 export function replaceAll(data) {
   undoStack.push(lastJson);
   assign(data); base = index(S);
@@ -141,7 +142,6 @@ export function replaceAll(data) {
   pending.push(msg); savePending(); lsSet(CACHE_KEY, strip(S));
   wsSend(msg); emit();
 }
-export const exportData = () => strip(S);
 
 function send(ops) {
   const msg = { type: "ops", reqId: uid("r"), ops };
@@ -186,7 +186,7 @@ function handle(m) {
       assign(m.state); base = index(S, m.state._ords);
       // 아직 확인 안 된 내 변경은 다시 얹고 다시 보냄
       for (const p of pending) { applyMsg(p); wsSend(p); }
-      lastJson = JSON.stringify(strip(S)); lastCount = count();
+      lastJson = JSON.stringify(strip(S)); lastCount = count(); undoStack = [];
       lsSet(CACHE_KEY, strip(S));
       emit(); fireRemote(first ? "snapshot" : "remote");
       return;
@@ -205,7 +205,7 @@ function handle(m) {
       toast("저장 안 됨: " + m.message, { level: "danger" });
       break;
     case "ops":   // 다른 창에서 고친 것
-      applyMsg(m); lastJson = JSON.stringify(strip(S)); lastCount = count();
+      applyMsg(m); lastJson = JSON.stringify(strip(S)); lastCount = count(); undoStack = [];   // 통째로 되돌리면 방금 받은 남의 변경이 지워지므로 비움
       lsSet(CACHE_KEY, strip(S));
       emit(); fireRemote("remote");
       return;

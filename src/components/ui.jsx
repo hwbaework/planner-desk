@@ -33,14 +33,6 @@ export const stLabel = (s) => (s === "완료" ? "완료(제출)" : s);
 export const Badge = ({ cls, children, ...rest }) => <span className={`badge b-${cls}`} {...rest}>{children}</span>;
 export const TypeIcon = ({ kind }) => <Raw html={E.typeIcon(kind)} style={{ display: "contents" }} />;
 
-// 오프라인판 epicTag 와 같은 색
-export function EpicTag({ name }) {
-  if (!name) return null;
-  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const [fg, bg] = E.EPIC_COLORS[h % E.EPIC_COLORS.length];
-  return <span className="epic-lz" style={{ color: fg, background: bg, borderColor: fg + "33" }}>{name}</span>;
-}
-
 // 오프라인판 pageHead
 // 화면 제목 줄: 제목과 버튼만. 제목 아래 설명·숫자 줄은 두지 않는다 (모든 화면 같게)
 export function PageHead({ title, actions }) {

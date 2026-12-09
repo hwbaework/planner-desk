@@ -12,6 +12,9 @@ const call = (body) => fetch("/api/trash", body ? { method: "POST", headers: { "
 
 export const openTrash = () => openModal(TrashModal);
 
+// 없앤 기능의 데이터(화면·기능·TC·데이터 협의·예전 전달·일정)는 되살려도 바로 다시 지워지므로 되살리기 없음
+const GONE = ["screens", "funcs", "tcs", "datas", "handoffs", "events"];
+
 function TrashModal() {
   const [items, setItems] = useState(null);
   const [sure, setSure] = useState("");   // 두 번 눌러야 지워지는 버튼: 지금 한 번 눌린 것
@@ -20,7 +23,7 @@ function TrashModal() {
 
   // 되살리기 = 그 항목을 다시 저장 (서버가 휴지통에서 뺌). 프로젝트는 같이 지워진 항목도 함께
   const restore = (it) => {
-    const back = it.col === "projects" ? [it, ...items.filter((x) => x.col !== "projects" && x.data.projectId === it.id)] : [it];
+    const back = it.col === "projects" ? [it, ...items.filter((x) => x.col !== "projects" && !GONE.includes(x.col) && x.data.projectId === it.id && Math.abs((x.at || 0) - (it.at || 0)) < 10000)] : [it];   // 프로젝트와 같이(같은 때) 지워진 것만
     back.forEach((x) => { if (!E.S[x.col].some((y) => y.id === x.id)) E.S[x.col].push(x.data); });
     E.commit();
     setItems(items.filter((x) => !back.includes(x)));
@@ -46,7 +49,7 @@ function TrashModal() {
                   <td><span className="muted small">{KIND[it.col] || it.col}</span>{" "}{nameOf(it.data)}</td>
                   <td className="nowrap small muted">{it.by} · {when(it.at)}</td>
                   <td className="nowrap" style={{ textAlign: "right" }}>
-                    <button className="btn sm" onClick={() => restore(it)}>되살리기</button>{" "}
+                    {GONE.includes(it.col) ? null : <><button className="btn sm" onClick={() => restore(it)}>되살리기</button>{" "}</>}
                     <button className="btn sm danger" onClick={twice(key, () => purge(it))}>{sure === key ? "한 번 더 누르면 삭제" : "완전 삭제"}</button>
                   </td>
                 </tr>

@@ -33,6 +33,7 @@ export function delFlowStep(name) {
   if (E.FLOW_FIXED.includes(name)) return false;
   const n = E.S.tasks.filter((t) => t.stage === name && t.status !== DONE).length;
   if (n) { E.toast(`이 단계에 진행 중인 항목 ${n}건이 있어 지울 수 없음`); return false; }
+  E.S.tasks.forEach((t) => { if (t.stage === name) t.stage = ""; });   // 끝난 업무가 없어진 단계를 가리키지 않게 (완료 취소하면 일반 업무로)
   E.S.settings.flowSteps = E.flowSteps().filter((x) => x !== name); E.commit(); return true;
 }
 // 끌어서 옮기기: name 을 to 앞에(협의 앞은 안 되고 그 다음으로)

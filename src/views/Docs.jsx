@@ -168,7 +168,7 @@ export default function Docs() {
   const naN = S.docs.filter((d) => d.projectId === pid && d.status === "해당없음").length;
   const hid = new Set(S.ui.docHide || DOC_HIDE), cols = DOC_COLS.filter(([k]) => !hid.has(k));
   // 단계 숨김 = 토글: 위 단계 칩(켠 것 = 보임)을 눌러 하나씩 숨기고 보이기. 프로젝트마다 (p.docOff, 산출물은 그대로)
-  const p = E.proj(pid), off = p.docOff || [];
+  const p = E.proj(pid) || {}, off = p.docOff || [];
   const flip = (id) => { p.docOff = off.includes(id) ? off.filter((x) => x !== id) : [...off, id]; E.commit(); };
   const toggle = (k) => { const h = new Set(hid); if (h.has(k)) h.delete(k); else h.add(k); S.ui.docHide = [...h]; E.persistUI(); E.render(); };
   const onMenu = (e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); };

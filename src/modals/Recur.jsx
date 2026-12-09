@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useStore } from "../lib/store.js";
 import { Modal } from "../components/Modal.jsx";
-import { Bail, useForm, useFirstFocus } from "./Task.jsx";
+import { Bail, Gone, useForm, useFirstFocus } from "./Task.jsx";
 import * as E from "../legacy/engine.js";
 
 // 정기 업무 창 (오프라인판 editRecur)
@@ -10,7 +10,7 @@ export const opens = ["editRecur"];
 export default function RecurModal({ args: [id] }) {
   const { S } = useStore();
   if (!E.activeProjects().length) return <Bail msg="프로젝트를 먼저 만들어줘" />;
-  if (id && !S.recurring.some((x) => x.id === id)) return null;
+  if (id && !S.recurring.some((x) => x.id === id)) return <Gone />;
   return <RecurForm id={id} />;
 }
 
@@ -37,13 +37,13 @@ function RecurForm({ id }) {
     v.day = v.freq === "monthly" ? Math.max(1, Math.min(31, Number(v.mday) || 1)) : Number(v.wday) || 0;
     delete v.wday; delete v.mday;
     v.nextDue = E.recurFirst(v);   // 다음 날짜는 주기·요일로 정해짐 (칸 없음)
-    if (id) Object.assign(r, v); else S.recurring.push(Object.assign({ id: E.uid("r"), history: [], lastDone: "" }, v));
+    if (id) Object.assign(S.recurring.find((x) => x.id === id) || r, v); else S.recurring.push(Object.assign({ id: E.uid("r"), history: [], lastDone: "" }, v));
     E.commit();
   };
 
   const saveEnd = (on) => { endRef.current = on; if (!form.submit(onSave)) endRef.current = null; };
   const buttons = (id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.recurring = S.recurring.filter((x) => x.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
-    .concat(!id ? [] : r.status === "완료"
+    .concat(!id ? [] : (S.recurring.find((x) => x.id === id) || r).status === "완료"
       ? [{ l: "완료 취소", cls: "left", title: "다시 되풀이", fn: () => saveEnd(false) }]
       : [{ l: "완료", cls: "left ok", title: "이 정기 업무를 끝내고 저장 (오늘 뒤로는 되풀이 안 함)", fn: () => saveEnd(true) }])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: () => form.submit(onSave) }]);

@@ -4,6 +4,7 @@ import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { useForm, FormBody, formButtons, Run } from "./kit/form.jsx";
+import { Gone } from "./Task.jsx";
 
 // 산출물 (오프라인판 editDoc)
 export const opens = ["editDoc"];
@@ -55,6 +56,8 @@ function DocForm({ id, phaseId, status }) {
 }
 
 export default function DocModal({ args: [id, phaseId, status] }) {
+  const { S } = useStore();
+  if (id && !S.docs.some((x) => x.id === id)) return <Gone />;   // 다른 사람이 지웠으면 닫음
   if (!E.activeProjects().length) return <Run fn={() => E.toast("프로젝트를 먼저 만들어줘")} />;
   return <DocForm id={id} phaseId={phaseId} status={status} />;
 }
