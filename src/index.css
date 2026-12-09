@@ -526,3 +526,6 @@ input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
 /* 업무 창 "완료" 버튼: 끝난 표시(초록 체크)와 같은 초록 */
 .btn.ok { background: #10b981; border-color: #10b981; color: #fff; box-shadow: none; }
 .btn.ok:hover { background: color-mix(in oklab, #10b981 90%, transparent); }
+/* 산출물 창: 만들 때 창(업무·일정 창의 산출물 탭)과 같은 폭·배치 (칸들 | 메모) */
+.modal.wide:has(.doc-split) { max-width: 1380px; }
+.form-split.doc-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); min-height: 580px; }   /* 만들 때 창 높이와 같게 */

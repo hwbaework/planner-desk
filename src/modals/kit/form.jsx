@@ -130,12 +130,12 @@ export function useForm(fields, obj, onSave) {
 }
 
 // 오프라인판 openForm 의 기본 배치 (extraPos = "below")
-export function FormBody({ form, fields, extra = null }) {
+export function FormBody({ form, fields, extra = null, cls = "" }) {
   const side = fields.filter((f) => f.side);
   if (!side.length) return <><div className="form" id="fForm" ref={form.formRef}>{fields.map(form.cell)}</div>{extra}</>;
   return (
     <>
-      <div className="form-split" id="fForm" ref={form.formRef}>
+      <div className={"form-split" + (cls ? " " + cls : "")} id="fForm" ref={form.formRef}>
         <div className="fs-main"><div className="form">{fields.filter((f) => !f.side).map(form.cell)}</div></div>
         <div className="fs-side">{side.map(form.cell)}</div>
       </div>

@@ -133,8 +133,9 @@ function TaskForm({ id, preset }) {
     const type = v._type || "task"; delete v._type;
     const rDesc = v._desc, rPlan = v._plan; delete v._desc; delete v._plan;
     if (!id && type === "doc") {   // 산출물로 저장 (산출물 창과 같은 값)
-      S.docs.push({ id: E.uid("d"), name: v.title, projectId: v.projectId, phase: v.phase || "P1", status: "미착수", version: "v0.1", owner: v.owner || "", plan: v.due || "", path: v.link || "", memo: v.memo || "",
-        requestedAt: "", approvedAt: "", order: 99, history: [{ at: E.today(), ts: new Date().toISOString(), text: "추가 (미착수)" }] });
+      const done = doneRef.current;
+      S.docs.push({ id: E.uid("d"), name: v.title, projectId: v.projectId, phase: v.phase || "P1", status: done ? "완료" : "미착수", version: "v0.1", owner: v.owner || "", plan: v.due || "", path: v.link || "", memo: v.memo || "",
+        requestedAt: "", approvedAt: done ? E.today() : "", order: 99, history: [{ at: E.today(), ts: new Date().toISOString(), text: "추가 (미착수)" }] });
       E.commit(); E.toast("산출물 추가했어"); return;
     }
     delete v.phase;
@@ -205,7 +206,7 @@ function TaskForm({ id, preset }) {
   const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.tasks = S.tasks.filter((t) => t.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
     // 슬랙 보고 양식: 지금 칸 값으로 채워서 복사 (저장하지 않아도 됨)
     .concat(form.vals._type === "doc" ? [] : [{ l: "양식 복사", cls: "left", fn: () => setCopyAt(btnAt()) }])
-    .concat(form.vals._type === "doc" || form.vals._step === "_recur" || form.vals._step === DONE ? [] : [{ l: "완료", cls: "left ok", title: "완료(제출)로 바꿔 저장", fn: () => { doneRef.current = true; if (!save()) doneRef.current = false; } }])
+    .concat((form.vals._type !== "doc" && form.vals._step === "_recur") || form.vals._step === DONE ? [] : [{ l: "완료", cls: "left ok", title: "완료(제출)로 바꿔 저장", fn: () => { doneRef.current = true; if (!save()) doneRef.current = false; } }])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }])
     // 저장 옆: 저장하고 다음 단계로 (진행 기록 칸에는 "+ 추가"만 둠)
     .concat(id && nextName ? [{ l: nextLabel, title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
