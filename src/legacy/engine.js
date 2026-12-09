@@ -449,20 +449,10 @@ function tlPeriod(rows) {
   const st = ps.map((p) => p.start).filter(Boolean).sort(), en = ps.map((p) => p.end).filter(Boolean).sort();
   return { start: st[0] || "", end: en[en.length - 1] || "", ps };
 }
-// 연도 보기 기간: 프로젝트 하나를 보고 있고 차년도 기간이 있으면 그 차년도, 아니면 달력 1년
-function tlYearSpan(pids) {
-  const a = S.ui.tlAnchor || today();
-  const p = pids && pids.length === 1 ? proj(pids[0]) : null;
-  const ys = (p?.years || []).filter((y) => y.start && y.end);
-  const dot = (d) => d.replace(/-/g, ".");
-  // 차년도 기간 안이면 그 차년도, 사업 기간 밖(예: 2030년)으로 가면 달력 연도로
-  if (ys.length && a >= ys[0].start && a <= ys[ys.length - 1].end) {
-    let i = ys.findIndex((y) => a >= y.start && a <= y.end);
-    if (i < 0) i = a < ys[0].start ? 0 : ys.findIndex((y) => y.start > a) > 0 ? ys.findIndex((y) => y.start > a) : ys.length - 1;
-    return { r0: ys[i].start, r1: ys[i].end, title: `${i + 1}차년도 <span class="muted small">${dot(ys[i].start)} ~ ${dot(ys[i].end)}</span>`, ys, i };
-  }
-  const y = parseD(a).getFullYear(), n = p?.start ? y - parseD(p.start).getFullYear() + 1 : 0;
-  return { r0: `${y}-01-01`, r1: `${y}-12-31`, title: `${y}년${n > 0 ? ` <span class="muted small">${n}차년도</span>` : ""}` };
+// 연도 보기 기간: 늘 달력 1년 (차년도 기간은 쓰지 않음 — 프로젝트 정보에서 칸을 없앴고 예전 값은 그대로 둠)
+function tlYearSpan() {
+  const y = parseD(S.ui.tlAnchor || today()).getFullYear();
+  return { r0: `${y}-01-01`, r1: `${y}-12-31`, title: `${y}년` };
 }
 function tlFold(k) { S.ui.tlFold = S.ui.tlFold || {}; if (S.ui.tlFold[k]) delete S.ui.tlFold[k]; else S.ui.tlFold[k] = 1; persistUI(); render(); }
 function tlPids() { const set = projSet("tlProjs"); return set.length ? set : null; }
@@ -473,7 +463,7 @@ function tlFitPx(days) {
 }
 function tlRange(rows) {
   const per = tlPeriod(rows), fit = (r0, r1, l) => { const days = calDays(r0, r1) + 1; return { z: { l, days, px: tlFitPx(days) }, r0, r1 }; };
-  if (S.ui.tlZoom === "year") { const ys = tlYearSpan(tlPids()); return fit(ys.r0, ys.r1, "연도"); }
+  if (S.ui.tlZoom === "year") { const ys = tlYearSpan(); return fit(ys.r0, ys.r1, "연도"); }
   if (S.ui.tlZoom === "all") {
     // 사업 기간이 있으면 그 기간, 없으면 항목 날짜의 처음~끝
     const ds = per.start && per.end ? [per.start, per.end] : [today()], exact = !!(per.start && per.end);
@@ -495,7 +485,7 @@ function tlRange(rows) {
 function tlRows(pid) {
   const kinds = S.ui.tlKinds, hide = S.ui.tlHideDone, q = (S.ui.tlQ || "").toLowerCase(), fold = S.ui.tlFold || {};
   // 연도 보기: 그해에 걸친 항목만 (그해에 할 일)
-  const yr = S.ui.tlZoom === "year" ? (({ r0, r1 }) => [r0, r1])(tlYearSpan(tlPids())) : null;
+  const yr = S.ui.tlZoom === "year" ? (({ r0, r1 }) => [r0, r1])(tlYearSpan()) : null;
   const out = [];
   const projects = Array.isArray(pid) ? pid.map(proj).filter(Boolean) : pid ? [proj(pid)] : activeProjects();
   // "완료 빼고 보기"는 업무·산출물·이슈만. WBS 줄은 계획이라 끝나도 늘 보임
@@ -540,13 +530,7 @@ function tlShift(k) {
   const a = S.ui.tlAnchor || today();
   if (S.ui.tlZoom === "all") S.ui.tlZoom = "year";
   if (S.ui.tlZoom === "year") {
-    const sp = tlYearSpan(tlPids());
-    if (sp.ys) {
-      const j = sp.i + k, last = sp.ys[sp.ys.length - 1];
-      // 마지막(첫) 차년도를 넘어가면 그 다음(앞) 해로
-      S.ui.tlAnchor = j >= sp.ys.length ? addDays(last.end, 1) : j < 0 ? addDays(sp.ys[0].start, -1) : sp.ys[j].start;
-    }
-    else { const d = parseD(a); S.ui.tlAnchor = `${d.getFullYear() + k}-${pad(d.getMonth() + 1)}-01`; }
+    { const d = parseD(a); S.ui.tlAnchor = `${d.getFullYear() + k}-${pad(d.getMonth() + 1)}-01`; }
   }
   else S.ui.tlAnchor = addDays(a, Math.round(TL_ZOOM[S.ui.tlZoom].days / 2) * k);
   persistUI(); render();

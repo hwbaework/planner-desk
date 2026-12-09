@@ -26,17 +26,16 @@ export default function Timeline() {
   const { r0, r1 } = E.tlRange(rows);
   const anc = E.parseD(S.ui.tlAnchor || t), per = E.tlPeriod(rows);
   const tlTitle = S.ui.tlZoom === "all" ? (per.start && per.end ? `${per.start.replace(/-/g, ".")} ~ ${per.end.replace(/-/g, ".")}` : "전체 기간")
-    : S.ui.tlZoom === "year" ? E.tlYearSpan(pid).title : `${anc.getFullYear()}년 ${anc.getMonth() + 1}월`;
+    : S.ui.tlZoom === "year" ? E.tlYearSpan().title : `${anc.getFullYear()}년 ${anc.getMonth() + 1}월`;
   // 고른 달로 이동. 사업 기간 보기는 날짜를 옮길 수 없으니 연도 보기로 바꿈
   const jump = (ym) => { S.ui.tlAnchor = ym + "-01"; if (S.ui.tlZoom === "all") S.ui.tlZoom = "year"; E.persistUI(); E.render(); };
   const empty = rows.length <= (pid ? pid.length : 0);
-  // 연도 보기의 기간은 프로젝트 정보에 적어 둔 사업 기간·차년도를 따른다 → 제목 옆에 보여 주고, 누르면 그 설정이 열림
+  // 제목 옆에 사업 기간 (누르면 프로젝트 정보)
   const shown = pid ? pid.map((id) => E.proj(id)).filter(Boolean) : E.activeProjects();
   const one = shown.length === 1 ? shown[0] : null;
   const dot = (d) => (d || "?").replace(/-/g, ".");
-  const yi = one ? (one.years || []).findIndex((y) => y.start <= t && t <= y.end) : -1;
   const title = one ? (
-    <>타임라인 (WBS) <span className="proj-period" onClick={() => E.editProject(one.id)} title="사업 기간 설정">사업 기간 {one.start || one.end ? `${dot(one.start)} ~ ${dot(one.end)}` : "없음"}{yi >= 0 ? <> · <span className="on">{yi + 1}차년도</span></> : null}</span></>
+    <>타임라인 (WBS) <span className="proj-period" onClick={() => E.editProject(one.id)} title="사업 기간 설정">사업 기간 {one.start || one.end ? `${dot(one.start)} ~ ${dot(one.end)}` : "없음"}</span></>
   ) : "타임라인 (WBS)";
 
   return (

@@ -69,7 +69,7 @@ function WbsForm({ args: [id, phaseId, pid, parentCode] }) {
     ...(id ? [{ k: "_plan", l: "계획", t: "ro", v: `${(E.wbsTree(w.projectId).roll.get(w.id) || {}).elapsed ?? E.wbsElapsed(w.start, w.end)}%` }] : []),
     ...(hasKids ? [{ k: "_act", l: "실적", t: "ro", v: `${(E.wbsTree(w.projectId).roll.get(w.id) || {}).progress || 0}%` }] : [{ k: "progress", l: "실적(%)", t: "number" }]),
     ...(menuWbs ? [] : [{ k: "phase", l: "수행 단계", t: "select", opts: [["", "일반 업무 / 미분류"], ...E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`])] },
-      { k: "note", l: "비고 (차년도 등)", t: "text" }]),
+      { k: "note", l: "비고", t: "text" }]),
     { k: ["start", "end"], l: "기간", t: "period" },
     ...(menuWbs && cols.length ? [{ k: "_cfsec", l: "", t: "sec" }] : []),
     ...(menuWbs ? cols.map((c) => ({ k: "cf." + c.id, l: c.name, t: "text", v: (w.cf || {})[c.id] || "" })) : []),
