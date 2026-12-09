@@ -15,7 +15,7 @@ const rerender = () => { E.persistUI(); E.render(); };
 
 function CalPill({ i }) {
   const tag = E.CAL_TAG[i.kind];
-  const drag = i.kind !== "recur";
+  const drag = true;   // 정기 업무도 끌 수 있음: 요일(매월은 날짜)이 바뀜 (calDrop)
   const title = `${E.projName(i.pid)} · ${(tag ? tag + " · " : "") + i.title}${i.late ? ` · ${E.calDays(i.date)}일 지남` : ""}${drag ? " · 끌어서 날짜 변경" : ""}`;
   return (
     <div className={`pill ${i.done ? "done" : ""} ${i.late ? "late" : ""}`} title={title}

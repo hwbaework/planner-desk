@@ -2,18 +2,17 @@ import { useState } from "react";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
 import { PageHead, Icon } from "../components/ui.jsx";
-import { listForms, isDefaultList, updateForm, delForm, addForm, resetForms, fillForm } from "../lib/forms.js";
+import { listForms, isDefaultList, updateForm, delForm, addForm, resetForms } from "../lib/forms.js";
 
 export const tabs = ["forms"];
 
 // 보고 양식 (왼쪽 메뉴 "기록" 묶음, 메모·회의록과 따로): 원본 보고 양식 HTML 처럼 카드마다 글이 늘 보이고 "복사" 한 번.
 //  위 "양식 추가", 카드 "수정" → 이름·채널·글을 고치고 저장·취소, 수정 중 "삭제"(두 번). "기본 양식으로"(두 번)는 처음 목록으로.
-//  목록은 모두 같이 씀(settings.reportForms). {프로젝트} 는 왼쪽에서 고른 프로젝트 이름으로 채워 복사(전체 보기면 빈칸)
+//  목록은 모두 같이 씀(settings.reportForms). 복사는 글 그대로(앱 데이터와 연결하지 않음)
 export default function Forms() {
   const { S } = useStore();
   const [editId, setEditId] = useState("");
   const [armReset, setArmReset] = useState(false);
-  const v = { project: S.ui.pid !== "all" ? E.proj(S.ui.pid)?.name || "" : "" };
   const reset = () => { if (!armReset) { setArmReset(true); setTimeout(() => setArmReset(false), 4000); return; } setArmReset(false); setEditId(""); resetForms(); E.toast("기본 양식으로 되돌림"); };
   return (
     <>
@@ -22,13 +21,13 @@ export default function Forms() {
         <button className="btn primary" onClick={() => setEditId(addForm())}><Icon n="add" />양식 추가</button>
       </>} />
       <div className="sf-grid">
-        {listForms().map((f) => <FormCard key={f.id} f={f} v={v} editing={editId === f.id} setEditId={setEditId} />)}
+        {listForms().map((f) => <FormCard key={f.id} f={f} editing={editId === f.id} setEditId={setEditId} />)}
       </div>
     </>
   );
 }
 
-function FormCard({ f, v, editing, setEditId }) {
+function FormCard({ f, editing, setEditId }) {
   const [d, setD] = useState(null);   // 고치는 중인 값 { l, where, t }
   const [armDel, setArmDel] = useState(false);
   const cur = editing ? d || { l: f.l, where: f.where, t: f.t } : null;
@@ -42,7 +41,7 @@ function FormCard({ f, v, editing, setEditId }) {
       <div className="sf-h">
         <span className="sf-nm">{f.l}</span><span className="ml-auto" />
         <button className="btn sm" onClick={() => setEditId(f.id)}><Icon n="edit" />수정</button>
-        <button className="btn sm" onClick={() => E.copyText(fillForm(f, v), `${f.l} 복사됨`)}><Icon n="copy" />복사</button>
+        <button className="btn sm" onClick={() => E.copyText(f.t || "", `${f.l} 복사됨`)}><Icon n="copy" />복사</button>
       </div>
       <div className="sf-where">{f.where}</div>
       <pre className="sf-text">{f.t}</pre>

@@ -113,7 +113,7 @@ function FlowBoard({ list, pid, rate, q }) {
       {cols.map(([i, l]) => {
         const last = FL.length - 1, colOf = (w) => (E.workDone(w) ? last : w.flow);
         let items = i === -2 ? [] : E.boardSort(list.filter((w) => (i === -1 ? w.flow < 0 && w.open : colOf(w) === i)));
-        const recs = i === -2 ? E.S.recurring.filter((r) => (pid ? r.projectId === pid : !E.proj(r.projectId)?.archived)).sort((a, b) => (E.recurNext(a) || "9").localeCompare(E.recurNext(b) || "9")) : [];
+        const recs = i === -2 ? E.S.recurring.filter((r) => (pid ? r.projectId === pid : !E.proj(r.projectId)?.archived)).sort((a, b) => (a.status === "완료") - (b.status === "완료") || (E.recurNext(a) || "9").localeCompare(E.recurNext(b) || "9")) : [];
         if (i === FL.length - 1) items = items.slice().sort((a, b) => E.workDoneAt(b).localeCompare(E.workDoneAt(a))).slice(0, q ? 999 : 12);   // 최근에 끝난 12개 (다시 꺼내 되돌릴 수 있게)
         return (
           <div key={i} className="col"
@@ -170,8 +170,8 @@ function FlowBoard({ list, pid, rate, q }) {
                   onDragEnd={(e) => e.currentTarget.classList.remove("dragging")}
                   onClick={() => E.editRecur(r.id)}>
                   {pid ? null : <div className="small"><ProjTag id={r.projectId} /></div>}
-                  <div className="tt"><TypeIcon kind="recur" /> {r.title}{" "}</div>
-                  <div className="small muted">{E.recurLabel(r)}{nx ? ` · ${E.shortD(nx)}` : ""}</div>
+                  <div className="tt"><TypeIcon kind={r.status === "완료" ? "done" : "recur"} /> {r.title}{" "}</div>
+                  <div className="small muted">{E.recurLabel(r)}{r.status === "완료" ? ` · ${E.shortD(r.doneAt)} 완료` : nx ? ` · ${E.shortD(nx)}` : ""}</div>
                 </div>
               );
             })}
@@ -257,7 +257,7 @@ export default function Tasks() {
     return <>{head}{filters}<FlowBoard list={bl} pid={pid} q={q} rate={{ done: all.filter(E.workDone).length, total: all.length }} /></>;
   }
 
-  const recs = S.recurring.filter(E.inScope).sort((a, b) => (E.recurNext(a) || "9").localeCompare(E.recurNext(b) || "9"));
+  const recs = S.recurring.filter(E.inScope).sort((a, b) => (a.status === "완료") - (b.status === "완료") || (E.recurNext(a) || "9").localeCompare(E.recurNext(b) || "9"));
   return (
     <>
       {head}{filters}
@@ -275,7 +275,7 @@ export default function Tasks() {
           {" "}
         </div>
         <div className="tbl-wrap"><table className="t tcards">
-          <thead><tr>{pid ? null : <th>프로젝트</th>}<th>정기 업무</th><th>주기</th><th>다음 예정</th><th>수신</th></tr></thead>
+          <thead><tr>{pid ? null : <th>프로젝트</th>}<th>정기 업무</th><th>주기</th><th>다음 예정</th></tr></thead>
           <tbody>
             {recs.length ? recs.map((r) => {
               const nx = E.recurNext(r);
@@ -285,11 +285,10 @@ export default function Tasks() {
                   <td className="tc-title">{" "}<span className="link" onClick={() => E.editRecur(r.id)}>{r.title}</span>
                     {r.path ? <>{" "}<IconBtn icon="copy" title={"경로 복사: " + r.path} onClick={() => E.copyText(r.path, "경로 복사됨")} /></> : null}</td>
                   <td className="nowrap">{" "}{E.recurLabel(r)}</td>
-                  <td className="nowrap">{" "}{nx ? <>{E.shortD(nx)} <span className="small muted">{E.dday(nx)}</span></> : "-"}</td>
-                  <td className="small">{" "}{r.recipient || ""}</td>
+                  <td className="nowrap">{" "}{r.status === "완료" ? <span className="small muted">{E.shortD(r.doneAt)} 완료</span> : nx ? <>{E.shortD(nx)} <span className="small muted">{E.dday(nx)}</span></> : "-"}</td>
                 </tr>
               );
-            }) : <tr><td colSpan={5} className="empty">정기 업무 없음 (주간보고 등)</td></tr>}
+            }) : <tr><td colSpan={4} className="empty">정기 업무 없음 (주간보고 등)</td></tr>}
           </tbody>
         </table></div>
       </div>

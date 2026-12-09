@@ -26,11 +26,11 @@ function DocForm({ id, phaseId, status }) {
     { k: "path", l: "링크 (파일 위치)", t: "text", full: true, open: true, ph: "https://... 또는 \\\\server\\폴더\\파일" },
     { k: "memo", l: "메모", t: "textarea", side: true },
   ];
-  // "완료" 버튼: 제출함으로 바꿔 저장 (업무 창의 초록 "완료"와 같음)
-  const doneRef = useRef(false);
+  // "완료"·"완료 취소" 버튼: 제출함을 켜거나 끄고 저장 (업무 창과 같음)
+  const doneRef = useRef(null);
   // 산출물에는 진행 기록이 없다 (예전 history 값은 그대로 두고 보이지도, 더 쌓지도 않음)
   const form = useForm(fields, Object.assign({}, d, { _done: d.status === "완료", _na: d.status === "해당없음" }), (v) => {
-    if (doneRef.current) { v._done = true; v._na = false; }
+    if (doneRef.current !== null) { v._done = doneRef.current; if (v._done) v._na = false; }
     v.status = v._na ? "해당없음" : v._done ? "완료" : id && ["미착수", "작성중", "검토중"].includes(d.status) ? d.status : id ? "작성중" : "미착수";
     delete v._done; delete v._na;
     v.requestedAt = d.requestedAt || ""; v.approvedAt = d.approvedAt || "";
@@ -41,12 +41,15 @@ function DocForm({ id, phaseId, status }) {
     else S.docs.push(Object.assign({ id: E.uid("d"), history: [], order: 99 }, v));
     E.commit();
   });
+  const saveAs = (done) => { doneRef.current = done; if (!form.save()) doneRef.current = null; };
   const extraBtns = (id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.docs = S.docs.filter((x) => x.id !== id); E.commit(); closeModal(); E.toast("삭제했어", true); } } }] : [])
-    .concat(form.vals._done || form.vals._na ? [] : [{ l: "완료", cls: "left ok", title: "제출함으로 바꿔 저장", fn: () => { doneRef.current = true; if (!form.save()) doneRef.current = false; } }]);
+    .concat(!id || form.vals._na ? [] : [form.vals._done
+      ? { l: "완료 취소", cls: "left", title: "제출함을 풀고 저장", fn: () => saveAs(false) }
+      : { l: "완료", cls: "left ok", title: "제출함으로 바꿔 저장", fn: () => saveAs(true) }]);
   return (
     <Modal title={id ? `산출물 · ${d.code ? d.code + " " : ""}${d.name}` : "산출물 추가"} wide buttons={formButtons(extraBtns, form.save)}>
       {/* 만들 때 창(업무·일정 창의 산출물 탭)과 같은 크기·배치 */}
-      <FormBody form={form} fields={fields} cls="doc-split" />
+      <FormBody form={form} fields={fields} cls="same-split" />
     </Modal>
   );
 }

@@ -690,6 +690,12 @@ function calDrop(ev, to) {
     if (x.due) { x.due = to; if (x.start && x.start > to) x.start = to; }
     else x.start = to;
   } else if (kind === "doc") x.plan = to;
+  else if (kind === "recur") {
+    // 정기 업무: 회차 하나가 아니라 정기 업무의 요일(매월은 날짜)을 놓은 날로 바꿈
+    if (x.status === "완료") return;
+    x.day = x.freq === "monthly" ? parseD(to).getDate() : parseD(to).getDay(); x.nextDue = recurFirst(x);
+    S.ui.calSel = to; commit(); toast(`${recurLabel(x)}(으)로 바꿨어`); return;
+  }
   if ("updatedAt" in x || kind === "task") x.updatedAt = new Date().toISOString();
   S.ui.calSel = to; commit(); toast(`${shortD(to)}(으)로 옮겼어`);
 }
@@ -843,7 +849,8 @@ function recurFirst(r) {
   return addDays(t, ((Number(r.day) || 0) - parseD(t).getDay() + 7) % 7);
 }
 function recurDates(r, from, to) {
-  // 기간 안의 회차 날짜 전부 (주기 기준)
+  // 기간 안의 회차 날짜 전부 (주기 기준). 완료한 정기 업무는 완료한 날까지만 (더 되풀이하지 않음)
+  if (r.status === "완료" && r.doneAt && to > r.doneAt) to = r.doneAt;
   const lo = from, out = [];
   let d;
   if (r.freq === "monthly") { const x = parseD(lo), last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); d = fmtD(new Date(x.getFullYear(), x.getMonth(), Math.min(Number(r.day) || 1, last))); if (d < lo) d = recurStep(r, d); }

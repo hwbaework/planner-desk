@@ -5,8 +5,6 @@ import { Modal } from "../components/Modal.jsx";
 import { DONE, stepOf, stepOpts, stepValues } from "../lib/step.js";
 import { stLabel, stageLabel, Icon, DelIcon } from "../components/ui.jsx";
 import * as E from "../legacy/engine.js";
-import { listForms } from "../lib/forms.js";
-import { CopyMenu, btnAt } from "../components/CopyMenu.jsx";
 
 // 업무 창 (오프라인판 editTask: openForm + 진행 기록)
 export const opens = ["editTask"];
@@ -77,7 +75,13 @@ function TaskForm({ id, preset }) {
   const { S } = useStore();
   const [, bump] = useReducer((n) => n + 1, 0);
   const bodyRef = useRef(null);
-  const [fresh] = useState(() => (id ? null : Object.assign({ status: "진행중", priority: "mid", start: E.today(), projectId: S.ui.pid !== "all" ? S.ui.pid : E.activeProjects()[0].id }, preset || {})));
+  // 정기 업무 칸에서 연 "추가"(kind: recur)는 단계가 정기 업무로 시작 (업무에 kind 값은 남기지 않음)
+  const [fresh] = useState(() => {
+    if (id) return null;
+    const f = Object.assign({ status: "진행중", priority: "mid", start: E.today(), projectId: S.ui.pid !== "all" ? S.ui.pid : E.activeProjects()[0].id }, preset || {});
+    if (f.kind === "recur") { delete f.kind; f._recur = 1; }
+    return f;
+  });
   const [back] = useState(() => !!window._modalBack);
   const x = id ? S.tasks.find((t) => t.id === id) || fresh || {} : fresh;
   // 업무 화면·이슈 화면에서 연 "추가"는 그 종류 하나 (탭 없음). 캘린더·상단 "추가"만 업무 | 이슈 | 산출물 탭
@@ -103,8 +107,7 @@ function TaskForm({ id, preset }) {
     ...(id ? [] : [{ k: "freq", l: "주기", t: "select", opts: [["weekly", "매주"], ["monthly", "매월"]], show: ["_step", "_recur"] },
       { k: "wday", l: "요일", t: "select", opts: [..."일월화수목금토"].map((d, i) => [String(i), d + "요일"]), v: "3", show: ["_step", "_recur", "freq", "weekly"] },
       { k: "mday", l: "매월 며칠", t: "number", v: 1, show: ["_step", "_recur", "freq", "monthly"] },
-      { k: "nextDue", l: "다음 예정일", t: "date", show: ["_step", "_recur"] },
-      { k: "recipient", l: "수신 / 보고 대상", t: "text", show: ["_step", "_recur"] }]),
+    ]),
     // 이슈는 메모 대신 내용 / 원인 · 대응 방안 (어떻게 할지). 값은 이슈 쪽에 저장
     ...(id && risk ? [] : [{ k: "memo", l: "받은 내용 / 메모", t: "textarea", side: true, ph: "받았을 때의 요청 내용, 배경, 참고사항", ...(id ? {} : { show: ["_type", "!issue"] }) }]),
     ...(id && !risk ? [] : [{ k: "_desc", l: "내용 / 원인", t: "textarea", side: true, ...(id ? {} : { show: ["_type", "issue"] }) },
@@ -113,7 +116,7 @@ function TaskForm({ id, preset }) {
     : f.k === "_step" ? Object.assign({}, f, { show: ["_type", "!doc"] })
     : ["_wait", "wbsId", "start"].includes(f.k) ? Object.assign({}, f, { show: ["_step", "!_recur", "_type", "!doc"] })
     : ["owner", "due"].includes(f.k) ? Object.assign({}, f, { show: ["_step", "!_recur"] }) : f)));
-  const obj = Object.assign({}, x, { _step: stepOf(x), _wait: x.status === "대기", _desc: risk ? risk.desc || "" : x._desc || "", _plan: risk?.plan || "" });
+  const obj = Object.assign({}, x, { _step: x._recur ? "_recur" : stepOf(x), _wait: x.status === "대기", _desc: risk ? risk.desc || "" : x._desc || "", _plan: risk?.plan || "" });
   const form = useForm(fields, obj);
   useFirstFocus(bodyRef);
   // 진행 기록 입력칸
@@ -127,27 +130,26 @@ function TaskForm({ id, preset }) {
   const logDirty = JSON.stringify(log) !== JSON.stringify(x.log || []);
   const tlExtra = () => { const to = tlTo.trim(), link = tlLink.trim(); return Object.assign({}, to ? { to } : {}, link ? { link } : {}); };
 
-  // "완료" 버튼: 단계를 완료(제출)로 바꿔 저장 (당일 끝나는 업무·일정을 바로 끝내기)
-  const doneRef = useRef(false);
+  // "완료"·"완료 취소" 버튼: 고른 단계 대신 이 단계로 저장 (완료 = 완료(제출), 완료 취소 = 끝내기 전 단계, 없으면 일반 업무)
+  const stepRef = useRef(null);
   const onSave = (v) => {
-    const type = v._type || "task"; delete v._type;
+    const type = v._type || "task"; delete v._type; delete v._recur;
     const rDesc = v._desc, rPlan = v._plan; delete v._desc; delete v._plan;
     if (!id && type === "doc") {   // 산출물로 저장 (산출물 창과 같은 값)
-      const done = doneRef.current;
-      S.docs.push({ id: E.uid("d"), name: v.title, projectId: v.projectId, phase: v.phase || "P1", status: done ? "완료" : "미착수", version: "v0.1", owner: v.owner || "", plan: v.due || "", path: v.link || "", memo: v.memo || "",
-        requestedAt: "", approvedAt: done ? E.today() : "", order: 99, history: [{ at: E.today(), ts: new Date().toISOString(), text: "추가 (미착수)" }] });
+      S.docs.push({ id: E.uid("d"), name: v.title, projectId: v.projectId, phase: v.phase || "P1", status: "미착수", version: "v0.1", owner: v.owner || "", plan: v.due || "", path: v.link || "", memo: v.memo || "",
+        requestedAt: "", approvedAt: "", order: 99, history: [{ at: E.today(), ts: new Date().toISOString(), text: "추가 (미착수)" }] });
       E.commit(); E.toast("산출물 추가했어"); return;
     }
     delete v.phase;
     v._issue = type === "issue";
     if (!id && v._step === "_recur") {   // 정기 업무로 저장 (정기 업무 창과 같은 값)
-      const r = { id: E.uid("r"), title: v.title, projectId: v.projectId, freq: v.freq || "weekly", recipient: v.recipient || "", path: v.link || "", memo: v.memo || "", history: [], lastDone: "" };
+      const r = { id: E.uid("r"), title: v.title, projectId: v.projectId, freq: v.freq || "weekly", recipient: "", path: v.link || "", memo: v.memo || "", history: [], lastDone: "" };
       r.day = r.freq === "monthly" ? Math.max(1, Math.min(31, Number(v.mday) || 1)) : Number(v.wday) || 0;
-      r.nextDue = v.nextDue || E.recurFirst(r); S.recurring.push(r); E.commit(); E.toast("정기 업무 추가했어"); return;
+      r.nextDue = E.recurFirst(r); S.recurring.push(r); E.commit(); E.toast("정기 업무 추가했어"); return;
     }
     ["freq", "wday", "mday", "nextDue", "recipient"].forEach((k) => delete v[k]);
     // 고른 단계 → 저장값(status, stage). 단계가 바뀐 날·개발 시작일은 E.setStage 가 적음
-    const step = doneRef.current ? DONE : v._step ?? "", wait = !!v._wait; delete v._step; delete v._wait;
+    const step = stepRef.current ?? v._step ?? "", wait = !!v._wait; delete v._step; delete v._wait;
     const sv = stepValues(step, wait); v.status = sv.status; const newStage = "stage" in sv ? sv.stage : undefined;
     const putStage = (t) => { if (newStage === undefined) return; if (newStage) E.setStage(t, newStage); else t.stage = ""; };
     // 이슈로도 등록: 이슈를 만들고 이 업무와 연결 (이슈에서 업무 단계·완료가 보이고, 업무에는 출처 이슈)
@@ -175,6 +177,7 @@ function TaskForm({ id, preset }) {
   useLayoutEffect(() => { if (!id && splitRef.current) setMinH(splitRef.current.offsetHeight); }, []);
   // 오프라인판 formSaveThen: 저장해서 창이 닫혔으면 다음 동작
   const saveThen = (fn) => { if (save()) fn(); };
+  const saveAs = (step) => { stepRef.current = step; if (!save()) stepRef.current = null; };
 
   // 기록 칸은 창을 열 때마다 접힌 채로 (펴 둔 것을 기억하지 않음). 새로 만들 때도 같은 모양
   const [logOpen, setLogOpen] = useState(false);
@@ -197,23 +200,16 @@ function TaskForm({ id, preset }) {
   // 다음 단계 버튼: "다음 →" 하나 (어디로 가는지는 마우스를 올리면)
   const nextName = id ? E.flowNextName("task", x) : "";
   const nextLabel = nextName ? "다음 →" : "완료됨";
-  const [copyAt, setCopyAt] = useState(null);
-  const formVals = () => {
-    const v = form.vals, p = E.proj(v.projectId);
-    return { project: p ? p.name : "", title: (v.title || "").trim(), memo: v.memo || "", owner: (v.owner || "").trim(), due: v.due || "",
-      desc: (v._desc || "").trim(), plan: (v._plan || "").trim(), issue: !!x.riskId || v._type === "issue" };
-  };
   const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.tasks = S.tasks.filter((t) => t.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
-    // 슬랙 보고 양식: 지금 칸 값으로 채워서 복사 (저장하지 않아도 됨)
-    .concat(form.vals._type === "doc" ? [] : [{ l: "양식 복사", cls: "left", fn: () => setCopyAt(btnAt()) }])
-    .concat((form.vals._type !== "doc" && form.vals._step === "_recur") || form.vals._step === DONE ? [] : [{ l: "완료", cls: "left ok", title: "완료(제출)로 바꿔 저장", fn: () => { doneRef.current = true; if (!save()) doneRef.current = false; } }])
+    .concat(!id ? [] : form.vals._step === DONE
+      ? [{ l: "완료 취소", cls: "left", title: "끝내기 전 단계로 되돌려 저장", fn: () => saveAs(x.stage && x.stage !== DONE ? x.stage : "") }]
+      : [{ l: "완료", cls: "left ok", title: "완료(제출)로 바꿔 저장", fn: () => saveAs(DONE) }])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }])
     // 저장 옆: 저장하고 다음 단계로 (진행 기록 칸에는 "+ 추가"만 둠)
     .concat(id && nextName ? [{ l: nextLabel, title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
 
   return (
-    <Modal title={id ? (x.riskId ? "이슈" : "업무·일정") : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={logDirty}>
-      {copyAt ? <CopyMenu at={copyAt} items={listForms().filter((f) => f.task)} v={formVals()} close={() => setCopyAt(null)} /> : null}
+    <Modal title={id ? (x.riskId ? "이슈" : "업무·일정") : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : fresh._recur ? "정기 업무 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={logDirty}>
       <div className={`form-split log-split three ${logFolded ? "folded" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
         <div className="fs-main">
           {id || one ? null : <div className="seg add-type">{[["task", "업무"], ["issue", "이슈"], ["doc", "산출물"]].map(([k, l]) => (
