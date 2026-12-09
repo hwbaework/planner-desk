@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { deleteProject } from "../modals/Project.jsx";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
@@ -19,8 +19,19 @@ export default function Side() {
   const openMenu = (e, id) => { e.preventDefault(); e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu(menu?.id === id && e.type === "click" ? null : { id, x: e.type === "contextmenu" ? e.clientX : r.right + 4, y: e.type === "contextmenu" ? e.clientY : r.top }); };
   const More = ({ id }) => fold ? null : <button className="proj-more" title="메뉴" onClick={(e) => openMenu(e, id)} onDoubleClick={(e) => e.stopPropagation()}><Icon n="more" /></button>;
 
-  const Proj = ({ id, name, color, n }) => (
-    <div className={`proj ${id === "all" ? "proj-all " : ""}${S.ui.pid === id ? "active" : ""}${menu?.id === id ? " menu-on" : ""}`} title={name} onClick={() => E.selProject(id)}
+  // 프로젝트 줄을 끌어 순서 바꾸기 (놓을 자리에 줄 표시: 위 반 = 앞, 아래 반 = 뒤)
+  const dragId = useRef(null);
+  const [drop, setDrop] = useState(null);   // { id, after }
+  const dnd = (id) => id === "all" ? {} : {
+    draggable: true,
+    onDragStart: (e) => { dragId.current = id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); },
+    onDragOver: (e) => { if (!dragId.current || dragId.current === id) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2; if (drop?.id !== id || drop.after !== after) setDrop({ id, after }); },
+    onDrop: (e) => { e.preventDefault(); const from = dragId.current, at = drop; dragId.current = null; setDrop(null); if (from && at) E.moveProject(from, at.id, at.after); },
+    onDragEnd: () => { dragId.current = null; setDrop(null); },
+  };
+  // (컴포넌트가 아니라 그리는 함수: 끄는 동안 다시 그려도 줄이 새로 만들어지지 않게)
+  const projRow = ({ id, name, color, n }) => (
+    <div key={id} className={`proj ${id === "all" ? "proj-all " : ""}${S.ui.pid === id ? "active" : ""}${menu?.id === id ? " menu-on" : ""}${drop?.id === id ? (drop.after ? " drop-after" : " drop-before") : ""}`} title={name} onClick={() => E.selProject(id)} {...dnd(id)}
       onDoubleClick={id !== "all" ? () => E.editProject(id) : undefined} onContextMenu={id !== "all" ? (e) => openMenu(e, id) : undefined}>
       <span className="dot" style={color ? { background: color } : undefined}></span><span className="nm">{name}</span>{n ? <span className="cnt">{n}</span> : null}
       {id !== "all" && <More id={id} />}
@@ -36,8 +47,8 @@ export default function Side() {
         </button>
       </h3>
       <div className="proj-list">
-        <Proj id="all" name="전체 보기 (PMO)" color="" n={danger(null)} />
-        {E.activeProjects().map((p) => <Proj key={p.id} id={p.id} name={p.name} color={p.color} n={danger(p.id)} />)}
+        {projRow({ id: "all", name: "전체 보기 (PMO)", color: "", n: danger(null) })}
+        {E.activeProjects().map((p) => projRow({ id: p.id, name: p.name, color: p.color, n: danger(p.id) }))}
         <button className="btn sm add" onClick={() => E.editProject()} title="프로젝트 추가"><Icon n="add" /><span>프로젝트 추가</span></button>
       </div>
       {archived.length > 0 && (

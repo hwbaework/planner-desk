@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { openModal, closeModal } from "../lib/modal.js";
@@ -21,14 +21,32 @@ export function ProjPosts({ pid }) {
   const p = E.proj(pid) || {};
   const [more, setMore] = useState(false);
   const key = (x) => x.ts || x.at || "";
-  const posts = [...(p.posts || [])].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || key(b).localeCompare(key(a)));
+  // 순서: 고정한 글이 위, 그 안에서는 끌어 놓은 순서(order) — 아직 안 옮긴 글(새 글 포함)은 그 위에 새 것부터
+  const ord = (x) => (typeof x.order === "number" ? x.order : -1);
+  const posts = [...(p.posts || [])].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || ord(a) - ord(b) || key(b).localeCompare(key(a)));
+  // 줄을 끌어 순서 바꾸기 (같은 묶음 안에서: 고정 글끼리, 안 고정 글끼리). 놓을 자리에 줄 표시
+  const dragId = useRef(null);
+  const [drop, setDrop] = useState(null);   // { id, after }
+  const move = (from, at) => {
+    const a = posts.find((x) => x.id === from), t = posts.find((x) => x.id === at.id);
+    if (!a || !t || a === t || !a.pin !== !t.pin) return;
+    const list = posts.filter((x) => x !== a); list.splice(list.indexOf(t) + (at.after ? 1 : 0), 0, a);
+    list.forEach((x, i) => (x.order = i)); E.commit();
+  };
+  const dnd = (x) => ({
+    draggable: true,
+    onDragStart: (e) => { dragId.current = x.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", x.id); },
+    onDragOver: (e) => { const a = posts.find((y) => y.id === dragId.current); if (!a || a === x || !a.pin !== !x.pin) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2; if (drop?.id !== x.id || drop.after !== after) setDrop({ id: x.id, after }); },
+    onDrop: (e) => { e.preventDefault(); const from = dragId.current, at = drop; dragId.current = null; setDrop(null); if (from && at) move(from, at); },
+    onDragEnd: () => { dragId.current = null; setDrop(null); },
+  });
   const shown = more ? posts : posts.slice(0, 5);
   return (
     <div className="card pp-list">
       <div className="card-h"><h3>글</h3>{posts.length ? <span className="sub">{posts.length}건</span> : null}
         <div className="actions"><button className="btn sm" onClick={() => openPost(pid, null)}><Icon n="add" />글 추가</button></div></div>
       {shown.map((x) => (
-        <div key={x.id} className={"pp-row" + (x.pin ? " pinned" : "")} onClick={() => openPost(pid, x.id)}>
+        <div key={x.id} className={"pp-row" + (x.pin ? " pinned" : "") + (drop?.id === x.id ? (drop.after ? " drop-after" : " drop-before") : "")} onClick={() => openPost(pid, x.id)} {...dnd(x)}>
           <PinBtn x={x} /><span className="nm">{postTitle(x)}</span>
           <span className="pp-meta muted small">{x.who ? <>{x.who} · </> : null}{postTime(x).slice(0, 10)}</span>
         </div>

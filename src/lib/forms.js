@@ -1,5 +1,5 @@
 // 슬랙 보고 양식 (각 보고 채널 고정 글 기준, 2026-12-08). 양식 목록은 이 파일 한 곳.
-//  "보고 양식" 화면(Forms.jsx)에서 추가·수정·삭제하면 목록 전체가 S.settings.reportForms 에 들어감(모두 같이 씀).
+//  "보고 양식" 화면(Forms.jsx)에서 추가·수정·삭제하면 목록 전체가 그 프로젝트(p.reportForms)나 공통(S.settings.reportForms)에 들어감.
 //  아무도 안 고쳤으면 아래 기본 목록. 앱의 다른 데이터(업무·프로젝트)와 연결하지 않는다: 복사는 글 그대로.
 //  사람 이름은 넣지 않고 @ 만 둔다(멘션은 슬랙에서).
 import * as E from "../legacy/engine.js";
@@ -27,12 +27,16 @@ export const DEFAULT_FORMS = [
 
 const plain = ({ id, l, where, t }) => ({ id, l, where, t });
 
-// 지금 양식 목록 (아무도 안 고쳤으면 기본 목록)
-export const listForms = () => (Array.isArray(E.S.settings.reportForms) ? E.S.settings.reportForms : DEFAULT_FORMS.map(plain));
-const saveList = (l) => { E.S.settings.reportForms = l.map(plain); E.commit(); };
-export const isDefaultList = () => !Array.isArray(E.S.settings.reportForms);
+// 양식은 프로젝트마다 따로: 왼쪽 메뉴에서 고른 프로젝트의 목록(p.reportForms)을 보고 고친다.
+//  "전체 보기"는 공통 목록(settings.reportForms, 아무도 안 고쳤으면 기본 목록).
+//  아직 자기 목록이 없는 프로젝트는 공통 목록으로 시작하고, 처음 고칠 때 그 프로젝트 것으로 따로 저장된다(공통 목록은 그대로).
+const here = () => (E.S.ui.pid !== "all" ? E.proj(E.S.ui.pid) : null);
+const common = () => (Array.isArray(E.S.settings.reportForms) ? E.S.settings.reportForms : DEFAULT_FORMS.map(plain));
+export const listForms = () => { const p = here(); return p && Array.isArray(p.reportForms) ? p.reportForms : common(); };
+const saveList = (l) => { const p = here(); if (p) p.reportForms = l.map(plain); else E.S.settings.reportForms = l.map(plain); E.commit(); };
+// 되돌릴 것이 있나: 프로젝트는 자기 목록이 있을 때(→ 공통 양식으로), 전체 보기는 공통 목록을 고쳤을 때(→ 기본 양식으로)
+export const isDefaultList = () => { const p = here(); return p ? !Array.isArray(p.reportForms) : !Array.isArray(E.S.settings.reportForms); };
 export const updateForm = (id, patch) => saveList(listForms().map((f) => (f.id === id ? { ...f, ...patch } : f)));
 export const delForm = (id) => saveList(listForms().filter((f) => f.id !== id));
 export const addForm = () => { const id = E.uid("rf"); saveList([...listForms(), { id, l: "새 양식", where: "", t: "" }]); return id; };
-export const resetForms = () => { delete E.S.settings.reportForms; E.commit(); };
-
+export const resetForms = () => { const p = here(); if (p) delete p.reportForms; else delete E.S.settings.reportForms; E.commit(); };

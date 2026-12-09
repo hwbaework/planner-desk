@@ -47,20 +47,16 @@ export default function Timeline() {
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.tlShift(1)} title="다음" aria-label="다음" html={E.ICO_NEXT} />{" "}
         <button className="btn sm ghost" onClick={() => { S.ui.tlAnchor = ""; E.render(); }}>오늘</button>{" "}
         <span className="f-right items-center">
+          {Object.entries(E.TL_KIND).map(([k, K]) => (
+            <Tog key={k} on={S.ui.tlKinds[k]} onClick={(u) => { u.tlKinds[k] = u.tlKinds[k] ? 0 : 1; }} label={K.l} icon={<TypeIcon kind={k} />} />
+          ))}
+          <Tog on={S.ui.tlHideDone} onClick={(u) => { u.tlHideDone = u.tlHideDone ? 0 : 1; }} label="완료 빼고 보기" />
+          <Tog on={S.ui.tlMissing} onClick={(u) => { u.tlMissing = u.tlMissing ? 0 : 1; }} label="날짜 없는 것도" />
           <input className="search" placeholder="타임라인 검색" defaultValue={S.ui.tlQ || ""}
             onInput={(e) => { S.ui.tlQ = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(() => E.render(), 250); }} />{" "}
           <div className="seg">{Object.entries(E.TL_ZOOM).map(([k, v]) => (
             <button key={k} className={S.ui.tlZoom === k ? "on" : ""} onClick={ui((u) => { u.tlZoom = k; })}>{v.l}</button>
           ))}</div>
-        </span>
-      </div>
-      <div className="filters">
-        {Object.entries(E.TL_KIND).map(([k, K]) => (
-          <Tog key={k} on={S.ui.tlKinds[k]} onClick={(u) => { u.tlKinds[k] = u.tlKinds[k] ? 0 : 1; }} label={K.l} icon={<TypeIcon kind={k} />} />
-        ))}{" "}
-        <span className="f-right">
-          <Tog on={S.ui.tlHideDone} onClick={(u) => { u.tlHideDone = u.tlHideDone ? 0 : 1; }} label="완료 빼고 보기" />
-          <Tog on={S.ui.tlMissing} onClick={(u) => { u.tlMissing = u.tlMissing ? 0 : 1; }} label="날짜 없는 것도" />
         </span>
       </div>
       {/* 항목이 없는 기간(예: 2030년)도 달력 눈금은 그대로 보여 준다 */}

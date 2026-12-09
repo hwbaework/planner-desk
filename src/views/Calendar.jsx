@@ -85,9 +85,6 @@ export default function Calendar() {
         <MonthJump value={ym} onPick={(v) => { S.ui.calMonth = v; rerender(); }}><b className="cal-title">{y}년 {m}월</b></MonthJump>
         <button className="btn sm icon-btn" onClick={() => E.calMove(1)} title="다음 달" aria-label="다음 달"><Raw html={E.ICO_NEXT} style={{ display: "contents" }} /></button>
         {" "}<button className="btn sm ghost" onClick={() => { S.ui.calMonth = ""; S.ui.calSel = ""; E.render(); }}>오늘</button>
-      </div>
-      <div className="filters">
-        
         <span className="f-right">
           {E.CAL_KINDS.map(([k, l]) => (
             <button key={k} className={`chip kchip ${S.ui.calKinds[k] ? "active" : ""}`}
