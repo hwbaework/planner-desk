@@ -523,3 +523,6 @@ input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
 .note-head #noteTitle { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
 .note-item.active .t { font-weight: 700; }
 .note-head .btn.danger { margin-right: 8px; }
+/* 업무 창 "완료" 버튼: 끝난 표시(초록 체크)와 같은 초록 */
+.btn.ok { background: #10b981; border-color: #10b981; color: #fff; box-shadow: none; }
+.btn.ok:hover { background: color-mix(in oklab, #10b981 90%, transparent); }

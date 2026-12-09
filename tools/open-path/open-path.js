@@ -13,5 +13,6 @@ p = p.replace(/^\/+/, "").replace(/\/+$/, "");
 if (!/^(\\\\[^\\\/:*?"<>|]+\\|[A-Za-z]:\\)/.test(p) || /["<>|*?\r\n]/.test(p)) WScript.Quit();
 var fso = new ActiveXObject("Scripting.FileSystemObject");
 var sh = new ActiveXObject("Shell.Application");
-if (fso.FolderExists(p)) sh.ShellExecute("explorer.exe", '"' + p + '"', "", "open", 1);
+// folder: ask the running Explorer to open it (Shell.Open) - starting a new explorer.exe takes seconds
+if (fso.FolderExists(p)) sh.Open(p);
 else if (fso.FileExists(p)) sh.ShellExecute("explorer.exe", '/select,"' + p + '"', "", "open", 1);

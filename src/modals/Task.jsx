@@ -127,6 +127,8 @@ function TaskForm({ id, preset }) {
   const logDirty = JSON.stringify(log) !== JSON.stringify(x.log || []);
   const tlExtra = () => { const to = tlTo.trim(), link = tlLink.trim(); return Object.assign({}, to ? { to } : {}, link ? { link } : {}); };
 
+  // "완료" 버튼: 단계를 완료(제출)로 바꿔 저장 (당일 끝나는 업무·일정을 바로 끝내기)
+  const doneRef = useRef(false);
   const onSave = (v) => {
     const type = v._type || "task"; delete v._type;
     const rDesc = v._desc, rPlan = v._plan; delete v._desc; delete v._plan;
@@ -144,7 +146,7 @@ function TaskForm({ id, preset }) {
     }
     ["freq", "wday", "mday", "nextDue", "recipient"].forEach((k) => delete v[k]);
     // 고른 단계 → 저장값(status, stage). 단계가 바뀐 날·개발 시작일은 E.setStage 가 적음
-    const step = v._step ?? "", wait = !!v._wait; delete v._step; delete v._wait;
+    const step = doneRef.current ? DONE : v._step ?? "", wait = !!v._wait; delete v._step; delete v._wait;
     const sv = stepValues(step, wait); v.status = sv.status; const newStage = "stage" in sv ? sv.stage : undefined;
     const putStage = (t) => { if (newStage === undefined) return; if (newStage) E.setStage(t, newStage); else t.stage = ""; };
     // 이슈로도 등록: 이슈를 만들고 이 업무와 연결 (이슈에서 업무 단계·완료가 보이고, 업무에는 출처 이슈)
@@ -203,6 +205,7 @@ function TaskForm({ id, preset }) {
   const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.tasks = S.tasks.filter((t) => t.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
     // 슬랙 보고 양식: 지금 칸 값으로 채워서 복사 (저장하지 않아도 됨)
     .concat(form.vals._type === "doc" ? [] : [{ l: "양식 복사", cls: "left", fn: () => setCopyAt(btnAt()) }])
+    .concat(form.vals._type === "doc" || form.vals._step === "_recur" || form.vals._step === DONE ? [] : [{ l: "완료", cls: "left ok", title: "완료(제출)로 바꿔 저장", fn: () => { doneRef.current = true; if (!save()) doneRef.current = false; } }])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }])
     // 저장 옆: 저장하고 다음 단계로 (진행 기록 칸에는 "+ 추가"만 둠)
     .concat(id && nextName ? [{ l: nextLabel, title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
