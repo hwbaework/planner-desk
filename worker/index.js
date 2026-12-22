@@ -9,7 +9,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 // 화면의 상태(S)에서 배열로 들고 있는 항목 종류. 이 밖의 값(설정·번호)은 meta에 통째로 저장
-// 쓸 수 있는 기능 = 새로 만들 수 있는 공간(프로젝트 · 팀). 관리자가 인원 관리에서 켜 줌. 칸이 빈 예전 계정은 지금처럼 프로젝트만
+// 기능 권한 = 새로 만들 수 있는 공간(프로젝트 · 팀). 관리자가 인원 관리에서 켜 줌. 칸이 빈 예전 계정은 지금처럼 프로젝트만
 export const FEATS = ["project", "team"];
 const featsOf = (v) => { try { const a = v == null ? ["project"] : JSON.parse(v); return Array.isArray(a) ? FEATS.filter((f) => a.includes(f)) : ["project"]; } catch { return ["project"]; } };
 export const COLS = ["projects", "tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"];
@@ -244,7 +244,7 @@ export class Desk extends DurableObject {
     const ops = (m.ops || []).filter((op) => op.t !== "meta");
     // 새 프로젝트 (서버에 아직 없는 것) 는 만든 사람 몫
     const made = ops.filter((op) => op.col === "projects" && op.t === "put" && !this.itemOf("projects", op.id)).map((op) => op.id);
-    // 새 프로젝트·팀은 관리자가 인원 관리 "쓸 수 있는 기능"에서 켜 준 것만 만든다
+    // 새 프로젝트·팀은 관리자가 인원 관리 "기능 권한"에서 켜 준 것만 만든다
     for (const op of ops) if (made.includes(op.id) && !(acc.feats || []).includes(op.data?.kind === "team" ? "team" : "project")) throw new Error(op.data?.kind === "team" ? "팀을 만들 권한이 없습니다" : "프로젝트를 만들 권한이 없습니다");
     const mine = { ...acc, set: new Set([...acc.set, ...made]) };
     for (const op of ops) {
@@ -312,7 +312,7 @@ export class Desk extends DurableObject {
     const checkPw = (p) => { if (String(p || "").length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요"); };
     const roleV = role === "admin" ? "admin" : role === "view" ? "view" : "edit";   // admin = 관리자 역할(인원 관리·휴지통·모든 프로젝트)
     const projV = Array.isArray(projects) ? JSON.stringify(projects.filter((x) => typeof x === "string")) : null;
-    const featV = Array.isArray(feats) ? JSON.stringify(FEATS.filter((f) => feats.includes(f))) : null;   // 쓸 수 있는 기능 (새로 만들기): project · team
+    const featV = Array.isArray(feats) ? JSON.stringify(FEATS.filter((f) => feats.includes(f))) : null;   // 기능 권한 (새로 만들기): project · team
     if (act === "admin") {
       onlyTop();
       // 처음 관리자: 이름·비밀번호는 바꾸고 아이디는 못 바꿈.

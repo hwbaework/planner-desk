@@ -118,7 +118,7 @@ export function AdminNav() {
 
 const RESET_PW = "a123456789";   // 처음 비밀번호 = 초기화하면 되는 값
 
-// 인원 관리 오른쪽 = 고른 사람 상세: 계정(아이디·이름·역할·비밀번호) · 쓸 수 있는 기능 · 볼 수 있는 프로젝트 · 팀.
+// 인원 관리 오른쪽 = 고른 사람 상세: 계정(아이디·이름·역할·비밀번호) · 기능 권한 · 보기 권한.
 // 버튼은 제목 줄 오른쪽(삭제·추방은 왼쪽에 떨어뜨림, 저장 맨 오른쪽). 처음 관리자는 아이디·역할을 못 바꾸고 프로젝트는 늘 전부
 function MemberForm({ init, projects, onSave, top, extra }) {
   const isAdmin = !!init?.admin;
@@ -153,14 +153,14 @@ function MemberForm({ init, projects, onSave, top, extra }) {
               : <input type="text" value={RESET_PW} readOnly />}</div>}
         </div>
       </div>
-      {/* 쓸 수 있는 기능 = 새로 만들 수 있는 것(프로젝트 · 팀). 켜 주면 그 사람이 직접 만들고(만든 사람이 팀장) 바로 씀. 서버도 막음 */}
+      {/* 기능 권한 = 새로 만들 수 있는 것(프로젝트 · 팀). 켜 주면 그 사람이 직접 만들고(만든 사람이 팀장) 바로 씀. 서버도 막음 */}
       <div className="um-sec">
-        <div className="um-h">쓸 수 있는 기능</div>
+        <div className="um-h">기능 권한</div>
         {all ? <div className="um-all">관리자는 모두</div>
         : <div className="perm-row">{[["project", "프로젝트 만들기"], ["team", "팀 만들기"]].map(([k, nm]) => { const on = v.feats.includes(k); return <button type="button" key={k} className={"chip" + (on ? " active" : "")} aria-pressed={on} onClick={() => set("feats", on ? v.feats.filter((x) => x !== k) : [...v.feats, k])}>{nm}</button>; })}</div>}
       </div>
       <div className="um-sec">
-        <div className="um-h">볼 수 있는 프로젝트 · 팀</div>
+        <div className="um-h">보기 권한</div>
         {all ? <div className="um-all">관리자는 모두</div>
         : E.SPACES.map(([k, nm]) => { const own = projects.filter((p) => E.kindOf(p) === k), ids = own.map((p) => p.id), every = ids.every((id) => v.projects.includes(id)); return own.length ? (
           <div key={k} className="perm-row">

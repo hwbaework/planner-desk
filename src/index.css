@@ -683,7 +683,7 @@ body.side-fold .side-space { display: none; }
 .ds-due { position: relative; flex: none; cursor: default; }
 .ds-due input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .ds-due:has(input):hover { text-decoration: underline; }
-/* 인원 관리: 볼 수 있는 프로젝트 · 팀 (줄마다 이름 + 칩) */
+/* 인원 관리: 보기 권한 (줄마다 이름 + 칩) */
 .perm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .perm-k { flex: none; width: 56px; font-size: 12px; color: var(--dim); }
 /* 고른 칩 = 검정 바탕 + 체크 (무엇을 골랐는지 한눈에) */

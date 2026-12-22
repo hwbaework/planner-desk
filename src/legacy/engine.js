@@ -917,7 +917,7 @@ function moveDoc(id, beforeId, after) {
 // 내 이름 = 로그인한 계정 이름(설정에 따로 적지 않음). 예전 설정값은 계정을 모를 때만
 let ACCOUNT = "";
 let ADMIN = false;
-let FEATS = [];   // 쓸 수 있는 기능(새로 만들 수 있는 공간: project · team) — 관리자가 인원 관리에서 켜 줌, 관리자는 전부
+let FEATS = [];   // 기능 권한(새로 만들 수 있는 공간: project · team) — 관리자가 인원 관리에서 켜 줌, 관리자는 전부
 function setAccount(n, admin, feats) { ACCOUNT = n || ""; if (admin !== undefined) ADMIN = !!admin; if (feats !== undefined) FEATS = feats || []; }
 const canMake = (k) => ADMIN || FEATS.includes(k || "project");
 // 새로 만들 때의 구분: 지금 공간을 만들 수 있으면 그것, 아니면 만들 수 있는 다른 것

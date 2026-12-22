@@ -44,7 +44,7 @@ function ProjectForm({ id }) {
     // 구분: 프로젝트 | 팀 (왼쪽 메뉴 맨 위에서 고르는 공간). 팀도 프로젝트와 똑같이 쓴다
     { k: "kind", l: "구분", t: "select", full: true, opts: id ? E.SPACES : E.SPACES.filter(([k]) => E.canMake(k)) },   // 새로 만들 때는 만들 수 있는 것만
     { k: "color", l: "색상", t: "select", swatch: true, full: true, opts: E.PROJ_COLORS.map((c, i) => [c, COLOR_NAMES[i]]), v: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] },
-    // 팀: 팀원 = 데일리 스크럼 표의 줄. 이름(@이름)을 적어 넣는다 — 관리자는 계정 이름이 아래에 뜸 (보는 권한은 인원 관리 "볼 수 있는 프로젝트" 그대로)
+    // 팀: 팀원 = 데일리 스크럼 표의 줄. 이름(@이름)을 적어 넣는다 — 관리자는 계정 이름이 아래에 뜸 (보는 권한은 인원 관리 "보기 권한" 그대로)
     { k: "people", l: "팀원", t: "people", ph: "@이름", full: true, opts: [...new Set([...users, ...(p.people || [])].filter(Boolean))], show: ["kind", "team"] },
     // 팀장 = 만든 사람. 다른 팀원을 고르고 저장하면 양도 (그 뒤 "나가기"가 생김)
     { k: "lead", l: "팀장", t: "select", full: true, opts: [...new Set([lead, ...(p.people || []), me].filter(Boolean))], v: lead || me, show: ["kind", "team"] },
