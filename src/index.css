@@ -605,8 +605,12 @@ body.side-fold .side-space { display: none; }
 .ds-dday.today b, .ds-ddpop b.today { background: var(--text); color: var(--bg); }
 .ds-dday.late:not(:disabled) { border-color: var(--danger); color: var(--danger); background: var(--dangerw); }
 .ds-dday.late b, .ds-ddpop b.late { background: var(--danger); color: #fff; }
-.ds-dday:hover, .ds-dday.on { border-color: var(--text); }
-.ds-dday.on { box-shadow: 0 0 0 1px var(--text); }
+/* 모양은 버튼과 같게(높이 36px · 모서리 8px), 묶음마다 색만 다르게 (지남 빨강 · 오늘 주황 · 마감 임박 파랑) */
+.ds-dday.today:not(:disabled) { border-color: var(--warn); color: var(--warn); background: var(--warnw); }
+.ds-dday.today:not(:disabled) b { background: var(--warn); color: #fff; }
+.ds-dday.week:not(:disabled) { --b: #3b82f6; border-color: var(--b); color: var(--b); background: color-mix(in oklab, var(--b) 8%, var(--panel)); }
+.ds-dday.week:not(:disabled) b { background: var(--b); color: #fff; }
+.ds-dday:not(:disabled):hover, .ds-dday.on { box-shadow: 0 0 0 1px currentColor; }
 .ds-dday:disabled { color: var(--faint); font-weight: 500; cursor: default; border-color: var(--line); }
 .ds-dday:disabled b { background: var(--sub); color: var(--faint); }
 .ds-ddn { font-size: 12px; font-weight: 600; }   /* 칸 안: 가장 급한 것의 디데이 (지남 = 가장 오래 지난 D+5, 마감 임박 = 가장 가까운 D-3) */
@@ -765,7 +769,8 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 /* 스크럼 주 보기: 그 주 줄이 스크롤해도 상단바 아래에 따라옴 (사람 줄을 보면서 그 주에 누가 뭘 하기로 했는지 같이) */
 .cal.ds-cal.ds-week { position: sticky; top: 64px; z-index: 6; }
 /* 스크럼: 그날 표 위 공통 한 줄 — 담당 프로젝트의 그날 일정 (프로젝트 캘린더 알약 모양, 보기만) */
-.ds-proj { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.ds-proj { display: flex; align-items: baseline; gap: 8px; margin: 0 0 12px; }   /* 묶음 이름 | 알약들 — 알약이 여러 줄로 넘어가도 이름 아래로 들어가지 않음 */
+.ds-pw { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .ds-pl { flex: none; min-width: 48px; font-size: 12px; font-weight: 600; color: var(--dim); }   /* 묶음 이름: 지남 · 진행 중 */
 .ds-pl.late { color: var(--danger); }
 .ds-proj .pill { width: auto; max-width: 100%; margin: 0; }

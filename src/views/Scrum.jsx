@@ -4,6 +4,7 @@ import * as E from "../legacy/engine.js";
 import { PageHead, Avatar, Icon, Raw, MonthJump, DelIcon, TypeIcon } from "../components/ui.jsx";
 import { useMe } from "../components/Users.jsx";
 import { openModal } from "../lib/modal.js";
+import { DdayChips } from "../components/Dday.jsx";
 import { Modal } from "../components/Modal.jsx";
 
 export const tabs = ["scrum"];
@@ -96,30 +97,9 @@ export default function Scrum() {
   const projDay = projAll.map((i) => ({ ...i, late: !i.done && !!i.due && i.due < t }))
     .filter((i) => (i.late ? day >= t : i.due ? (i.start || E.addDays(i.due, -7)) <= day && i.due >= day && !(i.done && i.due !== day) : !i.done && i.start && i.start <= day && day >= t))
     .sort((a, b) => b.late - a.late || (a.due || "9").localeCompare(b.due || "9"));
-  // 디데이(제목 줄 오른쪽) = 안 끝난 것의 마감까지 남은 날. 따로 적는 값이 아니라 마감일에서 나온다 (팀 할 일 + 담당 프로젝트 것):
-  //  숫자 셋만 보이고(지남 = 마감 지난 것 · 오늘 · 이번 주 = 내일부터 7일 — 대시보드 숫자 카드와 같은 묶음) 누르면 그 묶음 목록이 아래로 펼쳐짐
-  const wkEnd = E.addDays(t, 7);
-  const dds = [...all.filter((x) => x.status !== "완료" && x.due).map((x) => ({ id: x.id, kind: E.taskKind(x), title: x.title, due: x.due, owner: x.owner || "", team: x.projectId })),
-    ...projAll.filter((i) => !i.done && i.due)].filter((i) => i.due <= wkEnd).sort((a, b) => a.due.localeCompare(b.due));
-  const ddG = [["late", "지남", dds.filter((i) => i.due < t)], ["today", "오늘", dds.filter((i) => i.due === t)], ["week", "마감 임박", dds.filter((i) => i.due > t)]];
-  const [ddOn, setDdOn] = useState(null);
-  const ddList = ddG.find((g) => g[0] === ddOn)?.[2] || [];
-  const ddBox = dds.length ? (
-    <span className="ds-ddw">
-      {ddG.map(([k, l, v]) => <button key={k} className={`ds-dday ${k}${ddOn === k ? " on" : ""}`} disabled={!v.length} onClick={() => setDdOn(ddOn === k ? null : k)}>{l}<b>{v.length}</b>{v.length && k !== "today" ? <span className="ds-ddn">{E.dday(v[0].due)}</span> : null}</button>)}
-      {ddOn && ddList.length ? <>
-        <i className="ds-ddbg" onClick={() => setDdOn(null)} />
-        <div className="ds-ddpop">{ddList.map((i) => (
-          <button key={`${i.kind}|${i.id}`} onClick={(e) => { setDdOn(null); if (i.pid) open(i)(e); else go(t); }}>
-            <TypeIcon kind={i.kind} /><span className="ds-ddt">{i.title}</span>
-            {i.owner ? <Avatar name={i.owner} size={20} /> : null}
-            <span className="ds-p">{E.shortD(i.due)}</span>
-            <b className={i.due < t ? "late" : i.due === t ? "today" : ""}>{E.dday(i.due)}</b>
-          </button>))}
-        </div>
-      </> : null}
-    </span>
-  ) : null;
+  // 디데이(제목 줄 오른쪽 숫자 셋, components/Dday.jsx) = 안 끝난 팀 할 일 + 담당 프로젝트 것
+  const dds = [...all.filter((x) => x.status !== "완료" && x.due).map((x) => ({ id: x.id, kind: E.taskKind(x), title: x.title, due: x.due, owner: x.owner || "" })), ...projAll.filter((i) => !i.done && i.due)];
+  const ddBox = <DdayChips items={dds} onOpen={(i, e) => (i.pid ? open(i)(e) : go(t))} />;
   const cells = {};   // 날짜 → { lanes: [막대|null…], one: [하루짜리…] }
   for (let w = 0; w < rows; w++) {
     const wk = days.slice(w * 7, w * 7 + 7), ends = [];
@@ -152,7 +132,7 @@ export default function Scrum() {
     if (view === "week") return setAt(E.addDays(at, n * 7));
     const v = E.fmtD(new Date(y, m - 1 + n, 1)); setAt(v.slice(0, 7) === t.slice(0, 7) ? t : v);
   };
-  const head = <PageHead title={one ? one.name : `전체 ${E.spaceName()} 현황`} actions={<>{ddBox}{one ? <button className="btn" onClick={() => E.editProject(one.id)}>{E.spaceName()} 정보</button> : null}</>} />;
+  const head = <PageHead title={one ? one.name : `전체 ${E.spaceName()} 현황`} actions={ddBox} />;   // 제목 줄 오른쪽에는 디데이 칸만 (팀 정보는 왼쪽 메뉴 팀 줄의 "…"·두 번 누르기)
   const tags = mine.length ? <span className="f-right">{mine.map((p) => <span key={p.id} className="ptag"><i style={{ background: p.color }}></i>{p.name}</span>)}</span> : null;
   if (!teams.length) return <><PageHead title={`전체 ${E.spaceName()} 현황`} actions={E.canMake("team") ? <button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />팀 추가</button> : null} /><div className="card"><div className="empty">팀이 아직 없어</div></div></>;
   return (
@@ -190,7 +170,7 @@ export default function Scrum() {
         })}
       </div>
       <><div className="ds-day">{Number(day.slice(5, 7))}월 {Number(day.slice(8))}일 ({E.wd(day)})</div>
-      {[["지남", projDay.filter((i) => i.late)], ["진행 중", projDay.filter((i) => !i.late)]].map(([l, v]) => v.length ? <div key={l} className="ds-proj"><b className={`ds-pl${l === "지남" ? " late" : ""}`}>{l}</b>{v.map((i) => <div key={`${i.kind}|${i.id}`} className={`pill ${i.done ? "done" : ""} ${i.late ? "late" : ""}`} title={E.projName(i.pid)} onClick={open(i)}><TypeIcon kind={i.kind} />{i.title}{i.due ? <span className={i.late ? "badge ds-late" : "ds-p"}>{!i.late && i.due > day ? "~" : ""}{E.shortD(i.due)}</span> : null}<span className="ds-p">{E.projName(i.pid)}</span></div>)}</div> : null)}
+      {[["지남", projDay.filter((i) => i.late)], ["진행 중", projDay.filter((i) => !i.late)]].map(([l, v]) => v.length ? <div key={l} className="ds-proj"><b className={`ds-pl${l === "지남" ? " late" : ""}`}>{l}</b><div className="ds-pw">{v.map((i) => <div key={`${i.kind}|${i.id}`} className={`pill ${i.done ? "done" : ""} ${i.late ? "late" : ""}`} title={E.projName(i.pid)} onClick={open(i)}><TypeIcon kind={i.kind} />{i.title}{i.due ? <span className={i.late ? "badge ds-late" : "ds-p"}>{!i.late && i.due > day ? "~" : ""}{E.shortD(i.due)}</span> : null}<span className="ds-p">{E.projName(i.pid)}</span></div>)}</div></div> : null)}
       <div className="card ds-tbl"><div className="tbl-wrap"><table className="t">
         {cw ? <colgroup><col style={{ width: cw[0] }} /><col style={{ width: cw[1] }} /><col /><col style={{ width: cw[2] }} /></colgroup> : null}
         <thead><tr><th>이름{rz(0)}</th><th>전날{rz(1)}</th><th>{day === t ? "오늘 할 일" : "할 일"}{rz(2)}</th><th>비고</th></tr></thead>

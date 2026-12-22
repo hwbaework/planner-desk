@@ -1,6 +1,7 @@
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { PageHead, TypeIcon, Raw, MonthJump, Icon } from "../components/ui.jsx";
+import { DdayChips } from "../components/Dday.jsx";
 
 export const tabs = ["cal"];
 
@@ -73,10 +74,13 @@ export default function Calendar() {
   const monthItems = E.calUniq(E.calItems(`${ym}-01`, E.fmtD(new Date(y, m, 0)), pid));
   const selItems = E.calItems(sel, sel, pid);
   const days = Array.from({ length: rows * 7 }, (_, n) => E.addDays(start, n));
+  // 디데이(제목 줄 오른쪽 숫자 셋, 데일리 스크럼과 같은 부품) = 지금 보는 프로젝트의 안 끝난 업무·이슈·산출물
+  const dds = [...S.tasks.filter((x) => E.inScope(x) && x.status !== "완료" && x.due).map((x) => ({ id: x.id, kind: E.taskKind(x), title: x.title, due: x.due, owner: x.owner || "" })),
+    ...S.docs.filter((d) => E.inScope(d) && d.plan && !["완료", "해당없음"].includes(d.status)).map((d) => ({ id: d.id, kind: "doc", title: d.name, due: d.plan, owner: d.owner || "" }))];
 
   return (
     <>
-      <PageHead title="캘린더" actions={<button className="btn primary" onClick={() => addOn(t)}><Icon n="add" />일정 추가</button>} />
+      <PageHead title="캘린더" actions={<><DdayChips items={dds} onOpen={(i) => E.openItem(i.kind === "doc" ? "doc" : "task", i.id)} /><button className="btn primary" onClick={() => addOn(t)}><Icon n="add" />일정 추가</button></>} />
       <div className="cal-bar">
         <button className="btn sm icon-btn" onClick={() => E.calMove(-1)} title="이전 달" aria-label="이전 달"><Raw html={E.ICO_PREV} style={{ display: "contents" }} /></button>
         <MonthJump value={ym} onPick={(v) => { S.ui.calMonth = v; rerender(); }}><b className="cal-title">{y}년 {m}월</b></MonthJump>
