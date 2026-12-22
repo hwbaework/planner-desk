@@ -72,7 +72,7 @@ export default function Scrum() {
   const onDay = (x) => (from(x) <= day && (x.due || FAR) >= day) || x.completedAt === day;
   const names = [...new Set([...(people.length ? people : [E.myName()]), ...all.filter((x) => x.owner && onDay(x)).map((x) => x.owner)].filter(Boolean))];
   // 내보내기: 팀장·관리자가 이름 옆 휴지통 (두 번). 팀장을 빼면 남은 첫 팀원이 팀장
-  const boss = E.isAdmin();   // 관리자만 모든 줄, 그 밖에는 팀장도 자기 줄만 고침
+  const boss = E.isOwner();   // 최고 관리자만 모든 줄, 그 밖에는 관리자·팀장도 자기 줄만 고침
   const kick = one && E.canTeam(one) ? (n) => { one.people = (one.people || []).filter((v) => v !== n); if (E.teamLead(one) === n || !one.people.includes(one.lead)) one.lead = one.people[0] || ""; E.commit(); E.toast(`${n} 내보냄`, true); } : null;
   const mine = one ? (one.projIds || []).map((id) => E.proj(id)).filter((p) => p && !p.archived) : [];   // 이 팀이 맡은 프로젝트 (팀 정보에서 고름) — 그 업무도 표·달력에 같이 보임
   // 달력: 고른 날이 있는 달. 항목은 마감일 칸에 (안 끝난 지난 것은 그 자리에서 빨강 — 가져와야 옮겨짐)

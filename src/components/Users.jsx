@@ -74,7 +74,7 @@ export function Account() {
 // 로그인한 나 ({ id: 아이디, name: 이름, admin }). 한 번만 물어봄. 화면에 쓰는 내 이름은 name (아이디는 로그인용)
 let meP = null;
 const ME_EV = "pd-me";
-const takeMe = (m) => { E.setAccount(m?.name || m?.id, !!m?.admin, m?.feats || []); return m; };
+const takeMe = (m) => { E.setAccount(m?.name || m?.id, !!m?.admin, m?.feats || [], !!m?.owner); return m; };
 export function useMe() {
   const [me, setMe] = useState(null);
   useEffect(() => {
