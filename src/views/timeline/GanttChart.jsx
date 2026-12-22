@@ -97,7 +97,8 @@ function NameCell({ row }) {
       {r.wid ? <TypeIcon kind="wbs" /> : <i className="gt-dot" style={{ background: r.color }}></i>}   {/* 하위가 생겨도 WBS 작업은 같은 아이콘 그대로 */}
       {w?.wid ? <><span className="gt-code">{w.wid}</span><span className="nm cursor-pointer" onClick={() => E.editWBS(r.wid)} title={w.title}>{w.title}</span></>
         : <span className={`nm${r.wid ? " cursor-pointer" : ""}`} onClick={r.wid ? () => E.editWBS(r.wid) : undefined}>{r.title}</span>}
-      <LevelBtns w={w} /></div>
+      <LevelBtns w={w} />
+      {r.wid ? <DelIcon gate={false} className="gt-act" onDel={() => E.tlDel("wbs", r.wid)} /> : null /* 상위 WBS 를 지우면 하위 작업도 같이 (delWbs) */}</div>
   );
   const { x: it, K, kind } = r, title = K.title(it);
   // 방금 "＋"로 만든 줄: 이름을 바로 적음 (Enter·칸 밖 누르면 저장, Esc·비우면 취소)

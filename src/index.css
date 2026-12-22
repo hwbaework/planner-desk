@@ -760,6 +760,8 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .dash-tbl td.dash-n span { display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; }
 .dash-tbl .badge.out { border: 1px solid var(--line2); color: var(--dim); }
 .dash-tbl .badge.late { background: var(--dangerw); color: var(--danger); }
+.dash-tbl .badge.now { background: var(--text); color: var(--bg); }
+.dash-tbl td.dash-d { color: var(--dim); font-variant-numeric: tabular-nums; }
 .dash-tbl tr.none td { height: 96px; text-align: center; color: var(--dim); cursor: default; }
 .dash-tbl tr.none:hover td { background: transparent; }
 @media (max-width: 900px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

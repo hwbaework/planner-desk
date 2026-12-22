@@ -555,7 +555,8 @@ function tlShift(k) {
 }
 function tlDel(kind, id) {
   const K = TL_KIND[kind], it = K.list().find((x) => x.id === id); if (!it) return;
-  if (!twice(`'${K.title(it)}' (${K.l})을 삭제할까?`)) return;
+  const subN = kind === "wbs" && it.code ? S.wbs.filter((x) => x.projectId === it.projectId && x.code && x.code.startsWith(it.code + ".")).length : 0;
+  if (!twice(`'${K.title(it)}' (${K.l})${subN ? ` · 하위 ${subN}개까지` : ""} 삭제할까?`)) return;
   if (kind === "wbs") { delWbs(it); return; }
   if (kind === "task" || kind === "risk") { delWork(kind, id); return; }
   S[TL_COL[kind]] = S[TL_COL[kind]].filter((x) => x.id !== id);

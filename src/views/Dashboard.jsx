@@ -43,39 +43,49 @@ export default function Dashboard() {
   );
 }
 
-// 챙길 것 (shadcn dashboard-01: Section Cards + 표): 숫자 카드 넷이 곧 탭 — 누른 카드(진한 테두리)의 목록이 아래 표에. 카드의 수 = 표의 줄 수
-//  지난 것(마감 지연·테스트 대기·이슈 기한 지남) | 날짜 없음(마감일 없는 업무·산출물, 일정 없는 WBS) | 오늘 | 이번 주(내일부터 7일)
-//  처음 탭 = 놓치고 있는 것부터: 지난 것 → 날짜 없음 → 오늘 → 이번 주 가운데 처음으로 항목이 있는 것. 표는 높이가 정해져 있고 안에서 스크롤
+// 챙길 것 (shadcn dashboard-01: Section Cards + 표): 표 하나에 항목 · 담당 · 기간(시작 ~ 마감) · 상태(며칠 지남 / 오늘 / 며칠 남음 / 마감일 없음)
+//  차례 = 놓치고 있는 것부터: 지난 것(오래된 것 위) → 오늘 → 이번 주(내일부터 7일) → 날짜 없음. 같은 항목은 한 줄.
+//  숫자 카드 넷은 그 묶음의 수이고, 누르면 그 묶음만(한 번 더 누르면 전부). 표는 높이가 정해져 있고 안에서 스크롤
 function Watch({ pid }) {
   const { S } = useStore();
   const t = E.today(), src = { task: S.tasks, doc: S.docs, risk: S.risks, recur: S.recurring, wbs: S.wbs };
-  const who = (kind, id) => (src[kind] || []).find((x) => x.id === id)?.owner || "";
+  const get = (k, id) => (src[k] || []).find((x) => x.id === id) || {};
   const open = { task: E.editTask, doc: E.editDoc, risk: E.editRisk, recur: E.editRecur, wbs: E.editWBS };
-  const all = E.computeAlerts(pid), dueKeys = new Set(all.filter((a) => a.due).map((a) => a.ref.join()));
-  const late = all.filter((a) => a.due || !dueKeys.has(a.ref.join())).map((a) => {   // 같은 업무가 지연이면서 테스트 대기면 지연 한 줄만
-    const [k, id] = a.ref, x = (src[k] || []).find((v) => v.id === id);
-    return { key: a.kind + id, icon: k === "risk" ? "bug" : k === "task" && x ? E.taskKind(x) : k, title: a.title, pid: a.pid, owner: x?.owner || "",
-      badge: a.due ? `${E.shortD(a.due)} · ${a.days}일 지남` : `${a.kind} ${a.days}일`, red: 1, on: () => open[k]?.(id) };
+  const span = (k, x) => (k === "doc" ? ["", x.plan || ""] : k === "risk" ? [x.raisedAt || "", x.due || ""] : k === "wbs" ? [x.start || "", x.end || ""] : k === "recur" ? ["", ""] : [x.start || "", x.due || ""]);
+  const icon = (k, x) => (k === "risk" ? "bug" : k === "task" ? E.taskKind(x) : k);
+  const rows = new Map();   // 종류|id → 줄 (먼저 들어온 묶음이 남음: 지난 것 > 오늘 > 이번 주 > 날짜 없음)
+  const put = (g, k, id, title, state, o = {}) => {
+    const key = k + "|" + id, x = get(k, id);
+    if (!rows.has(key)) rows.set(key, { key, g, icon: icon(k, x), title, pid: x.projectId, owner: x.owner || "", span: o.span || span(k, x), state, n: o.n || 0, on: () => open[k]?.(id) });
+  };
+  const alerts = E.computeAlerts(pid);
+  alerts.filter((a) => a.due).forEach((a) => put("late", a.ref[0], a.ref[1], a.title, `${a.days}일 지남`, { n: -a.days }));
+  alerts.filter((a) => !a.due).forEach((a) => put("late", a.ref[0], a.ref[1], a.title, `${a.kind} ${a.days}일`, { n: -a.days }));
+  const cal = (g, a, b) => E.calUniq(E.calItems(a, b, pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).forEach((i) => {
+    const d = E.calDays(t, i.date);
+    put(g, i.kind, i.id, i.title, i.noDue ? "마감일 없음" : g === "today" ? "오늘" : `${Math.abs(d)}일 남음`, { n: Math.abs(d), span: i.kind === "recur" ? ["", i.date] : undefined });
   });
+  cal("today", t, t); cal("week", E.addDays(t, 1), E.addDays(t, 7));
   const m = E.missingDates(pid);
-  const none = [...m.task.map((x) => ({ key: "t" + x.id, icon: E.taskKind(x), title: x.title, pid: x.projectId, owner: x.owner, badge: "마감일 없음", on: () => E.editTask(x.id) })),
-    ...m.doc.map((x) => ({ key: "d" + x.id, icon: "doc", title: x.name, pid: x.projectId, owner: x.owner, badge: "마감일 없음", on: () => E.editDoc(x.id) })),
-    ...m.wbs.map((x) => ({ key: "w" + x.id, icon: "wbs", title: `${x.wid ? x.wid + " " : ""}${x.title}`, pid: x.projectId, owner: x.owner, badge: "일정 없음", on: () => E.editWBS(x.id) }))];
-  const cal = (a, b) => E.calUniq(E.calItems(a, b, pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done))
-    .map((i, n) => ({ key: i.kind + i.id + n, icon: i.icon || i.kind, title: i.title, pid: i.pid, owner: who(i.kind, i.id), badge: i.noDue ? `${E.shortD(i.date)} 시작` : E.shortD(i.date), on: () => open[i.kind]?.(i.id) }));
-  const tabs = [["late", "지난 것", late, "밀린 일 없음"], ["none", "날짜 없음", none, "날짜 없는 항목 없음"], ["today", "오늘", cal(t, t), "오늘 잡힌 일정 없음"], ["week", "이번 주", cal(E.addDays(t, 1), E.addDays(t, 7)), "다음 7일 일정 없음"]];
+  m.task.forEach((x) => put("none", "task", x.id, x.title, "마감일 없음"));
+  m.doc.forEach((x) => put("none", "doc", x.id, x.name, "마감일 없음"));
+  m.wbs.forEach((x) => put("none", "wbs", x.id, `${x.wid ? x.wid + " " : ""}${x.title}`, "일정 없음"));
+  const G = [["late", "지난 것"], ["today", "오늘"], ["week", "이번 주"], ["none", "날짜 없음"]], rank = Object.fromEntries(G.map(([k], i) => [k, i]));
+  const list = [...rows.values()].sort((a, b) => rank[a.g] - rank[b.g] || a.n - b.n);
   const [sel, setSel] = useState(null);
-  const cur = tabs.find((x) => x[0] === sel) || tabs.find((x) => x[2].length) || tabs[0];
+  const shown = sel ? list.filter((r) => r.g === sel) : list;
+  const sd = (d) => (d ? E.shortD(d).replace(/\(.\)$/, "") : "");
   return (
     <>
       <div className="stats">
-        {tabs.map(([k, l, rows]) => <div key={k} className={`stat${cur[0] === k ? " on" : ""}${k === "late" && rows.length ? " danger" : ""}`} onClick={() => setSel(k)}><div className="stat-l">{l}</div><div className="stat-v">{rows.length}</div></div>)}
+        {G.map(([k, l]) => { const n = list.filter((r) => r.g === k).length; return <div key={k} className={`stat${sel === k ? " on" : ""}${k === "late" && n ? " danger" : ""}`} onClick={() => setSel(sel === k ? null : k)}><div className="stat-l">{l}</div><div className="stat-v">{n}</div></div>; })}
       </div>
-      <div className="dash-tbl"><table className="t"><thead><tr><th>항목</th>{pid ? null : <th>{E.spaceName()}</th>}<th>담당</th><th>기한</th></tr></thead><tbody>
-        {cur[2].length ? cur[2].map((r) => (
+      <div className="dash-tbl"><table className="t"><thead><tr><th>항목</th>{pid ? null : <th>{E.spaceName()}</th>}<th>담당</th><th>기간</th><th>상태</th></tr></thead><tbody>
+        {shown.length ? shown.map((r) => (
           <tr key={r.key} onClick={r.on}><td className="dash-n"><span><TypeIcon kind={r.icon} />{r.title}</span></td>{pid ? null : <td><ProjTag id={r.pid} /></td>}
-            <td><Avatar name={r.owner} withName size={20} /></td><td><span className={`badge ${r.red ? "late" : "out"}`}>{r.badge}</span></td></tr>
-        )) : <tr className="none"><td colSpan={pid ? 3 : 4}>{cur[3]}</td></tr>}
+            <td><Avatar name={r.owner} withName size={20} /></td><td className="dash-d">{r.span[0] || r.span[1] ? `${sd(r.span[0])} ~ ${sd(r.span[1])}` : ""}</td>
+            <td><span className={`badge ${r.g === "late" ? "late" : r.g === "today" ? "now" : "out"}`}>{r.state}</span></td></tr>
+        )) : <tr className="none"><td colSpan={pid ? 4 : 5}>챙길 것 없음</td></tr>}
       </tbody></table></div>
     </>
   );
