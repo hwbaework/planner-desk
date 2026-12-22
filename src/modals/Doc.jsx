@@ -58,6 +58,6 @@ function DocForm({ id, phaseId, status }) {
 export default function DocModal({ args: [id, phaseId, status] }) {
   const { S } = useStore();
   if (id && !S.docs.some((x) => x.id === id)) return <Gone />;   // 다른 사람이 지웠으면 닫음
-  if (!E.activeProjects().length) return <Run fn={() => E.toast("프로젝트를 먼저 만들어줘")} />;
+  if (!E.activeProjects().length) return <Run fn={() => E.toast(`${E.spaceName()}부터 만들어줘`)} />;
   return <DocForm id={id} phaseId={phaseId} status={status} />;
 }

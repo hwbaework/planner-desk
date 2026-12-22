@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as E from "../../legacy/engine.js";
 import { closeModal } from "../../lib/modal.js";
-import { Icon } from "../../components/ui.jsx";
+import { Icon, Avatar } from "../../components/ui.jsx";
 
 // 오프라인판 openForm 을 JSX로: 칸 정의(fields)를 그대로 받아 같은 마크업으로 그린다.
 // (src/modals 바로 아래 .jsx 는 창 파일로 읽히므로 도우미는 이 폴더에 둔다)
@@ -17,7 +17,7 @@ function initVals(fields, obj) {
   for (const f of fields) {
     const x = pick(obj, f);
     if (f.t === "period") { v[f.k[0]] = String(obj[f.k[0]] || ""); v[f.k[1]] = String(obj[f.k[1]] || ""); }
-    else if (f.t === "multi") v[f.k] = [...(x || [])];
+    else if (f.t === "multi" || f.t === "people") v[f.k] = [...new Set(x || [])];
     else if (f.t === "check") v[f.k] = !!x;
     else if (f.t === "select") {
       // 목록에 없는 값이면 브라우저처럼 첫 항목
@@ -74,6 +74,7 @@ export function useForm(fields, obj, onSave) {
           {f.opts.map(([ov, ol]) => <option key={ov} value={ov}>{ol}</option>)}
         </select>
       : <div className="muted small">(등록된 항목 없음)</div>;
+    else if (f.t === "people") input = <People vals={v} opts={f.opts.map(optPair)} free={!f.fixed} ph={f.ph} onChange={(a) => set(f.k, a)} />;
     else if (f.t === "ro") input = <input type="text" value={String(pick(obj, f))} disabled readOnly className="mono" />;
     else if (f.t === "html") input = <div className="ro-box">{f.html || <span className="muted">-</span>}</div>;
     else if (f.t === "raw") return <div key={f.k} className={f.full ? "full" : ""}><label className="raw-l">{f.l}{f.btn || null}</label>{f.html}</div>;
@@ -84,7 +85,7 @@ export function useForm(fields, obj, onSave) {
     else if (f.t === "period") {
       const [a, b] = f.k;
       return (
-        <div key={a} className="full"><label>{f.l}</label><div className="date-pair">
+        <div key={a} className="full" style={shown(f) ? undefined : { display: "none" }}><label>{f.l}</label><div className="date-pair">
           <input type="date" data-k={a} value={vals[a]} max={vals[b]} onChange={(e) => set(a, e.target.value)} />
           <span className="muted">~</span>
           <input type="date" data-k={b} value={vals[b]} min={vals[a]} onChange={(e) => set(b, e.target.value)} />
@@ -113,7 +114,8 @@ export function useForm(fields, obj, onSave) {
   const save = () => {
     const v = {};
     for (const f of fields) {
-      if (f.t === "multi") v[f.k] = f.opts.length ? [...vals[f.k]] : [];
+      if (f.t === "people") v[f.k] = [...vals[f.k]];
+      else if (f.t === "multi") v[f.k] = f.opts.length ? [...vals[f.k]] : [];
       else if (f.t === "check") v[f.k] = vals[f.k];
       else if (f.t === "period") { v[f.k[0]] = vals[f.k[0]].trim(); v[f.k[1]] = vals[f.k[1]].trim(); }
       else if (!NOVAL.includes(f.t)) v[f.k] = String(vals[f.k]).trim();
@@ -149,4 +151,31 @@ export function Run({ fn }) {
   const done = useRef(false);
   useEffect(() => { if (done.current) return; done.current = true; closeModal(); fn(); }, []);
   return null;
+}
+
+// 칩으로 고르기(팀원·담당 프로젝트): 고른 것은 칩(x 로 뺌), 입력칸에 이름(@이름도 됨)을 적으면 목록이 아래에 뜨고 Enter·눌러서 넣음.
+//  free(사람) = 목록에 없는 이름도 적고 Enter 로 넣는다(아직 계정이 없는 사람), 칩에 동그라미. 빈 입력칸에서 Backspace = 마지막 것 빼기
+function People({ vals, opts, free, ph, onChange }) {
+  const [q, setQ] = useState("");
+  const [on, setOn] = useState(false);
+  const key = q.trim().replace(/^@/, "");
+  const label = (v) => (opts.find((o) => o[0] === v) || [v, v])[1];
+  const hits = opts.filter(([v, l]) => !vals.includes(v) && String(l).includes(key));
+  const add = (v) => { if (v && !vals.includes(v)) onChange([...vals, v]); setQ(""); };
+  const face = (v) => (free ? <Avatar name={label(v)} withName size={20} /> : label(v));
+  return (
+    <div className="people">
+      {vals.map((v) => (
+        <span key={v} className="people-chip">{face(v)}<button type="button" onClick={() => onChange(vals.filter((x) => x !== v))} title="빼기" aria-label={`${label(v)} 빼기`}><Icon n="close" /></button></span>
+      ))}
+      <span className="people-in">
+        <input type="text" value={q} placeholder={ph || ""} onChange={(e) => setQ(e.target.value)} onFocus={() => setOn(true)} onBlur={() => setTimeout(() => setOn(false), 150)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); add(hits[0] && (key || !free) ? hits[0][0] : free ? key : ""); }
+            else if (e.key === "Backspace" && !q && vals.length) onChange(vals.slice(0, -1));
+          }} />
+        {on && hits.length ? <div className="ds-at">{hits.map(([v]) => <button type="button" key={v} onMouseDown={(e) => { e.preventDefault(); add(v); }}>{face(v)}</button>)}</div> : null}
+      </span>
+    </div>
+  );
 }

@@ -9,7 +9,7 @@ export const opens = ["editRecur"];
 
 export default function RecurModal({ args: [id] }) {
   const { S } = useStore();
-  if (!E.activeProjects().length) return <Bail msg="프로젝트를 먼저 만들어줘" />;
+  if (!E.activeProjects().length) return <Bail msg={`${E.spaceName()}부터 만들어줘`} />;
   if (id && !S.recurring.some((x) => x.id === id)) return <Gone />;
   return <RecurForm id={id} />;
 }

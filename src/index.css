@@ -128,7 +128,7 @@
 .side-admin-h { padding: 4px 10px; font-size: 11.5px; font-weight: 600; color: var(--faint); }
 
 /* 프로젝트 표시: Lucide folder 선 아이콘을 프로젝트 색으로 (메뉴 아이콘과 같은 16px). 전체 보기는 회색 */
-.proj .dot, .ptag i { width: 16px; height: 16px; border-radius: 0; flex: none; display: inline-block; vertical-align: -3px; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.proj .dot, .ptag i, .proj-ico { width: 16px; height: 16px; border-radius: 0; flex: none; display: inline-block; vertical-align: -3px; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E") center / contain no-repeat; }
 /* 고른 프로젝트(왼쪽 메뉴·필터 칩)는 폴더를 프로젝트 색으로 칠함 */
 .proj.active .dot, .chip.active .ptag i { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.930 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.930 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'/%3E%3C/svg%3E"); }
 .proj .dot:not([style]) { background: var(--faint); }
@@ -584,3 +584,119 @@ input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
 /* 왼쪽 메뉴 프로젝트 줄·프로젝트 글 줄 끌어 순서 바꾸기: 놓을 자리 줄 */
 .proj.drop-before, .pp-row.drop-before { box-shadow: inset 0 2px 0 0 var(--text); }
 .proj.drop-after, .pp-row.drop-after { box-shadow: inset 0 -2px 0 0 var(--text); }
+
+/* 공간(프로젝트 | 팀): 왼쪽 메뉴 맨 위 탭. 팀 줄은 폴더 대신 Lucide users */
+.side-space { display: flex; width: calc(100% - 8px); height: 36px; margin-bottom: 12px; }
+.side-space button { flex: 1; min-width: 0; }
+.side-space button:not(.on) { color: var(--dim); }
+body.side-fold .side-space { display: none; }
+.proj.team:not(.proj-all) .dot, .proj.team.active:not(.proj-all) .dot, .proj-ico.team { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87'/%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); }
+/* 데일리 스크럼 (views/Scrum.jsx, 팀 공간의 화면): 달력 + 그날 표, 줄 하나 = 업무 하나 */
+.ds-row { display: flex; align-items: center; gap: 8px; min-height: 36px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.ds-row input[type=checkbox] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.ds-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ds-row.done .ds-t { color: var(--dim); text-decoration: line-through; }
+.ds-p { flex: none; font-size: 12px; color: var(--dim); }
+.ds-late { background: var(--dangerw); color: var(--danger); flex: none; }
+.ds-add { display: flex; gap: 8px; margin-top: 8px; }
+.ds-add select { flex: none; width: 128px; }
+.ds-add input { flex: 1; min-width: 0; }
+.ds-blk { display: flex; align-items: center; gap: 4px; height: 20px; margin-top: 4px; padding: 0 4px; border-radius: 4px; background: var(--sub); font-size: 12px; line-height: 1; overflow: hidden; }
+.ds-blk > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-blk.done { color: var(--faint); }
+.ds-blk.done > span:last-child { text-decoration: line-through; }
+.ds-blk.late { background: var(--dangerw); color: var(--danger); }
+.cal.ds-cal .day { min-height: 96px; }
+/* 데일리 스크럼 표: 이름 | 전날 | 할 일 | 이슈 */
+.ds-tbl table.t { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.ds-tbl table.t th { text-align: left; background: var(--sub); }
+.ds-tbl table.t th, .ds-tbl table.t td { padding: 8px 12px; }
+.ds-tbl table.t th:first-child { width: 128px; }
+.ds-tbl table.t th:nth-child(2) { width: 24%; }
+.ds-tbl table.t td { vertical-align: top; border-bottom: 1px solid var(--line); }
+.ds-tbl table.t tr:last-child td { border-bottom: 0; }
+.ds-tbl table.t tr:hover td { background: transparent; }
+.ds-tbl table.t td + td, .ds-tbl table.t th + th { border-left: 1px solid var(--line); }
+.ds-tbl .ds-row { border-bottom: 0; min-height: 32px; }
+.ds-tbl .ds-add { margin-top: 0; }
+.ds-name { white-space: nowrap; }
+.ds-prev { margin-bottom: 4px; font-size: 12px; color: var(--dim); }
+.ds-none { color: var(--faint); }
+.ds-row.late .ds-t { color: var(--danger); }
+.ds-add input[type=date] { flex: none; width: 128px; }
+.ds-add input[type=text] { min-width: 96px; }
+.ds-add { flex-wrap: wrap; }
+.cal-bar .f-right .ptag { font-size: 12px; color: var(--dim); margin-left: 12px; }
+/* 메뉴 접기·펴기: 왼쪽 메뉴 오른쪽 테두리에 걸친 동그란 화살표 (메뉴가 스크롤 영역이라 버튼은 본문 쪽에 두고 왼쪽으로 뺌) */
+.tabs { position: relative; min-height: 36px; margin-top: -2px; }
+.tabs .side-fold-btn { position: absolute; left: -36px; top: 6px; z-index: 30; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--dim); box-shadow: var(--shadow); cursor: pointer; }
+.tabs .side-fold-btn:hover { color: var(--text); background: var(--sub); }
+.tabs .side-fold-btn svg { width: 16px; height: 16px; margin: 0; }
+/* 스크럼 항목: 체크박스 + 그 자리에서 고치는 글 */
+.ds-row input.ds-t { height: 28px; padding: 0 4px; border: 0; box-shadow: none; background: transparent; cursor: text; }
+.ds-row input.ds-t:focus { background: var(--sub); outline: none; }
+.ds-row.done input.ds-t { color: var(--dim); text-decoration: line-through; }
+.ds-row.late input.ds-t { color: var(--danger); }
+.ds-row .ds-del { flex: none; opacity: 0; }
+.ds-row:hover .ds-del, .ds-row .ds-del.on, .ds-row .ds-del:focus-visible { opacity: 1; }
+/* 비고: 칸을 꽉 채움. 뒤에 같은 글을 깔아 @이름만 칠함 */
+.ds-tbl table.t th:nth-child(4) { width: 32%; }
+.ds-tbl table.t td.ds-note-td { padding: 0; height: 1px; }
+.ds-note { position: relative; display: grid; height: 100%; min-height: 72px; }
+.ds-note-bg, .ds-note textarea { grid-area: 1 / 1; margin: 0; padding: 8px 12px; border: 0; border-radius: 0; font: inherit; font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ds-note-bg { color: transparent; pointer-events: none; }
+.ds-note-bg mark { color: transparent; background: var(--line); border-radius: 4px; }
+.ds-note textarea { width: 100%; height: 100%; min-height: 0; resize: none; overflow: hidden; background: transparent; box-shadow: none; }
+.ds-note textarea:focus { outline: none; box-shadow: inset 0 0 0 1px var(--ring, var(--text)); }
+.ds-at { position: absolute; left: 8px; top: 100%; z-index: 20; display: flex; flex-direction: column; min-width: 128px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow); }
+.ds-at button { display: flex; align-items: center; height: 32px; padding: 0 8px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.ds-at button:hover, .ds-at button:first-child { background: var(--sub); }
+/* @이름 목록이 표 밖으로 나와도 잘리지 않게 */
+.ds-tbl, .ds-tbl .tbl-wrap { overflow: visible; }
+.ds-tbl table.t th:first-child { border-top-left-radius: 13px; }
+.ds-tbl table.t th:last-child { border-top-right-radius: 13px; }
+.ds-day { margin: 24px 0 12px; font-size: 16px; font-weight: 600; }
+.ds-row input.ds-t[readonly] { cursor: default; }
+.ds-row input.ds-t[readonly]:focus { background: transparent; }
+.ds-row input[type=checkbox]:disabled { cursor: default; }
+/* 사람 고르기(팀원): 칩 + 입력칸 */
+.people { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
+.people-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 8px; border-radius: 999px; background: var(--sub); font-size: 14px; }
+.people-chip button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 0; border-radius: 999px; background: none; color: var(--dim); cursor: pointer; }
+.people-chip button:hover { background: var(--line); color: var(--text); }
+.people-chip button svg { width: 12px; height: 12px; margin: 0; }
+.people-in { position: relative; flex: 1; min-width: 96px; }
+.people-in input[type=text] { width: 100%; height: 28px; padding: 0 4px; border: 0; box-shadow: none; background: transparent; }
+.people-in input[type=text]:focus { outline: none; box-shadow: none; }
+.people-in .ds-at { left: 0; }
+/* 스크럼 달력: 블록 색 = 팀 색, 여러 날은 이어진 막대 */
+.cal.ds-cal .day { padding: 4px 4px 8px; }
+.cal.ds-cal .ds-blk { background: color-mix(in oklab, var(--c, var(--dim)) 16%, var(--bg)); }
+.cal.ds-cal .ds-blk.done { background: var(--sub); }
+.cal.ds-cal .ds-blk.late { background: var(--dangerw); }
+.cal.ds-cal .ds-blk.gap { background: none; box-shadow: none; }
+.cal.ds-cal .ds-blk.bar { position: relative; z-index: 1; margin-left: -4px; margin-right: -5px; border-radius: 0; box-shadow: none; }
+.cal.ds-cal .ds-blk.bar.a { margin-left: 0; border-radius: 4px 0 0 4px; }
+.cal.ds-cal .ds-blk.bar.b { margin-right: 0; border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+.cal.ds-cal .ds-blk.bar.done, .cal.ds-cal .ds-blk.bar.a.done { box-shadow: none; }
+/* 스크럼 줄의 마감일: 눌러서 바꿈 (날짜 칸을 글 위에 투명하게 겹침) */
+.ds-due { position: relative; flex: none; cursor: default; }
+.ds-due input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.ds-due:has(input):hover { text-decoration: underline; }
+/* 인원 관리: 볼 수 있는 프로젝트 · 팀 (줄마다 이름 + 칩) */
+.perm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.perm-k { flex: none; width: 56px; font-size: 12px; color: var(--dim); }
+/* 고른 칩 = 검정 바탕 + 체크 (무엇을 골랐는지 한눈에) */
+.perm-row .chip.active, .perm-row .chip.active:hover { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 500; }
+.perm-row .chip.active::before { content: "✓"; font-size: 12px; }
+/* 스크럼 표: 칸 사이 줄을 끌어 폭 바꾸기 (shadcn Resizable 손잡이 모양) */
+.ds-tbl table.t th { position: relative; }
+.ds-rz { position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; z-index: 2; cursor: col-resize; touch-action: none; }
+.ds-rz::after { content: ""; position: absolute; top: 8px; bottom: 8px; left: 2px; width: 4px; border-radius: 8px; background: var(--line); opacity: 0; }
+.ds-rz:hover::after, body.ds-resizing .ds-rz:active::after { opacity: 1; }
+body.ds-resizing { cursor: col-resize; user-select: none; }
+/* 팀 정보를 팀원이 열면 보기만 (칩의 x·입력칸 숨김) */
+.ro-form .people-chip button, .ro-form .people-in { display: none; }
+/* 스크럼 표 이름 옆 내보내기 (줄에 마우스를 올리면) */
+.ds-name .ds-kick { margin-left: 4px; vertical-align: middle; opacity: 0; }
+tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visible { opacity: 1; }

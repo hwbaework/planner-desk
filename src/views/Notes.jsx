@@ -61,7 +61,7 @@ function NoteEditor({ cur }) {
 
 export default function Notes() {
   const { S } = useStore();
-  const list = S.notes.filter((n) => S.ui.pid === "all" ? !E.proj(n.projectId)?.archived : n.projectId === S.ui.pid).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  const list = S.notes.filter((n) => S.ui.pid === "all" ? E.inAll(n) : n.projectId === S.ui.pid).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.updatedAt || "").localeCompare(a.updatedAt || ""));
   const cur = S.notes.find((n) => n.id === S.ui.noteId && list.includes(n)) || list[0];
   return (
     <>

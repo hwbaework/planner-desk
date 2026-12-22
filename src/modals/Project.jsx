@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
@@ -19,6 +19,8 @@ export function deleteProject(id) {
   E.commit(); E.toast(`「${p.name}」 삭제했어`);
 }
 
+// 팀에는 사업 정보(주관사·PM·개발업체·ID 키·기간·주간보고 기준) 칸이 없다: 이름·구분·색만
+const NOT_TEAM = ["kind", "!team"];
 const COLOR_NAMES = ["파랑", "빨강", "초록", "주황", "보라", "청록", "자주", "회색"];
 
 export default function ProjectModal({ args: [id] }) {
@@ -29,30 +31,44 @@ export default function ProjectModal({ args: [id] }) {
 
 function ProjectForm({ id }) {
   const { S } = useStore();
-  const p = id ? E.proj(id) : { archived: false };
+  const me = E.myName();
+  const p = id ? E.proj(id) : { archived: false, kind: E.space(), lead: me, people: me ? [me] : [] };
+  const can = E.canTeam(p), lead = E.teamLead(p);   // 팀: 팀장·관리자만 고침. 팀원은 보기 + 나가기
+  const [users, setUsers] = useState([]);   // 계정 이름 (관리자만 받음)
+  useEffect(() => { fetch("/api/users", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setUsers(d.users.map((u) => u.disp || u.name))).catch(() => {}); }, []);
+  const kindName = E.spaceName(E.kindOf(p));   // 프로젝트 | 팀 (연 때의 구분)
 
   const fields = [
     // 이름 바로 아래 색. 종료는 아래 버튼(왼쪽 메뉴 "…" 와 같은 동작), 메모는 정보 창에서 맨 아래 길게
-    { k: "name", l: "프로젝트명", t: "text", full: true, req: true },
+    { k: "name", l: "이름", t: "text", full: true, req: true },
+    // 구분: 프로젝트 | 팀 (왼쪽 메뉴 맨 위에서 고르는 공간). 팀도 프로젝트와 똑같이 쓴다
+    { k: "kind", l: "구분", t: "select", full: true, opts: E.SPACES },
     { k: "color", l: "색상", t: "select", swatch: true, full: true, opts: E.PROJ_COLORS.map((c, i) => [c, COLOR_NAMES[i]]), v: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] },
-    { k: "client", l: "주관사", t: "text" },
-    { k: "pm", l: "PM", t: "text" },
-    { k: "devLead", l: "개발업체", t: "text" },
-    { k: "idPrefix", l: "ID 키", t: "text", ph: "KAN" },
-    { k: ["start", "end"], l: "기간", t: "period" },
+    // 팀: 팀원 = 데일리 스크럼 표의 줄. 이름(@이름)을 적어 넣는다 — 관리자는 계정 이름이 아래에 뜸 (보는 권한은 인원 관리 "볼 수 있는 프로젝트" 그대로)
+    { k: "people", l: "팀원", t: "people", ph: "@이름", full: true, opts: [...new Set([...users, ...(p.people || [])].filter(Boolean))], show: ["kind", "team"] },
+    // 팀장 = 만든 사람. 다른 팀원을 고르고 저장하면 양도 (그 뒤 "나가기"가 생김)
+    { k: "lead", l: "팀장", t: "select", full: true, opts: [...new Set([lead, ...(p.people || []), me].filter(Boolean))], v: lead || me, show: ["kind", "team"] },
+    // 팀: 이 팀이 맡은 프로젝트(보여 주기만 — 프로젝트 데이터와 연결하지 않음)
+    { k: "projIds", l: "담당 프로젝트", t: "people", fixed: true, ph: "프로젝트 이름", full: true, opts: S.projects.filter((x) => !x.archived && !E.kindOf(x)).map((x) => [x.id, x.name]), show: ["kind", "team"] },
+    { k: "client", l: "주관사", t: "text", show: NOT_TEAM },
+    { k: "pm", l: "PM", t: "text", show: NOT_TEAM },
+    { k: "devLead", l: "개발업체", t: "text", show: NOT_TEAM },
+    { k: "idPrefix", l: "ID 키", t: "text", ph: "KAN", show: NOT_TEAM },
+    { k: ["start", "end"], l: "기간", t: "period", show: NOT_TEAM },
     // 한 주의 기준(주간보고)은 프로젝트마다. 정보 창에서만 (추가 창은 칸을 늘리지 않음)
-    id ? { k: "reportWeek", l: "주간보고 기준", t: "select", opts: E.REPORT_WEEKS, v: E.weekBasis(id) } : null,
+    id ? { k: "reportWeek", l: "주간보고 기준", t: "select", opts: E.REPORT_WEEKS, v: E.weekBasis(id), show: NOT_TEAM } : null,
     // 시스템 접속(아이디·비밀번호) 칸은 없음: 프로젝트 피드에 글로 적음 (예전 값은 고정 글로 한 번 옮겨짐)
     // 메모 칸은 없음: 프로젝트 대시보드 "기록"에 글을 쌓음 (예전 메모는 첫 글로 옮겨짐)
   ].filter(Boolean);
 
   const form = useForm(fields, p, (v) => {
     const keyChanged = id && (p.idPrefix || "") !== (v.idPrefix || "");
+    if (v.kind === "team") { if (!v.people.includes(v.lead)) v.lead = v.people[0] || "";   /* 팀장을 팀원에서 빼면 남은 첫 팀원이 팀장 */ } else { delete v.lead; delete v.people; delete v.projIds; }
     if (id) Object.assign(p, v);
     if (keyChanged) { E.wbsAutoIds(id); const nk = E.wbsIdPrefix(id); S.tasks.filter((x) => x.projectId === id && /-T\d+$/.test(x.code || "")).forEach((x) => (x.code = x.code.replace(/^.*-T(\d+)$/, `${nk}-T$1`))); }
     else if (!id) {
       const np = Object.assign({ id: E.uid("p"), color: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] }, v);
-      S.projects.push(np); S.ui.pid = np.id;
+      S.projects.push(np); S.ui.pid = np.id; S.ui.space = E.kindOf(np);
     }
     E.commit();
   });
@@ -65,13 +81,27 @@ function ProjectForm({ id }) {
   } }, { l: p.archived ? "종료 풀기" : "종료", cls: "left", fn: () => {
     p.archived = !p.archived;
     if (!form.save()) { p.archived = !p.archived; return; }   // 저장이 안 되면(이름 없음 등) 종료도 되돌림
-    if (p.archived && S.ui.pid === id) { S.ui.pid = "all"; E.commit(); }
+    if (p.archived && S.ui.pid === id) { S.ui.space = E.kindOf(p); S.ui.pid = "all"; E.commit(); }
     E.toast(p.archived ? `「${p.name}」 종료` : `「${p.name}」 종료 풀기`);   // 고친 칸도 같이 저장
   } }] : [];
 
+  // 나가기: 팀장이 아닌 팀원이 스스로 팀원에서 빠짐 (팀장은 먼저 양도). 내쫓기 = 팀장이 팀원 칩의 x
+  const [bye, setBye] = useState(false);
+  const leave = id && E.kindOf(p) === "team" && me && me !== lead && (p.people || []).includes(me)
+    ? [{ l: bye ? "한 번 더 누르면 나가기" : "나가기", cls: "danger left", fn: () => { if (!bye) { setBye(true); return; } p.people = p.people.filter((n) => n !== me); E.commit(); closeModal(); E.toast(`「${p.name}」에서 나갔어`, true); } }] : [];
+  // 팀장 셀렉트 = 지금 칸에 있는 팀원(방금 넣은 사람도 저장 전에 바로 고를 수 있게)
+  const live = fields.map((f) => (f.k === "lead" ? { ...f, opts: [...new Set([...(form.vals.people || []), form.vals.lead].filter(Boolean))] } : f));
+  // 팀장을 바꾸는 저장은 바로 되지 않고 한 번 더 눌러야(양도하면 내가 더는 못 고침)
+  const [hand, setHand] = useState("");
+  const save = () => {
+    const to = form.vals.kind === "team" ? form.vals.lead : "";
+    if (id && lead && to && to !== lead && hand !== to) { setHand(to); E.toast(`팀장을 ${to}(으)로 바꾸면 ${lead}은(는) 팀 정보·팀원을 고칠 수 없어. 한 번 더 누르면 변경`); return false; }
+    return form.save();
+  };
+  const buttons = can ? formButtons([...extraBtns, ...leave], save).map((b) => (b.fn === save && hand && hand === form.vals.lead ? { ...b, l: "한 번 더 누르면 팀장 변경" } : b)) : [...leave, { l: "닫기", close: true }];
   return (
-    <Modal title={id ? "프로젝트 정보" : "프로젝트 추가"} wide={isWide(fields)} side={!!id} buttons={formButtons(extraBtns, form.save)}>
-      <FormBody form={form} fields={fields} />
+    <Modal title={`${kindName} ${id ? "정보" : "추가"}`} wide={isWide(fields)} side={!!id} buttons={buttons}>
+      {can ? <FormBody form={form} fields={live} /> : <div inert="" className="ro-form"><FormBody form={form} fields={live} /></div>}
     </Modal>
   );
 }

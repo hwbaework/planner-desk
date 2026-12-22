@@ -73,7 +73,7 @@ export function useFirstFocus(ref) {
 
 export default function TaskModal({ args: [id, preset] }) {
   const { S } = useStore();
-  if (!E.activeProjects().length) return <Bail msg="프로젝트를 먼저 만들어줘" />;
+  if (!E.activeProjects().length) return <Bail msg={`${E.spaceName()}부터 만들어줘`} />;
   if (id && !S.tasks.some((t) => t.id === id)) return <Gone />;
   return <TaskForm id={id} preset={preset} />;
 }

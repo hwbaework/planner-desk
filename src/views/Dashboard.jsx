@@ -42,7 +42,7 @@ export default function Dashboard() {
     return (
       <>
         <PageHead title={p.name}
-          actions={<><button className="btn" onClick={() => E.editProject(pid)}>프로젝트 정보</button><button className="btn primary" onClick={() => E.editTask(null, { _one: 1 })}><Icon n="add" />업무 추가</button></>} />
+          actions={<><button className="btn" onClick={() => E.editProject(pid)}>{E.spaceName()} 정보</button><button className="btn primary" onClick={() => E.editTask(null, { _one: 1 })}><Icon n="add" />업무 추가</button></>} />
         <ProjPosts pid={pid} />
         <TodayCard pid={pid} alerts={alerts} />
         <ProjDash pid={pid} />
@@ -61,8 +61,8 @@ export default function Dashboard() {
   ].filter((k) => k[4] || k[0]);
   return (
     <>
-      <PageHead title="전체 프로젝트 현황"
-        actions={<button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />프로젝트 추가</button>} />
+      <PageHead title={`전체 ${E.spaceName()} 현황`}
+        actions={<button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />{E.spaceName()} 추가</button>} />
       <TodayCard pid={pid} alerts={alerts} />
       <div className="stats">
         {stats.map(([v, c, on, l]) => <div key={l} className={`stat ${c}`} onClick={on}><div className="stat-l">{l}</div><div className="stat-v">{v}</div></div>)}
@@ -168,7 +168,7 @@ function StatusOverview3({ pid }) {
 // 전체 보기: 업무 상태 + 항목 수
 function StatusOverview({ pid }) {
   const { S } = useStore();
-  const sc = (x) => (pid ? x.projectId === pid : !E.proj(x.projectId)?.archived);
+  const sc = (x) => (pid ? x.projectId === pid : E.inAll(x));
   const types = [["task", "업무", S.tasks.filter(sc).length, "tasks"], ["doc", "산출물", S.docs.filter((d) => sc(d) && d.status !== "해당없음").length, "docs"],
     ["bug", "이슈", S.risks.filter(sc).length, "risks"]];
   return (

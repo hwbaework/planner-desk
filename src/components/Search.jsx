@@ -18,7 +18,7 @@ export default function Search() {
 
   // 묶음: [제목, 항목들]. 항목 = { icon | kind, title, sub, pid, open }
   const label = Object.fromEntries(E.TABS);
-  const pages = E.NAV_GROUPS.flatMap(([, keys]) => keys).filter((k) => label[k] && has(label[k]))
+  const pages = E.navGroups().flatMap(([, keys]) => keys).filter((k) => label[k] && has(label[k]))
     .map((k) => ({ icon: NAV_ICON[k] || "dash", title: label[k], open: () => E.selTab(k) }));
   const adds = E.QUICK.map(([, name, , fn]) => ({ icon: "add", title: `${name} 추가`, open: fn })).filter((x) => has(x.title));
   const found = t ? E.gSearchItems(t).slice(0, 40) : [];

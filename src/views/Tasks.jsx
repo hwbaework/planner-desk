@@ -113,7 +113,7 @@ function FlowBoard({ list, pid, rate, q }) {
       {cols.map(([i, l]) => {
         const last = FL.length - 1, colOf = (w) => (E.workDone(w) ? last : w.flow);
         let items = i === -2 ? [] : E.boardSort(list.filter((w) => (i === -1 ? w.flow < 0 && w.open : colOf(w) === i)));
-        const recs = i === -2 ? E.S.recurring.filter((r) => (pid ? r.projectId === pid : !E.proj(r.projectId)?.archived)).sort((a, b) => (a.status === "완료") - (b.status === "완료") || (E.recurNext(a) || "9").localeCompare(E.recurNext(b) || "9")) : [];
+        const recs = i === -2 ? E.S.recurring.filter((r) => (pid ? r.projectId === pid : E.inAll(r))).sort((a, b) => (a.status === "완료") - (b.status === "완료") || (E.recurNext(a) || "9").localeCompare(E.recurNext(b) || "9")) : [];
         if (i === FL.length - 1) items = items.slice().sort((a, b) => E.workDoneAt(b).localeCompare(E.workDoneAt(a))).slice(0, q ? 999 : 12);   // 최근에 끝난 12개 (다시 꺼내 되돌릴 수 있게)
         return (
           <div key={i} className="col"

@@ -10,9 +10,10 @@ import "./modals/index.js";
 
 // React로 옮긴 화면: 오프라인판 render()가 #view를 비워 두면 여기서 그림
 function ReactView() {
-  const { ui } = useStore();
-  const V = VIEWS[ui.tab] || VIEWS.dash;   // 없앤 화면(기능정의서·화면설계서·TC 등)에 있던 사람은 대시보드로
-  return V ? <V key={ui.tab} /> : null;
+  useStore();
+  const tab = E.viewTab();   // 공간(프로젝트 | 팀)에 있는 화면만
+  const V = VIEWS[tab] || VIEWS.dash;   // 없앤 화면(기능정의서·화면설계서·TC 등)에 있던 사람은 대시보드로
+  return V ? <V key={tab} /> : null;
 }
 
 // 화면 틀. 아직 옮기지 않은 화면 본문(#view)·창(모달)·토스트는 오프라인판 코드(src/legacy/engine.js)가 id로 찾아 그린다.

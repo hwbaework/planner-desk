@@ -10,7 +10,7 @@ const noOf = (x) => Number(x.code.split(".").pop()) || 0;
 const join = (parent, n) => (parent ? parent + "." : "") + n;
 
 export function addWbs(pid, after) {
-  if (!pid) { E.toast("프로젝트를 먼저 만들어줘"); return; }
+  if (!pid) { E.toast(`${E.spaceName()}부터 만들어줘`); return; }
   if (editingId) {   // 적고 있는 줄이 있으면 그것부터. 그 줄이 없어졌거나(다시 연결) 이름 칸이 화면에 없으면 정리하고 새로
     if (document.querySelector(".gt-new") && E.S.wbs.some((x) => x.id === editingId)) return;
     finishWbs(editingId, "");

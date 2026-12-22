@@ -16,6 +16,6 @@ function makeNote(tpl, pid) {
 export default function NoteModal({ args }) {
   const tpl = args[0];
   const pid = E.S.ui.pid !== "all" ? E.S.ui.pid : E.activeProjects()[0]?.id;
-  if (!pid) return <Run fn={() => E.toast("프로젝트를 먼저 만들어줘")} />;
+  if (!pid) return <Run fn={() => E.toast(`${E.spaceName()}부터 만들어줘`)} />;
   return <Run fn={() => makeNote(tpl || "meeting", pid)} />;
 }
