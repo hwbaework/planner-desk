@@ -62,7 +62,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHead title={`전체 ${E.spaceName()} 현황`}
-        actions={<button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />{E.spaceName()} 추가</button>} />
+        actions={E.canMake(E.space()) ? <button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />{E.spaceName()} 추가</button> : null} />
       <TodayCard pid={pid} alerts={alerts} />
       <div className="stats">
         {stats.map(([v, c, on, l]) => <div key={l} className={`stat ${c}`} onClick={on}><div className="stat-l">{l}</div><div className="stat-v">{v}</div></div>)}

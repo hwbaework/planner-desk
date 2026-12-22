@@ -14,7 +14,7 @@ export default function Side() {
   const all = E.computeAlerts(null);
   const danger = (pid) => all.filter((a) => (pid ? a.pid === pid : true) && a.level === "danger").length;
   const sp = E.space(), spName = E.spaceName(sp);
-  const me = useMe(), tabsOn = new Set(S.projects.map(E.kindOf)).size > 1 || !!(me?.admin || me?.role === "admin");   // 탭: 프로젝트·팀이 둘 다 있을 때, 관리자는 늘(팀을 처음 만들 수 있게)
+  const me = useMe(), tabsOn = new Set([...S.projects.map(E.kindOf), ...E.SPACES.map((x) => x[0]).filter((k) => E.canMake(k))]).size > 1;   // 탭: 볼 것·만들 수 있는 것이 두 종류일 때 (관리자는 늘) — me 는 계정이 오면 다시 그리려고   // 탭: 프로젝트·팀이 둘 다 있을 때, 관리자는 늘(팀을 처음 만들 수 있게)
   const archived = S.projects.filter((p) => p.archived && E.kindOf(p) === sp);
   // 프로젝트 메뉴 = shadcn Sidebar 의 SidebarMenuAction(…) + DropdownMenu. "…" 를 누르거나 오른쪽 버튼으로 열림, 두 번 누르면 프로젝트 정보
   const [menu, setMenu] = useState(null);   // { id, x, y }
@@ -47,7 +47,7 @@ export default function Side() {
       <div className="proj-list">
         {projRow({ id: "all", name: sp ? "전체 보기" : "전체 보기 (PMO)", color: "", n: danger(null) })}
         {E.activeProjects().map((p) => projRow({ id: p.id, name: p.name, color: p.color, n: danger(p.id) }))}
-        <button className="btn sm add" onClick={() => E.editProject()} title={`${spName} 추가`}><Icon n="add" /><span>{spName} 추가</span></button>
+        {E.canMake(sp) ? <button className="btn sm add" onClick={() => E.editProject()} title={`${spName} 추가`}><Icon n="add" /><span>{spName} 추가</span></button> : null}
       </div>
       {archived.length > 0 && (
         <div className="archived">

@@ -87,7 +87,7 @@ export default function Scrum() {
   };
   const head = <PageHead title={one ? one.name : `전체 ${E.spaceName()} 현황`} actions={one ? <button className="btn" onClick={() => E.editProject(one.id)}>{E.spaceName()} 정보</button> : null} />;
   const tags = mine.length ? <span className="f-right">{mine.map((p) => <span key={p.id} className="ptag"><i style={{ background: p.color }}></i>{p.name}</span>)}</span> : null;
-  if (!teams.length) return <><PageHead title={`전체 ${E.spaceName()} 현황`} actions={<button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />팀 추가</button>} /><div className="card"><div className="empty">팀이 아직 없어</div></div></>;
+  if (!teams.length) return <><PageHead title={`전체 ${E.spaceName()} 현황`} actions={E.canMake("team") ? <button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />팀 추가</button> : null} /><div className="card"><div className="empty">팀이 아직 없어</div></div></>;
   return (
     <>
       {head}

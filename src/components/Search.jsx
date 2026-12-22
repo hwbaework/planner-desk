@@ -20,7 +20,7 @@ export default function Search() {
   const label = Object.fromEntries(E.TABS);
   const pages = E.navGroups().flatMap(([, keys]) => keys).filter((k) => label[k] && has(label[k]))
     .map((k) => ({ icon: NAV_ICON[k] || "dash", title: label[k], open: () => E.selTab(k) }));
-  const adds = E.QUICK.map(([, name, , fn]) => ({ icon: "add", title: `${name} 추가`, open: fn })).filter((x) => has(x.title));
+  const adds = E.QUICK.filter(([k]) => k !== "proj" || E.makeKind() !== null).map(([, name, , fn]) => ({ icon: "add", title: `${name} 추가`, open: fn })).filter((x) => has(x.title));
   const found = t ? E.gSearchItems(t).slice(0, 40) : [];
   const groups = [];
   let cur = null;
