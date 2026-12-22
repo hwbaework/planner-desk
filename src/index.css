@@ -765,3 +765,9 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .dash-tbl tr.none td { height: 96px; text-align: center; color: var(--dim); cursor: default; }
 .dash-tbl tr.none:hover td { background: transparent; }
 @media (max-width: 900px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 산출물 표: 완료(제출)한 줄 = 초록 체크 + 회색 이름 (업무 보드의 끝난 것과 같은 표시) */
+.doc-done .tlabel { color: var(--dim); }
+.doc-ok { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 1px solid var(--line2); border-radius: 999px; background: transparent; color: transparent; cursor: pointer; vertical-align: middle; }
+.doc-ok svg { width: 12px; height: 12px; margin: 0; stroke-width: 3; }
+.doc-ok:hover { border-color: var(--ok); color: var(--ok); }
+.doc-ok.on { background: var(--ok); border-color: var(--ok); color: #fff; }

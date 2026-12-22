@@ -87,6 +87,7 @@ const TYPE_ICON = {
   event: ["#64748b", "일정", "calendar"],
   recur: ["#64748b", "정기 업무", "repeat"],
   done: ["#10b981", "완료", "check"],
+  docdone: ["#10b981", "완료한 산출물", "files"],   // 끝난 산출물 = 같은 문서 모양, 초록
   wbs: ["#14b8a6", "WBS", "tree"],
   proj: ["#6366f1", "프로젝트", "folder"],
 };
@@ -102,7 +103,7 @@ const workDoneAt = (w) => (w.kind === "doc" ? w.x.approvedAt || "" : w.x.complet
 const taskKind = (x) => (x.bug || x.riskId ? "bug" : "task");
 function stageIcon(w) {
   if (w.kind === "risk" || (w.kind === "task" && taskKind(w.x) === "bug")) return "bug";
-  if (workDone(w)) return "done";
+  if (workDone(w)) return w.kind === "doc" ? "docdone" : "done";
   return TYPE_ICON[w.kind] ? w.kind : "task";
 }
 const $ = (id) => document.getElementById(id);
@@ -578,6 +579,16 @@ function delWbs(w) {
   S.tasks.forEach((t) => { if (ids.has(t.wbsId)) t.wbsId = ""; });
   if (w.code) { wbsCloseGap(w.projectId, wbsParentCode(w.code)); wbsAutoIds(w.projectId); }
   commit(); toast(sub.length ? `하위 ${sub.length}개까지 삭제했어` : "삭제했어", true);
+}
+
+// 타임라인 프로젝트 줄 휴지통: 그 프로젝트의 WBS 만 전부 지움 (업무·산출물·이슈는 그대로, 붙어 있던 업무는 관련 WBS 만 비움)
+function delAllWbs(pid) {
+  const ws = S.wbs.filter((w) => w.projectId === pid); if (!ws.length) return;
+  if (!twice(`'${projName(pid)}' 의 WBS ${ws.length}개를 전부 삭제할까?`)) return;
+  const ids = new Set(ws.map((w) => w.id));
+  S.wbs = S.wbs.filter((w) => !ids.has(w.id));
+  S.tasks.forEach((t) => { if (ids.has(t.wbsId)) t.wbsId = ""; });
+  commit(); toast(`WBS ${ws.length}개를 삭제했어`, true);
 }
 
 // ───────────── 캘린더 ─────────────
@@ -1315,4 +1326,4 @@ setTimeout(() => checkNotify(), 3000);
 setInterval(tick, 30 * 60 * 1000);
 
 
-export { taskKind, canMake, makeKind, teamLead, canTeam, navGroups, viewTab, SPACES, kindOf, space, spaceName, selSpace, inAll, moveProject, pref, setPrefs, delWork, openHref, moveDoc, delWbs, saveNote, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, STORE_KEY, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goWork, goHome, persistUI, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, calProjSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, delNote, editProject, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, closeModal, lastTick, tick, boot, setStage, mergeHandoffs };
+export { delAllWbs, taskKind, canMake, makeKind, teamLead, canTeam, navGroups, viewTab, SPACES, kindOf, space, spaceName, selSpace, inAll, moveProject, pref, setPrefs, delWork, openHref, moveDoc, delWbs, saveNote, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, STORE_KEY, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goWork, goHome, persistUI, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, calProjSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, delNote, editProject, openSettings, openHelp, toggleTheme, buildReport, printReport, openReport, closeModal, lastTick, tick, boot, setStage, mergeHandoffs };

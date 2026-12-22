@@ -121,7 +121,7 @@ function StatusOverview3({ pid }) {
     <div className="sb-wrap">
       <StatDonut title="업무" parts={taskParts(mine(S.tasks))} onOpen={() => selTab("tasks")} />
       <StatDonut title="이슈 · 리스크" parts={[by(rs, "오픈", (x) => (x.status || "오픈") === "오픈"), by(rs, "진행"), by(rs, "완료")]} onOpen={() => selTab("risks")} />
-      <StatDonut title="산출물" parts={[["안 냄", ds.filter((x) => x.status !== "완료").length], by(ds, "완료")]} onOpen={() => selTab("docs")} />
+      <StatDonut title="산출물" parts={[["안 끝남", ds.filter((x) => x.status !== "완료").length], by(ds, "완료")]} onOpen={() => selTab("docs")} />
     </div>
   );
 }

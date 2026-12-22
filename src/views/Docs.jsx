@@ -6,7 +6,7 @@ import { ColMenu } from "../components/ColMenu.jsx";
 
 // 표 칸: 처음엔 산출물·담당·마감일만 (많으면 쓰기 힘듦). 나머지는 표 머리 오른쪽 버튼으로 켬, 값은 산출물 창에서도 고침
 // 숨긴 칸은 이 브라우저에 기억 (S.ui.docHide, 안 정했으면 DOC_HIDE)
-const DOC_COLS = [["owner", "담당", 120], ["plan", "마감일", 150], ["path", "파일 위치", 140]];   // 담당·날짜가 잘리지 않는 폭. 공유·승인 칸은 없음 (날짜는 상태로 자동, 승인자는 메모)
+const DOC_COLS = [["owner", "담당", 120], ["plan", "마감일", 150], ["sent", "완료", 64], ["path", "파일 위치", 140]];   // 담당·날짜가 잘리지 않는 폭. 공유·승인 칸은 없음 (날짜는 상태로 자동, 승인자는 메모)
 const DOC_HIDE = ["path"];   // 버전은 표에 두지 않음 (산출물 창에만)
 
 export const tabs = ["docs"];
@@ -111,7 +111,7 @@ function DocRow({ d, hid }) {
       onDragLeave={(e) => e.currentTarget.classList.remove("drop-before", "drop-after")}
       onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove("drop-before", "drop-after"); E.moveDoc(e.dataTransfer.getData("text/doc"), d.id, lowerHalf(e)); }}>
       <td>
-        <span className="link" onClick={() => E.editDoc(d.id)}><TypeIcon kind="doc" />{d.code ? <span className="doc-code">{d.code}</span> : null}<span className="tlabel">{d.name}</span></span>
+        <span className={"link" + (d.status === "완료" ? " doc-done" : "")} onClick={() => E.editDoc(d.id)}><TypeIcon kind={d.status === "완료" ? "docdone" : "doc"} />{d.code ? <span className="doc-code">{d.code}</span> : null}<span className="tlabel">{d.name}</span></span>
         <IconBtn icon="copy" title="파일 이름 복사 (PR01_산출물_날짜(이름))" onClick={(e) => { e.stopPropagation(); E.copyText(E.docFileName(d), "파일 이름 복사됨"); }} />
         {/* 저장한 링크 열기: 주소면 새 창, 폴더·파일 경로면 탐색기 (E.openHref) */}
         {d.path ? <a className="ico-btn" href={E.openHref(d.path)} target={/^https?:/i.test(d.path) ? "_blank" : undefined} rel="noopener" title={`열기: ${d.path}`} onClick={(e) => e.stopPropagation()}><Icon n="link" /></a> : null}
@@ -120,6 +120,8 @@ function DocRow({ d, hid }) {
       </td>
       {on("owner") ? <OwnerCell d={d} /> : null}
       {on("plan") ? <td className="nowrap"><ChangeInput type="date" className="inline wdate" style={late ? { color: "var(--danger)", fontWeight: 600 } : undefined} value={d.plan || ""} onCommit={(v) => E.setDocDate(d.id, "plan", v)} /></td> : null}
+      {on("sent") ? <td className="doc-ck">{d.status === "해당없음" ? null : <button className={"doc-ok" + (d.status === "완료" ? " on" : "")} title={d.status === "완료" ? "완료 취소" : "완료"}
+        onClick={(e) => { e.stopPropagation(); E.setDocStatus(d.id, d.status === "완료" ? "작성중" : "완료"); }}><Icon n="check" /></button>}</td> : null}   {/* 완료 동그라미: 누르면 완료 · 다시 누르면 완료 취소 (날짜는 적지 않음) */}
       {on("path") ? <td className="doc-path"><DocPath d={d} /></td> : null}
       <ReviseCell d={d} />
     </tr>
@@ -187,7 +189,7 @@ export default function Docs() {
             <div className="mx-ph" style={{ background: ph.color }}>
               {/* 추가는 단계마다: 왼쪽 단계 칸 맨 위 "P.n" 줄 오른쪽 (그 단계로 열림) */}
               <div className="id"><span>P.{ph.id.slice(1)}{cur === ph.id ? " · 현재 단계" : ""}</span><button className="ph-add" onClick={() => E.editDoc(null, ph.id)} title={`${ph.name} 산출물 추가`}><Icon n="add" />추가</button></div><div className="nm">{ph.name}</div>
-              <ul>{ph.acts.map((a, i) => <li key={i}>{a}</li>)}</ul><div className="prog">제출 {st.ok}/{st.total}</div>
+              <ul>{ph.acts.map((a, i) => <li key={i}>{a}</li>)}</ul><div className="prog">완료 {st.ok}/{st.total}</div>
             </div>
             <div className="mx-body">
               <div className="tbl-wrap"><table className="t doc-t">

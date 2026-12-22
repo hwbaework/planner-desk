@@ -89,7 +89,8 @@ function NameCell({ row }) {
   if (!r) return null;
   if (r.grp) return (
     <div className="gt-name grp"><FoldBtn r={r} /><span className="ptag cursor-pointer" title="눌러서 프로젝트 정보·사업 기간" onClick={() => E.editProject(r.p.id)}><i style={{ background: E.projColor(r.p.id) }}></i>{r.p.name}</span>
-      <span className="muted small">{r.n}</span></div>
+      <span className="muted small">{r.n}</span>
+      {E.S.wbs.some((w) => w.projectId === r.p.id) ? <DelIcon gate={false} className="gt-act" title="이 프로젝트의 WBS 전부 삭제" onDel={() => E.delAllWbs(r.p.id)} /> : null}</div>
   );
   const w = wbsOf(r);
   if (r.epic) return (
