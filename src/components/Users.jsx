@@ -229,7 +229,7 @@ function UsersModal({ onCount }) {
             {shown.map((u) => (
               <div key={u.id} className={"um-row" + (cur && sel !== "new" && cur.id === u.id ? " on" : "")} onClick={() => setSel(u.id)}>
                 <Avatar name={u.name || u.id} />
-                <span className="um-nm"><b>{u.role === "owner" ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}{u.name || u.id}</b><span className="muted small">{[...new Set([u.id, ROLE_NAME[u.role] || "회원", u.me ? "나" : ""])].filter(Boolean).join(" · ")}</span></span>
+                <span className="um-nm"><b>{u.role === "owner" ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}{u.name || u.id}</b><span className="muted small">{ROLE_NAME[u.role] || "회원"}</span></span>
                 {st(u)}
               </div>
             ))}

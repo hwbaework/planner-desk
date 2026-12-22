@@ -710,8 +710,6 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .dp-d[disabled] { opacity: .3; cursor: default; pointer-events: none; }   /* 날짜 달력: 고를 수 없는 날 (min 전) */
 /* 스크럼 주 보기: 그 주 한 줄만 (칸 높이는 내용만큼) */
 .cal.ds-cal.ds-week .day { min-height: 88px; }
-/* 스크럼 주 보기: 주 달력 줄이 스크롤해도 상단바 아래에 따라다님 */
-.cal.ds-cal.ds-week { position: sticky; top: 64px; z-index: 6; }
 /* 인원 관리: 왼쪽 사람 목록 | 오른쪽 고른 사람 상세 */
 .modal.wide:has(.um) { max-width: 1040px; }
 .um { display: grid; grid-template-columns: 320px 1fr; gap: 16px; height: 560px; }
@@ -742,4 +740,5 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .um-grid input, .um-grid select { width: 100%; }
 .um-grid .btn { align-self: flex-start; }
 .um-all { color: var(--dim); font-size: 14px; }
-
+/* 스크럼: 고른 날의 주 줄이 상단바 밑으로 사라지면 그 주 줄만 상단바 아래에 붙어 따라옴 (자리·폭은 Scrum.jsx 가 달력에 맞춰 줌) */
+.cal.ds-cal.ds-pin { position: fixed; top: 64px; z-index: 6; margin: 0; box-shadow: 0 4px 12px rgba(0,0,0,.08); }
