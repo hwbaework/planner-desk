@@ -626,7 +626,7 @@ body.side-fold .side-space { display: none; }
 .ds-add input[type=date] { flex: none; width: 128px; }
 .ds-add input[type=text] { min-width: 96px; }
 .ds-add { flex-wrap: wrap; }
-.cal-bar .f-right .ptag { font-size: 12px; color: var(--dim); margin-left: 12px; }
+.cal-bar .f-right .ptag { height: 28px; padding: 0 12px 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 12px; font-weight: 500; color: var(--text); margin-left: 8px; }   /* 담당 프로젝트 = 테두리 있는 배지(shadcn Badge outline) */
 /* 메뉴 접기·펴기: 왼쪽 메뉴 오른쪽 테두리에 걸친 동그란 화살표 (메뉴가 스크롤 영역이라 버튼은 본문 쪽에 두고 왼쪽으로 뺌) */
 .tabs { position: relative; min-height: 36px; margin-top: -2px; }
 .tabs .side-fold-btn { position: absolute; left: -36px; top: 6px; z-index: 30; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--dim); box-shadow: var(--shadow); cursor: pointer; }

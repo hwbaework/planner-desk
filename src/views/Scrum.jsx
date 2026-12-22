@@ -26,7 +26,13 @@ export default function Scrum() {
   const view = S.ui.dsView === "month" ? "month" : "week";
   const setView = (v) => { S.ui.dsView = v; E.persistUI(); E.render(); };
   const pick = (d) => { setDay(d); if (view === "month") setView("week"); };
-  const all = S.tasks.filter(E.inScope);
+  // 항목 = 팀 업무 + 이 팀이 맡은 프로젝트(팀 정보 "담당 프로젝트")의 업무 가운데 담당이 팀원인 것 — 같은 업무 하나라 체크·고치기가 프로젝트에도 그대로
+  const teamsAll = (S.ui.pid !== "all" ? [E.proj(S.ui.pid)] : E.activeProjects()).filter(Boolean);
+  const crew = new Set(teamsAll.flatMap((p) => p.people || [])), linked = new Set(teamsAll.flatMap((p) => p.projIds || []).filter((id) => { const q = E.proj(id); return q && !q.archived; }));
+  //  산출물도 업무(문서 작업)라 같이: 마감일이 있고 해당없음이 아닌 것. 줄 모양에 맞춘 보기용 겉옷(_doc = 원래 산출물)만 만들고 고치기는 원래 산출물에
+  const docs = S.docs.filter((d) => linked.has(d.projectId) && crew.has(d.owner) && d.plan && d.status !== "해당없음")
+    .map((d) => ({ id: d.id, _doc: d, projectId: d.projectId, title: d.name, owner: d.owner, start: "", due: d.plan, status: d.status === "완료" ? "완료" : "진행중", completedAt: d.approvedAt || "", createdBy: d.createdBy, createdAt: d.createdAt }));
+  const all = [...S.tasks.filter((x) => E.inScope(x) || (linked.has(x.projectId) && crew.has(x.owner))), ...docs];
   const one = S.ui.pid !== "all" ? E.proj(S.ui.pid) : null;
   const teams = one ? [one] : E.activeProjects();
   const people = teams.flatMap((p) => p.people || []);
@@ -36,7 +42,7 @@ export default function Scrum() {
   // 내보내기: 팀장·관리자가 이름 옆 휴지통 (두 번). 팀장을 빼면 남은 첫 팀원이 팀장
   const boss = teams.every((p) => E.canTeam(p));   // 팀장·관리자는 모든 줄, 팀원은 자기 줄만 고침
   const kick = one && E.canTeam(one) ? (n) => { one.people = (one.people || []).filter((v) => v !== n); if (E.teamLead(one) === n || !one.people.includes(one.lead)) one.lead = one.people[0] || ""; E.commit(); E.toast(`${n} 내보냄`, true); } : null;
-  const mine = one ? (one.projIds || []).map((id) => E.proj(id)).filter((p) => p && !p.archived) : [];   // 이 팀이 맡은 프로젝트 (팀 정보에서 고름, 보여 주기만)
+  const mine = one ? (one.projIds || []).map((id) => E.proj(id)).filter((p) => p && !p.archived) : [];   // 이 팀이 맡은 프로젝트 (팀 정보에서 고름) — 그 업무도 표·달력에 같이 보임
   // 달력: 고른 날이 있는 달. 항목은 마감일 칸에 (안 끝난 지난 것은 그 자리에서 빨강 — 가져와야 옮겨짐)
   const ym = day.slice(0, 7), [y, m] = ym.split("-").map(Number);
   const first = new Date(y, m - 1, 1), rows = Math.ceil((first.getDay() + new Date(y, m, 0).getDate()) / 7);
@@ -174,22 +180,23 @@ function Person({ name, names, day, today, tasks, own, onKick }) {
     setTimeout(() => { el.focus(); el.setSelectionRange(head.length, head.length); });
   };
   const marks = note.split(new RegExp(`(@(?:${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")}))`)).map((v, i) => (i % 2 ? <mark key={i}>{v}</mark> : v));
-  const put = (x, status) => { const was = x.status; x.status = status; E.markDone(x, was); x.updatedAt = new Date().toISOString(); E.commit(); };
+  const put = (x, status) => { if (x._doc) { E.setDocStatus(x.id, status === "완료" ? "완료" : "작성중"); E.commit(); return; } const was = x.status; x.status = status; E.markDone(x, was); x.updatedAt = new Date().toISOString(); E.commit(); };
   const list = [...left.map((x) => [x, true]), ...todo.map((x) => [x, false])];   // 넘어온 지난 일이 위
   const row = (x, late, grip) => {
     const done = x.status === "완료" && (!ro || (x.completedAt || "") <= day);   // 지난 날은 그날 기준: 그 뒤에 끝낸 것은 그날에는 안 끝난 것으로
     return (
-      <div key={x.id} className={`ds-row${done ? " done" : ""}${late ? " late" : ""}`} title={x.createdBy && x.createdBy !== x.owner ? `${x.createdBy}이(가) 적음` : undefined}>
+      <div key={x.id} className={`ds-row${done ? " done" : ""}${late ? " late" : ""}`}>
         <input type="checkbox" checked={done} disabled={ro} onChange={() => put(x, done ? "진행중" : "완료")} title={done ? "완료 취소" : "완료(제출)"} />
         <input type="text" className="ds-t" defaultValue={x.title} key={x.title} aria-label="할 일" readOnly={ro}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.target.blur(); }}
-          onBlur={(e) => { const v = e.target.value.trim(); if (!v) e.target.value = x.title; else if (v !== x.title) { x.title = v; x.updatedAt = new Date().toISOString(); E.commit(); } }} />
+          onBlur={(e) => { const v = e.target.value.trim(); if (!v) e.target.value = x.title; else if (v !== x.title) { if (x._doc) { x._doc.name = v; E.commit(); return; } x.title = v; x.updatedAt = new Date().toISOString(); E.commit(); } }} />
         <label className={`ds-due${late ? " badge ds-late" : " ds-p"}`} title={grip ? "마감일 바꾸기" : undefined}>
           {!late && x.due > day ? "~" : ""}{E.shortD(x.due)}
-          {grip ? <input type="date" value={x.due || ""} min={day} aria-label="마감일" onChange={(e) => { const v = e.target.value; if (!v || v === x.due || v < day) return; x.due = v; if ((x.start || "") > v) x.start = v; x.updatedAt = new Date().toISOString(); E.commit(); }} /> : null}
+          {grip ? <input type="date" value={x.due || ""} min={day} aria-label="마감일" onChange={(e) => { const v = e.target.value; if (!v || v === x.due || v < day) return; if (x._doc) { x._doc.plan = v; E.commit(); return; } x.due = v; if ((x.start || "") > v) x.start = v; x.updatedAt = new Date().toISOString(); E.commit(); }} /> : null}
         </label>
-        {teams.length > 1 ? <span className="ds-p">{E.projName(x.projectId)}</span> : null}
-        {ro ? null : <DelIcon className="ds-del" onDel={() => E.delWork("task", x.id)} />}
+        {teams.length > 1 || E.kindOf(E.proj(x.projectId)) !== "team" ? <span className="ds-p">{E.projName(x.projectId)}</span> : null}
+        {x.createdBy && x.createdBy !== x.owner ? <span className="ds-p ds-by" title={`${x.createdBy}이(가) 기록`}>{x.createdBy} 기록</span> : null}
+        {ro || x._doc ? null : <DelIcon className="ds-del" onDel={() => E.delWork("task", x.id)} />}
       </div>
     );
   };
