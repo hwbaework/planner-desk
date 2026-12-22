@@ -131,8 +131,7 @@ function MemberForm({ init, projects, onSave, top, extra }) {
     <div className="um-d" data-nosnap>
       <div className="um-dh">
         {edit ? <Avatar name={init.name || init.id} /> : null}
-        <b className="um-dt">{edit ? init.name || init.id : "사람 추가"}</b>
-        {isAdmin && top ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}
+        <b className="um-dt">{isAdmin && top ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}{edit ? init.name || init.id : "사람 추가"}</b>
         {extra}
         <span className="um-sp" />
         <button type="button" className="btn primary" onClick={() => onSave(v)}>{edit ? "저장" : "추가"}</button>
@@ -225,9 +224,8 @@ function UsersModal({ onCount }) {
           <div className="um-rows">
             {shown.map((u) => (
               <div key={u.id} className={"um-row" + (cur && sel !== "new" && cur.id === u.id ? " on" : "")} onClick={() => setSel(u.id)}>
-                {u.admin && top ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}
                 <Avatar name={u.name || u.id} />
-                <span className="um-nm"><b>{u.name || u.id}</b><span className="muted small">{[...new Set([u.id, u.admin || u.role === "admin" ? "관리자" : "일반", u.me ? "나" : ""])].filter(Boolean).join(" · ")}</span></span>
+                <span className="um-nm"><b>{u.admin && top ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}{u.name || u.id}</b><span className="muted small">{[...new Set([u.id, u.admin || u.role === "admin" ? "관리자" : "일반", u.me ? "나" : ""])].filter(Boolean).join(" · ")}</span></span>
                 {st(u)}
               </div>
             ))}
