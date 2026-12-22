@@ -71,6 +71,7 @@ export default function Scrum() {
   const move = (n) => { const v = E.fmtD(new Date(y, m - 1 + n, 1)); setDay(v.slice(0, 7) === t.slice(0, 7) ? t : v); };
   const head = <PageHead title={one ? one.name : "데일리 스크럼"} actions={one ? <button className="btn" onClick={() => E.editProject(one.id)}>{E.spaceName()} 정보</button> : null} />;
   const tags = mine.length ? <span className="f-right">{mine.map((p) => <span key={p.id} className="ptag"><i style={{ background: p.color }}></i>{p.name}</span>)}</span> : null;
+  if (!teams.length) return <><PageHead title="데일리 스크럼" actions={<button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />팀 추가</button>} /><div className="card"><div className="empty">팀이 아직 없어</div></div></>;
   return (
     <>
       {head}

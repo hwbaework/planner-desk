@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { deleteProject } from "../modals/Project.jsx";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
-import { AdminNav } from "./Users.jsx";
+import { AdminNav, useMe } from "./Users.jsx";
 import { Icon } from "./ui.jsx";
 
 // 왼쪽 메뉴: 프로젝트 목록(빨간 숫자 = 위험 경고) + 화면 메뉴(경고 수·진행 중 수). 오프라인판 renderSide·renderTabs
@@ -14,7 +14,7 @@ export default function Side() {
   const all = E.computeAlerts(null);
   const danger = (pid) => all.filter((a) => (pid ? a.pid === pid : true) && a.level === "danger").length;
   const sp = E.space(), spName = E.spaceName(sp);
-  const kinds = new Set(S.projects.map(E.kindOf));   // 프로젝트·팀이 둘 다 있을 때만 고르는 탭이 보임
+  const me = useMe(), tabsOn = new Set(S.projects.map(E.kindOf)).size > 1 || !!(me?.admin || me?.role === "admin");   // 탭: 프로젝트·팀이 둘 다 있을 때, 관리자는 늘(팀을 처음 만들 수 있게)
   const archived = S.projects.filter((p) => p.archived && E.kindOf(p) === sp);
   // 프로젝트 메뉴 = shadcn Sidebar 의 SidebarMenuAction(…) + DropdownMenu. "…" 를 누르거나 오른쪽 버튼으로 열림, 두 번 누르면 프로젝트 정보
   const [menu, setMenu] = useState(null);   // { id, x, y }
@@ -42,8 +42,8 @@ export default function Side() {
 
   return (
     <aside className="side" id="side">
-      {kinds.size > 1 ? <div className="seg side-space">{E.SPACES.map(([k, l]) => <button key={k} className={sp === k ? "on" : ""} onClick={() => E.selSpace(k)}>{l}</button>)}</div> : null}
-      {kinds.size > 1 ? null : <h3 className="side-h"><span className="side-h-t">{spName}</span></h3>}
+      {tabsOn ? <div className="seg side-space">{E.SPACES.map(([k, l]) => <button key={k} className={sp === k ? "on" : ""} onClick={() => E.selSpace(k)}>{l}</button>)}</div> : null}
+      {tabsOn ? null : <h3 className="side-h"><span className="side-h-t">{spName}</span></h3>}
       <div className="proj-list">
         {projRow({ id: "all", name: sp ? "전체 보기" : "전체 보기 (PMO)", color: "", n: danger(null) })}
         {E.activeProjects().map((p) => projRow({ id: p.id, name: p.name, color: p.color, n: danger(p.id) }))}

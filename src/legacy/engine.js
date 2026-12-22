@@ -284,7 +284,7 @@ const kindOf = (p) => p?.kind || "";
 function space() {
   const cur = S.ui.pid !== "all" && proj(S.ui.pid); if (cur && !cur.archived) return (S.ui.space = kindOf(cur));
   const want = S.ui.space || "", live = S.projects.filter((p) => !p.archived);
-  return live.length && !live.some((p) => kindOf(p) === want) ? kindOf(live[0]) : want;
+  return !ADMIN && live.length && !live.some((p) => kindOf(p) === want) ? kindOf(live[0]) : want;   // 관리자는 빈 공간도 고를 수 있다(팀을 처음 만들 때)
 }
 const spaceName = (k = space()) => (SPACES.find((x) => x[0] === k) || SPACES[0])[1];
 // 공간마다 메뉴가 다르다: 프로젝트 = 아래 NAV_GROUPS(대시보드·캘린더·업무 …), 팀 = 데일리 스크럼 하나.
