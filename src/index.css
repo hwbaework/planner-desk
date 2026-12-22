@@ -707,3 +707,8 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 /* 인원 관리: 최고 관리자 왕관 (최고 관리자 본인에게만 보임) */
 .crown { display: inline-flex; margin-right: 4px; vertical-align: middle; color: var(--warn, #d97706); }
 .crown svg { width: 16px; height: 16px; margin: 0; }
+.dp-d[disabled] { opacity: .3; cursor: default; pointer-events: none; }   /* 날짜 달력: 고를 수 없는 날 (min 전) */
+/* 스크럼 주 보기: 그 주 한 줄만 (칸 높이는 내용만큼) */
+.cal.ds-cal.ds-week .day { min-height: 88px; }
+/* 스크럼 주 보기: 주 달력 줄이 스크롤해도 상단바 아래에 따라다님 */
+.cal.ds-cal.ds-week { position: sticky; top: 64px; z-index: 6; }

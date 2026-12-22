@@ -38,8 +38,8 @@ function draw() {
     html += `<div class="dp-row">`;
     for (let i = 0; i < 7; i++) {
       const d = new Date(start); d.setDate(start.getDate() + w * 7 + i);
-      const v = ymd(d), cls = ["dp-d", d.getMonth() !== m ? "out" : "", v === today ? "today" : "", v === sel ? "on" : ""].filter(Boolean).join(" ");
-      html += `<button type="button" class="${cls}" data-v="${v}">${d.getDate()}</button>`;
+      const v = ymd(d), off = (cur.min && v < cur.min) || (cur.max && v > cur.max), cls = ["dp-d", d.getMonth() !== m ? "out" : "", v === today ? "today" : "", v === sel ? "on" : ""].filter(Boolean).join(" ");
+      html += `<button type="button" class="${cls}" data-v="${v}"${off ? " disabled" : ""}>${d.getDate()}</button>`;   // min·max 밖은 못 고름
     }
     html += `</div>`;
   }
@@ -66,7 +66,7 @@ function open(inp) {
   pop.addEventListener("click", (e) => {
     const go = e.target.closest(".dp-nav");
     if (go) { view.m += Number(go.dataset.go); if (view.m < 0) { view.m = 11; view.y--; } if (view.m > 11) { view.m = 0; view.y++; } draw(); return; }
-    const d = e.target.closest(".dp-d");
+    const d = e.target.closest(".dp-d:not([disabled])");
     if (d) { const t = cur, v = d.dataset.v; close(); if (t.value !== v) setValue(t, v); t.focus({ preventScroll: true }); }
   });
   draw();
