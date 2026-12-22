@@ -72,7 +72,7 @@ export default function Scrum() {
   const onDay = (x) => (from(x) <= day && (x.due || FAR) >= day) || x.completedAt === day;
   const names = [...new Set([...(people.length ? people : [E.myName()]), ...all.filter((x) => x.owner && onDay(x)).map((x) => x.owner)].filter(Boolean))];
   // 내보내기: 팀장·관리자가 이름 옆 휴지통 (두 번). 팀장을 빼면 남은 첫 팀원이 팀장
-  const boss = teams.every((p) => E.canTeam(p));   // 팀장·관리자는 모든 줄, 팀원은 자기 줄만 고침
+  const boss = E.isAdmin();   // 관리자만 모든 줄, 그 밖에는 팀장도 자기 줄만 고침
   const kick = one && E.canTeam(one) ? (n) => { one.people = (one.people || []).filter((v) => v !== n); if (E.teamLead(one) === n || !one.people.includes(one.lead)) one.lead = one.people[0] || ""; E.commit(); E.toast(`${n} 내보냄`, true); } : null;
   const mine = one ? (one.projIds || []).map((id) => E.proj(id)).filter((p) => p && !p.archived) : [];   // 이 팀이 맡은 프로젝트 (팀 정보에서 고름) — 그 업무도 표·달력에 같이 보임
   // 달력: 고른 날이 있는 달. 항목은 마감일 칸에 (안 끝난 지난 것은 그 자리에서 빨강 — 가져와야 옮겨짐)
@@ -97,9 +97,8 @@ export default function Scrum() {
   const projDay = projAll.map((i) => ({ ...i, late: !i.done && !!i.due && i.due < t }))
     .filter((i) => (i.late ? day >= t : i.due ? (i.start || E.addDays(i.due, -7)) <= day && i.due >= day && !(i.done && i.due !== day) : !i.done && i.start && i.start <= day && day >= t))
     .sort((a, b) => b.late - a.late || (a.due || "9").localeCompare(b.due || "9"));
-  // 디데이(제목 줄 오른쪽 숫자 셋, components/Dday.jsx) = 안 끝난 팀 할 일 + 담당 프로젝트 것
-  const dds = [...all.filter((x) => x.status !== "완료" && x.due).map((x) => ({ id: x.id, kind: E.taskKind(x), title: x.title, due: x.due, owner: x.owner || "" })), ...projAll.filter((i) => !i.done && i.due)];
-  const ddBox = <DdayChips items={dds} onOpen={(i, e) => (i.pid ? open(i)(e) : go(t))} />;
+  // 디데이(제목 줄 오른쪽 숫자 셋, components/Dday.jsx) = 담당 프로젝트의 안 끝난 업무·이슈·산출물만. 스크럼에서 적은 팀 할 일은 세지 않는다(그날그날 할 일이지 마감을 챙길 일정이 아님)
+  const ddBox = <DdayChips items={projAll.filter((i) => !i.done && i.due)} onOpen={(i, e) => open(i)(e)} />;
   const cells = {};   // 날짜 → { lanes: [막대|null…], one: [하루짜리…] }
   for (let w = 0; w < rows; w++) {
     const wk = days.slice(w * 7, w * 7 + 7), ends = [];

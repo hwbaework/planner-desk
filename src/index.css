@@ -602,14 +602,10 @@ body.side-fold .side-space { display: none; }
 .ds-ddw { position: relative; display: inline-flex; gap: 8px; }
 .ds-dday { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .ds-dday b, .ds-ddpop b { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--sub); color: var(--text); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ds-dday.today b, .ds-ddpop b.today { background: var(--text); color: var(--bg); }
+.ds-dday.today b, .ds-dday.week b, .ds-ddpop b.today { background: var(--text); color: var(--bg); }
 .ds-dday.late:not(:disabled) { border-color: var(--danger); color: var(--danger); background: var(--dangerw); }
 .ds-dday.late b, .ds-ddpop b.late { background: var(--danger); color: #fff; }
-/* 모양은 버튼과 같게(높이 36px · 모서리 8px), 묶음마다 색만 다르게 (지남 빨강 · 오늘 주황 · 마감 임박 파랑) */
-.ds-dday.today:not(:disabled) { border-color: var(--warn); color: var(--warn); background: var(--warnw); }
-.ds-dday.today:not(:disabled) b { background: var(--warn); color: #fff; }
-.ds-dday.week:not(:disabled) { --b: #3b82f6; border-color: var(--b); color: var(--b); background: color-mix(in oklab, var(--b) 8%, var(--panel)); }
-.ds-dday.week:not(:disabled) b { background: var(--b); color: #fff; }
+/* 모양은 버튼과 같게(높이 36px · 모서리 8px). 색은 지남 빨강 하나만 — 오늘·마감 임박은 검정 숫자 동그라미 (색이 많으면 눈이 아픔) */
 .ds-dday:not(:disabled):hover, .ds-dday.on { box-shadow: 0 0 0 1px currentColor; }
 .ds-dday:disabled { color: var(--faint); font-weight: 500; cursor: default; border-color: var(--line); }
 .ds-dday:disabled b { background: var(--sub); color: var(--faint); }
