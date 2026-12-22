@@ -22,7 +22,8 @@ npm run deploy     # 빌드 후 planner-desk.pairworks.net 으로 배포
 | `src/views/` | 화면 (대시보드·캘린더·타임라인·업무·이슈·산출물·메모·요구사항) |
 | `src/modals/` | 창 (업무·WBS·산출물·설정·주간보고 …). `opens`에 적은 엔진 함수 이름(예: `editTask`)을 부르면 이 창이 열림 |
 | `src/components/` | 상단바·검색·왼쪽 메뉴·창 틀·알림·공통 부품 |
-| `src/legacy/engine.js` | 계산·저장 로직(알림·캘린더·타임라인·주간보고·흐름 단계·저장 때 맞추기). 화면·창은 React가 그리고 여기 함수를 부름 |
+| `src/legacy/engine.js` | 계산·저장 로직(알림·캘린더·타임라인·흐름 단계·저장 때 맞추기). 화면·창은 React가 그리고 여기 함수를 부름 |
+| `src/lib/report.js` · `phases.js` · `holidays.js` · `date.js` | 엔진에서 떼어 낸 것: 주간보고 글·인쇄, 방법론 단계(산출물 목록), 공휴일, 날짜 함수 |
 | `src/lib/store.js` | 상태 `S` 하나. 고친 뒤 바뀐 항목만 서버로 보내고, 끊기면 모아 두었다가 다시 보냄. 보던 탭·필터(`S.ui`)는 이 브라우저에만 |
 | `worker/index.js` | 서버: 항목별 저장, 다른 창에 바로 반영, `/api/export` 전체 백업 |
 

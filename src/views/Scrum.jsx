@@ -72,9 +72,10 @@ export default function Scrum() {
   const wk0 = E.addDays(day, -E.parseD(day).getDay()), shownDays = view === "week" ? days.slice(days.indexOf(wk0), days.indexOf(wk0) + 7) : days;
   // 달력 칸: 여러 날 걸친 일은 시작~마감을 **이어진 막대**로(주마다 같은 줄에 놓아 옆 칸과 이어짐), 하루짜리는 그 아래 블록.
   //  안 끝난 지난 일은 오늘 칸 하루짜리로. 색 = 그 팀 색
-  const span = (x) => (x.status !== "완료" && x.due < t ? [t, t] : [from(x) > x.due ? x.due : from(x), x.due]);
+  const late = (x) => x.status !== "완료" && !x.noDue && x.due < t;   // 지연 = 마감일이 지난 것만 (마감일 없이 시작일 칸에 놓인 업무는 아님 — 캘린더 calItems 와 같은 기준)
+  const span = (x) => (late(x) ? [t, t] : [from(x) > x.due ? x.due : from(x), x.due]);
   //  달력: 팀 할 일은 막대·블록(담당 동그라미), 담당 프로젝트에서 온 것은 **프로젝트 캘린더와 같은 모양**(종류 아이콘 + 이름 알약, 마감일 칸 하나, 지난 것 빨강 — `calItems` 그대로, 담당이 누구든)
-  const shown = all.filter((x) => x.owner).map((x) => (x.due ? x : { ...x, due: x.start || "" })).filter((x) => x.due).map((x) => ({ x, a: span(x)[0], b: span(x)[1] }));
+  const shown = all.filter((x) => x.owner).map((x) => (x.due ? x : { ...x, due: x.start || "", noDue: true })).filter((x) => x.due).map((x) => ({ x, a: span(x)[0], b: span(x)[1] }));
   const pills = {};
   const pillsOf = (d) => pills[d] || [];
   if (linked.size) E.calItems(days[0], days[days.length - 1], [...linked], { task: 1, doc: 1 }).forEach((i) => (pills[i.date] = pills[i.date] || []).push(i));
@@ -135,7 +136,7 @@ export default function Scrum() {
         {[..."일월화수목금토"].map((d, i) => <div key={d} className={`dow ${i === 0 ? "sun" : i === 6 ? "sat" : ""}`}>{d}</div>)}
         {shownDays.map((d) => {
           const dt = E.parseD(d), hol = E.holidayName(d), { lanes, one } = cells[d];   // 칸마다 전부 보임 (줄이지 않음 — 길어져도 어떤 일이 있는지 다 보이게)
-          const cls = (x) => (x.status === "완료" ? " done" : x.due < t ? " late" : "");
+          const cls = (x) => (x.status === "완료" ? " done" : late(x) ? " late" : "");
           return (
             <div key={d} className={`day ${dt.getMonth() !== m - 1 ? "out" : ""} ${d === t ? "today" : ""} ${d === day ? "sel" : ""}`} onClick={() => pick(d)}>
               {" "}<div className={`num ${dt.getDay() === 0 || hol ? "sun" : dt.getDay() === 6 ? "sat" : ""}`}>{dt.getDate()}</div>
@@ -158,7 +159,7 @@ export default function Scrum() {
       <div className="card ds-tbl"><div className="tbl-wrap"><table className="t">
         {cw ? <colgroup><col style={{ width: cw[0] }} /><col style={{ width: cw[1] }} /><col /><col style={{ width: cw[2] }} /></colgroup> : null}
         <thead><tr><th>이름{rz(0)}</th><th>전날{rz(1)}</th><th>{day === t ? "오늘 할 일" : "할 일"}{rz(2)}</th><th>비고</th></tr></thead>
-        <tbody>{names.map((n) => <Person key={n + day} name={n} names={names} day={day} today={t} tasks={all} own={boss || n === E.myName()} onKick={kick && people.includes(n) ? () => kick(n) : null} />)}</tbody>
+        <tbody>{names.map((n) => <Person key={n + day} name={n} names={names} day={day} today={t} tasks={all} teams={teams} own={boss || n === E.myName()} onKick={kick && people.includes(n) ? () => kick(n) : null} />)}</tbody>
       </table></div></div></>}
     </>
   );
@@ -174,8 +175,7 @@ function prevDay(mine, day) {
   return p;
 }
 
-function Person({ name, names, day, today, tasks, own, onKick }) {
-  const teams = E.activeProjects();
+function Person({ name, names, day, today, tasks, teams, own, onKick }) {
   const [pid, setPid] = useState(E.S.ui.pid !== "all" ? E.S.ui.pid : teams[0]?.id || "");
   const [text, setText] = useState("");
   const [due, setDue] = useState(day);
@@ -193,8 +193,11 @@ function Person({ name, names, day, today, tasks, own, onKick }) {
     setText(""); setDue(day); E.commit();
   };
   // 비고 = 그날 그 사람 옆에 적는 글. 팀(프로젝트)의 `remarks[날짜][이름]` 에, 칸을 벗어날 때 저장
-  const team = E.proj(pid), saved = team?.remarks?.[day]?.[name] || "";
-  const [note, setNote] = useState(saved);
+  //  어느 팀에 적나: 그날 이 사람 비고가 이미 있는 팀, 없으면 이 사람이 팀원인 팀(없으면 첫 팀) — 할 일 입력칸의 팀 셀렉트와 상관없음
+  const team = teams.find((p) => p.remarks?.[day]?.[name]) || teams.find((p) => (p.people || []).includes(name)) || teams[0];
+  const saved = team?.remarks?.[day]?.[name] || "";
+  const [note, setNote] = useState(saved), [base, setBase] = useState(saved);
+  if (saved !== base) { setBase(saved); if (note === base) setNote(saved); }   // 다른 사람이 고친 비고를 받음 (내가 고치는 중이 아니면) — 옛 글로 덮어쓰지 않게
   const saveNote = () => {
     if (!team || note === saved) return;
     const r = { ...(team.remarks || {}) }, d = { ...(r[day] || {}) };

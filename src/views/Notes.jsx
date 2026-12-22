@@ -15,7 +15,7 @@ function NoteLink({ cur }) {
   };
   const isUrl = /^https?:\/\//i.test(link.trim());
   return (
-    <div className="full flex gap-1.5 items-center">
+    <div className="full flex gap-2 items-center">
       <input type="url" value={link} placeholder="원본 회의록 링크 (비즈플레이 등)" className="flex-1 min-w-0"
         onChange={(e) => setLink(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }} />
       {isUrl ? <a className="btn sm flex-none" href={link.trim()} target="_blank" rel="noopener" onMouseDown={save}>열기</a> : null}
@@ -49,7 +49,7 @@ function NoteEditor({ cur }) {
         <button className="btn sm" onClick={() => E.copyText(document.getElementById("noteContent").value)}>복사</button>
         <button className="btn sm primary" onClick={() => E.saveNote()}>저장</button>
       </div>
-      <div className="form mb-[10px]">{" "}
+      <div className="form mb-3">{" "}
         <div><select id="noteProj" defaultValue={cur.projectId}>{S.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>{" "}
         <div><input type="date" id="noteDate" defaultValue={cur.date || ""} /></div>{" "}
         <NoteLink cur={cur} />

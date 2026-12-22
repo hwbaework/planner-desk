@@ -4,10 +4,7 @@ import { PageHead, TypeIcon, Raw, MonthJump, Icon } from "../components/ui.jsx";
 
 export const tabs = ["cal"];
 
-// calItems 의 종류마다 여는 창
-// 일정은 모두 업무로 합쳐져서(engine syncEvents) 캘린더의 일정 = 업무 창
-const OPEN = { task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS };
-const openItem = (i) => OPEN[i.kind](i.id);
+const openItem = (i) => E.openItem(i.kind, i.id);
 
 const rerender = () => { E.persistUI(); E.render(); };
 
@@ -42,7 +39,7 @@ function ItemList({ items, showDate }) {
       <div className="body">
         {" "}<div className="d">
           {showDate ? <><b>{E.shortD(i.date)}</b> · </> : null}
-          {E.CAL_TAG[i.kind] || i.sub || "일정"} · {E.projName(i.pid)}
+          {E.CAL_TAG[i.kind]} · {E.projName(i.pid)}
           {i.late ? <span className="late-tag">{E.calDays(i.date)}일 지남</span> : null}
         </div>
         {" "}<div className={`tt ${i.done ? "line-through text-(--faint)" : ""}`}>
@@ -56,13 +53,13 @@ function ItemList({ items, showDate }) {
 
 function UpcomingList({ pid, n }) {
   const t = E.today();
-  const items = E.calUniq(E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).slice(0, 25);
+  const items = E.calUniq(E.calItems(t, E.addDays(t, n), pid, { task: 1, doc: 1, recur: 1 }).filter((i) => !i.done)).slice(0, 25);
   return <ItemList items={items} showDate />;
 }
 
 export default function Calendar() {
   const { S } = useStore();
-  const set = E.calProjSet(), pid = set.length ? set : null;
+  const set = E.projSet(), pid = set.length ? set : null;
   const ym = S.ui.calMonth || E.today().slice(0, 7);
   const [y, m] = ym.split("-").map(Number);
   const first = new Date(y, m - 1, 1);
@@ -117,7 +114,7 @@ export default function Calendar() {
         <div className="card-h"><h3>{m}월 일정</h3><span className="sub">{monthItems.length}건</span></div>
         <ItemList items={monthItems} showDate />
       </div>
-      <div className="grid2 mt-[14px]">
+      <div className="grid2 mt-4">
         <div className="card">
           <div className="card-h"><h3>{sel} ({E.wd(sel)})</h3><span className="sub">{selItems.length}건</span>
             {" "}<div className="actions">

@@ -44,7 +44,7 @@ function DocForm({ id, phaseId, status }) {
     E.commit();
   });
   const saveAs = (done) => { doneRef.current = done; if (!form.save()) doneRef.current = null; };
-  const extraBtns = (id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.docs = S.docs.filter((x) => x.id !== id); E.commit(); closeModal(); E.toast("삭제했어", true); } } }] : [])
+  const extraBtns = (id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { S.docs = S.docs.filter((x) => x.id !== id); E.commit(); closeModal(); E.toast("삭제했어", true); } }] : [])
     .concat(!id || form.vals._na ? [] : [form.vals._done
       ? { l: "완료 취소", cls: "left", title: "완료를 풀고 저장", fn: () => saveAs(false) }
       : { l: "완료", cls: "left ok", title: "완료로 바꿔 저장", fn: () => saveAs(true) }]);

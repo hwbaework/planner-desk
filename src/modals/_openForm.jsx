@@ -78,7 +78,7 @@ export function OpenForm({ title, fields, obj, onSave, extraBtns = [], extra = n
     );
     return (
       <div key={i} className={f.full ? "full" : ""}>
-        <label>{f.l}{f.req ? <> <span className="req">*</span></> : null}</label>{input}{f.hint ? <div className="hint">{f.hint}</div> : null}
+        <label>{f.l}{f.req ? <> <span className="req">*</span></> : null}</label>{input}
       </div>
     );
   };

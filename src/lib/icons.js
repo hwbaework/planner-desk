@@ -46,7 +46,7 @@ export const MI = {
 // 선 그림 속성 (Lucide 기본값)
 export const LINE = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 
-// HTML 문자열로 (엔진·dangerouslySetInnerHTML 용). style 은 "width:14px;height:14px;margin:0" 같은 글
+// HTML 문자열로 (엔진·dangerouslySetInnerHTML 용). style 은 "width:16px;height:16px;margin:0" 같은 글
 export function ico(name, style = "", cls = "") {
   return `<svg class="ico${cls ? " " + cls : ""}" viewBox="0 0 24 24" ${LINE}${style ? ` style="${style}"` : ""}>${MI[name] || ""}</svg>`;
 }

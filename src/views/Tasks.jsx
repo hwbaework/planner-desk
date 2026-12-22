@@ -74,13 +74,7 @@ function WorkStSel({ w }) {
   return null;
 }
 
-// workItems의 click (창 열기)
-function workOpen(w) {
-  const x = w.x;
-  if (w.kind === "req") return E.editReq(x.id);
-  if (w.kind === "task") return E.editTask(x.id);
-  if (w.kind === "doc") return E.editDoc(x.id);
-}
+const workOpen = (w) => E.openItem(w.kind, w.x.id);
 
 const dragData = (e) => e.dataTransfer.getData("text/plain").split(":");
 
@@ -154,11 +148,11 @@ function FlowBoard({ list, pid, rate, q }) {
                   {pid ? null : <div className="small"><ProjTag id={x.projectId} /></div>}
                   <div className="tt"><TypeIcon kind={icon} /> <CodeTag c={w.code} /> {w.title}{" "}</div>
                   <div className="small muted">
-                    {stLabel(w.st || "")}{w.who ? <>{" · "}<Avatar name={w.who} size={18} /></> : null}
+                    {stLabel(w.st || "")}{w.who ? <>{" · "}<Avatar name={w.who} size={20} /></> : null}
                     {w.due ? <>{" · "}<span className={late ? "text-[var(--danger)] font-bold" : ""}>{E.shortD(w.due)}</span></> : w.open ? <>{" · "}<span className="no-due">마감 없음</span></> : null}
                     {" "}
                   </div>
-                  {w.next && w.open ? <div className="mt-1.5" onClick={(e) => e.stopPropagation()}><WorkNext w={w} /></div> : null}
+                  {w.next && w.open ? <div className="mt-2" onClick={(e) => e.stopPropagation()}><WorkNext w={w} /></div> : null}
                 </div>
               );
             })}
@@ -187,7 +181,6 @@ function FlowBoard({ list, pid, rate, q }) {
 function WorkRow({ w, pid, alerts, t }) {
   const S = E.S;
   const x = w.x, late = w.open && w.due && w.due < t;
-  const tk = w.kind === "task" ? x : null;
   const icon = E.stageIcon(w);
   const wb = w.kind === "task" && x.wbsId ? S.wbs.find((z) => z.id === x.wbsId) : null;
   return (

@@ -94,7 +94,7 @@ export function useForm(fields, obj, onSave) {
     }
     else input = (
       <>
-        {f.open ? <div className="flex gap-1.5 items-center">
+        {f.open ? <div className="flex gap-2 items-center">
           <input type={f.t} data-k={f.k} value={v} placeholder={f.ph || ""} className="flex-1 min-w-0" onChange={(e) => set(f.k, e.target.value)} />
           {String(v || "").trim() ? <OpenLink to={String(v).trim()} /> : null}
         </div>
@@ -106,7 +106,7 @@ export function useForm(fields, obj, onSave) {
       <div key={f.k} className={f.full ? "full" : ""} style={shown(f) ? undefined : { display: "none" }}>
         {f.aside
           ? <div className="lab-row"><label>{f.l}</label><label className="check lab-aside" title={f.aside.title || ""}><input type="checkbox" data-k={f.aside.k} data-check="1" checked={!!vals[f.aside.k]} onChange={(e) => set(f.aside.k, e.target.checked)} /> {f.aside.l}</label></div>
-          : <label>{f.l}{f.req ? <> <span className="req">*</span></> : null}</label>}{input}{f.hint ? <div className="hint">{f.hint}</div> : null}
+          : <label>{f.l}{f.req ? <> <span className="req">*</span></> : null}</label>}{input}
       </div>
     );
   };

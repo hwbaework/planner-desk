@@ -48,15 +48,13 @@ export function stepValues(step, wait) {
   return step === DONE ? { status: DONE } : { status: wait ? "대기" : "진행중", stage: step };
 }
 
-// 목록에서 바로 단계를 바꿀 때: 값 반영 + 완료일 + 기록 한 줄
+// 목록에서 바로 단계를 바꿀 때: 값 반영 + 완료일 (자동 기록 줄은 남기지 않는다)
 export function setStep(x, step) {
   const prev = stepOf(x), prevStatus = x.status;
   if (prev === step) return;
   const v = stepValues(step, x.status === "대기");
   x.status = v.status; if ("stage" in v) { if (v.stage) E.setStage(x, v.stage); else x.stage = ""; }   // 단계가 바뀐 날·개발 시작일은 setStage 가 적음
   E.markDone(x, prevStatus);
-  const name = (s) => stepOpts().find(([k]) => k === s)?.[1] || s;
-  E.logTask(x, "status", `${name(prev)} → ${name(step)}`);
   x.updatedAt = new Date().toISOString();
   E.commit();
 }

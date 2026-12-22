@@ -80,7 +80,7 @@ function loginPage(wrong, id = "") {
 /* 앱과 같은 shadcn/ui neutral: Card + Input(h-9) + Button(primary, h-9) */
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fafafa;font-family:'Pretendard','Malgun Gothic',sans-serif;color:#0a0a0a}
 form{background:#fff;border:1px solid #e5e5e5;border-radius:14px;padding:24px;width:min(340px,calc(100vw - 32px));box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,.05)}
-.brand{display:flex;align-items:center;gap:10px;margin:0 0 20px}
+.brand{display:flex;align-items:center;gap:12px;margin:0 0 20px}
 .brand i{width:32px;height:32px;border-radius:8px;background:#171717;display:flex;align-items:center;justify-content:center}
 .brand span{display:flex;flex-direction:column;line-height:1.25}.brand b{font-size:15px;font-weight:600}.brand small{font-size:12px;color:#737373}
 input{display:block;width:100%;box-sizing:border-box;height:36px;padding:4px 12px;border:1px solid #e5e5e5;border-radius:8px;font-size:14px;font-family:inherit;box-shadow:0 1px 2px rgba(0,0,0,.05)}
@@ -88,7 +88,7 @@ input+input{margin-top:8px}
 input:focus{outline:none;border-color:#a1a1a1;box-shadow:0 0 0 3px rgba(161,161,161,.5)}
 button{margin-top:12px;width:100%;height:36px;border:0;border-radius:8px;background:#171717;color:#fafafa;font-size:14px;font-weight:500;font-family:inherit;cursor:pointer}
 button:hover{background:rgba(23,23,23,.9)}
-p{color:#e7000b;font-size:13px;margin:10px 0 0}
+p{color:#e7000b;font-size:13px;margin:12px 0 0}
 </style></head><body><form method="post" action="/__login">
 <div class="brand"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/></svg></i><span><b>Planner Desk</b><small>기획 데스크</small></span></div>
 <input name="id" placeholder="아이디" maxlength="20" value="${esc(id)}" ${id ? "" : "autofocus"} autocomplete="username" aria-label="아이디" required>

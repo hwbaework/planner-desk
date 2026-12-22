@@ -21,7 +21,7 @@ let qTimer;
 export default function Timeline() {
   const { S } = useStore();
   if (!E.TL_ZOOM[S.ui.tlZoom]) S.ui.tlZoom = "year";   // 예전 '분기' 보기 → 연도
-  const set = E.projSet("tlProjs"), pid = set.length ? set : null, t = E.today();
+  const set = E.projSet(), pid = set.length ? set : null, t = E.today();
   const rows = E.tlRows(pid);
   const { r0, r1 } = E.tlRange(rows);
   const anc = E.parseD(S.ui.tlAnchor || t), per = E.tlPeriod(rows);
@@ -29,7 +29,6 @@ export default function Timeline() {
     : S.ui.tlZoom === "year" ? E.tlYearSpan().title : `${anc.getFullYear()}년 ${anc.getMonth() + 1}월`;
   // 고른 달로 이동. 사업 기간 보기는 날짜를 옮길 수 없으니 연도 보기로 바꿈
   const jump = (ym) => { S.ui.tlAnchor = ym + "-01"; if (S.ui.tlZoom === "all") S.ui.tlZoom = "year"; E.persistUI(); E.render(); };
-  const empty = rows.length <= (pid ? pid.length : 0);
   // 제목 옆에 사업 기간 (누르면 프로젝트 정보)
   const shown = pid ? pid.map((id) => E.proj(id)).filter(Boolean) : E.activeProjects();
   const one = shown.length === 1 ? shown[0] : null;

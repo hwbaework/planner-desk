@@ -4,11 +4,12 @@ import { useStore } from "../lib/store.js";
 import { Modal } from "../components/Modal.jsx";
 import { Raw } from "../components/ui.jsx";
 import WeekGantt from "./WeekGantt.jsx";
+import { buildReport, printReport } from "../lib/report.js";
 
-// 주간보고 초안 (오프라인판 openReport — 글은 buildReport, 인쇄는 printReport 그대로)
+// 주간보고 초안 (글·인쇄는 src/lib/report.js 의 buildReport · printReport)
 export const opens = ["openReport"];
 
-// 보고 주의 날짜 (engine.buildReport 와 같은 기준: 설정 > 주간보고 기간)
+// 보고 주의 날짜 (buildReport 와 같은 기준: 프로젝트의 주간보고 기준)
 function weekRange(wk, sc) {
   const to = E.reportWeekEnd(E.addDays(E.today(), 7 * wk), sc);
   return [E.addDays(to, -6), to];
@@ -29,7 +30,7 @@ export default function ReportModal({ args: [wk = 0, sc0] }) {
   // 보고 범위: 전체 프로젝트 또는 프로젝트 하나 (처음엔 왼쪽 메뉴에서 보던 것). 주의 기준은 그 프로젝트 것
   const [scope, setScope] = useState(sc0 ?? S.ui.pid);   // 주를 넘겨도 고른 범위 그대로
   const [from, to] = weekRange(wk, scope);
-  const build = (sc, w = wk) => E.buildReport(sc === "all" ? E.activeProjects().map((p) => p.id) : [sc], w);
+  const build = (sc, w = wk) => buildReport(sc === "all" ? E.activeProjects().map((p) => p.id) : [sc], w);
   // 처음 글: 그 주에 고쳐 둔 글이 있으면 그것, 없으면 데이터로 만든 초안
   const load = (sc, end = to) => savedText(sc, end) ?? build(sc);
   const [txt, setTxt] = useState(() => load(scope));
@@ -70,14 +71,14 @@ export default function ReportModal({ args: [wk = 0, sc0] }) {
     <Modal title="주간보고 초안" wide buttons={[
       { l: "지난주 가져오기", cls: "left", fn: pullPrev },
       { l: ask ? "정말 다시 만들기?" : "초안 다시 만들기", cls: "left", fn: rebuild },
-      { l: "인쇄·PDF", cls: "left", fn: () => { done(); E.printReport(txt, `주간 보고 (${from} ~ ${to})`); } },
+      { l: "인쇄·PDF", cls: "left", fn: () => { done(); printReport(txt, `주간 보고 (${from} ~ ${to})`); } },
       { l: ".txt 저장", cls: "left", fn: () => { done(); E.download(E.fileName("txt", "주간보고"), txt, "text/plain"); } },
       { l: "복사", cls: "primary", fn: () => { done(); E.copyText(txt); } },
     ]}>
       {/* 어느 주인지 날짜로 보여 주고 앞뒤로 넘김. 주를 바꾸면 창을 새로 연다 (고친 글은 그 주 초안으로 바뀜) */}
-      <div className="cal-bar" style={{ marginBottom: 10 }} data-nosnap="1">
+      <div className="cal-bar" style={{ marginBottom: 12 }} data-nosnap="1">
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.openReport(wk - 1, scope)} title="이전 주" aria-label="이전 주" html={E.ICO_PREV} />
-        <b className="cal-title" style={{ minWidth: 190 }}>{E.shortD(from)} ~ {E.shortD(to)}</b>
+        <b className="cal-title" style={{ minWidth: 192 }}>{E.shortD(from)} ~ {E.shortD(to)}</b>
         <Raw tag="button" className="btn sm icon-btn" onClick={() => E.openReport(wk + 1, scope)} title="다음 주" aria-label="다음 주" html={E.ICO_NEXT} />{" "}
         <span className="chip-ref">{weekName(wk)}</span>{" "}
         {scope !== "all" ? <select className="f-right" style={{ width: "auto" }} value={E.weekBasis(scope)} onChange={(e) => pickWeek(e.target.value)} aria-label="한 주의 기준">

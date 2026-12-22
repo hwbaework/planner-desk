@@ -164,7 +164,7 @@ export default function Docs() {
   const { S } = useStore();
   const [menu, setMenu] = useState(null);   // 표 머리 오른쪽 버튼 메뉴
   if (S.ui.pid === "all") return <DocsMatrix />;
-  const pid = S.ui.pid, s = E.docStats(pid);
+  const pid = S.ui.pid;
   const cur = E.currentPhase(pid);
   // 해당없음은 예외: 목록엔 있지만 기본은 숨김
   const naN = S.docs.filter((d) => d.projectId === pid && d.status === "해당없음").length;

@@ -78,7 +78,7 @@ const avName = (name) => String(name || "").trim().split(/[\s,/·]+/)[0] || "";
 // 동그라미 글자는 두 글자: 사람 이름(3~4자)은 이름 두 글자(홍길동 → 길동), 두 글자 이름은 그대로(배씨), "관리자"처럼 직함은 앞 두 글자
 const avText = (n) => (/(자|팀|님)$/.test(n) ? n.slice(0, 2) : /^[가-힣]{3,4}$/.test(n) ? n.slice(-2) : /^[가-힣]+$/.test(n) ? n.slice(0, 2) : n.split(/[^A-Za-z0-9]+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || n.slice(0, 2));
 // badge: 오른쪽 아래 초록 점 (shadcn AvatarBadge, 지금 들어와 있음)
-export function Avatar({ name, withName = false, size = 22, badge = false }) {
+export function Avatar({ name, withName = false, size = 24, badge = false }) {
   const n = avName(name);
   if (!n) return withName ? <span className="muted">-</span> : null;
   let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

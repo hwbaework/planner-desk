@@ -8,7 +8,7 @@ import { Icon } from "./ui.jsx";
 
 // 상단바: 오프라인판과 같은 자리·모양 (id는 오프라인판 코드가 찾는 이름 그대로)
 export default function TopBar() {
-  const { S, conn, pending } = useStore();
+  const { conn, pending } = useStore();
   // 저장 상태는 평소엔 안 보이고, 서버 연결이 끊겼을 때만 알림
   const lost = conn === "offline" || conn === "reconnecting";
   return (

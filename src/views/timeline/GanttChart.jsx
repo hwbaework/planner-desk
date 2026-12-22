@@ -12,7 +12,6 @@ import WbsCols from "./WbsCols.jsx";
 // 줄 구성은 engine.tlRows() 그대로 받고, 여기서는 "그리기"와 간트가 알려 주는 조작(끌기·칸 고치기·순서 바꾸기·추가)을
 // 우리 데이터에 옮겨 적는 일만 맡는다. 데이터의 주인은 store(S)다.
 
-const OPEN = { wbs: (x) => E.editWBS(x.id), task: (x) => E.editTask(x.id), doc: (x) => E.editDoc(x.id), risk: (x) => E.editRisk(x.id) };
 const KINDS = ["wbs", "task", "doc", "risk"];
 const STATES = ["", "done", "late"];
 // 막대 색은 종류·상태별 클래스로 (gantt.css). 예: k-task, k-task-done, k-task-late
@@ -28,7 +27,7 @@ const WD = "일월화수목금토";
 function scalesOf(zoom, r0, r1, width) {
   const ym = (d) => `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
   if (zoom === "day") return { cellWidth: 64, scales: [{ unit: "month", step: 1, format: ym }, { unit: "day", step: 1, format: (d) => `${d.getDate()} ${WD[d.getDay()]}` }] };
-  if (zoom === "week") return { cellWidth: 30, scales: [{ unit: "month", step: 1, format: ym }, { unit: "day", step: 1, format: (d) => String(d.getDate()) }] };
+  if (zoom === "week") return { cellWidth: 32, scales: [{ unit: "month", step: 1, format: ym }, { unit: "day", step: 1, format: (d) => String(d.getDate()) }] };
   if (zoom === "month") return { cellWidth: 64, scales: [{ unit: "month", step: 1, format: ym }, { unit: "week", step: 1, format: (d) => `${d.getMonth() + 1}/${d.getDate()}` }] };
   // 년·전체: 달 단위, 화면 폭에 맞춤
   const months = Math.max(1, (day(r1).getFullYear() - day(r0).getFullYear()) * 12 + day(r1).getMonth() - day(r0).getMonth() + 1);
@@ -71,7 +70,7 @@ function BarText({ data }) {
 
 const FoldBtn = ({ r }) => (
   <button className="tl-fold" onClick={() => E.tlFold(r.fk)} title={r.folded ? "펼치기" : "접기"}>
-    <Icon n={r.folded ? "right" : "down"} className="w-3.5 h-3.5 m-0" />
+    <Icon n={r.folded ? "right" : "down"} className="w-4 h-4 m-0" />
   </button>
 );
 
@@ -110,8 +109,8 @@ function NameCell({ row }) {
       {typing ? <><span className="gt-code">{it.code}</span><input type="text" className="gt-new" autoFocus placeholder="작업 이름"
           onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { e.currentTarget.value = ""; e.currentTarget.blur(); } }}
           onMouseDown={(e) => e.stopPropagation()} onBlur={(e) => finishWbs(it.id, e.currentTarget.value)} /></>
-        : kind === "wbs" && it.wid ? <><span className="gt-code">{it.wid}</span><span className="nm cursor-pointer" onClick={() => OPEN[kind](it)} title={it.title}>{it.title}</span></>   /* WBS 줄은 항목 칸에 ID(KAN-…)를 기본으로 */
-        : <span className="nm cursor-pointer" onClick={() => OPEN[kind](it)} title={title}>{title}</span>}
+        : kind === "wbs" && it.wid ? <><span className="gt-code">{it.wid}</span><span className="nm cursor-pointer" onClick={() => E.openItem(kind, it.id)} title={it.title}>{it.title}</span></>   /* WBS 줄은 항목 칸에 ID(KAN-…)를 기본으로 */
+        : <span className="nm cursor-pointer" onClick={() => E.openItem(kind, it.id)} title={title}>{title}</span>}
       <LevelBtns w={w} />
       <DelIcon gate={false} className="gt-act" onDel={() => E.tlDel(kind, it.id)} /></div>
   );
@@ -170,11 +169,11 @@ const hideable = (cols) => [...cols.map((c) => [cfKey(c.id), c.name]), ["owner",
 const columnsOf = (cols, hid) => [
   { id: "text", header: "항목", flexgrow: 1, cell: NameCell },
   ...cols.map((c) => ({ id: cfKey(c.id), header: c.name, width: CF_W, editor: wbsEditor })),
-  { id: "owner", header: "담당", width: 90, editor: wbsEditor, cell: ({ row }) => <Avatar name={row.owner} withName size={20} /> },
-  { id: "from", header: "시작", width: 54, cell: StartCell },
-  { id: "to", header: "종료", width: 54, cell: EndCell },
+  { id: "owner", header: "담당", width: 92, editor: wbsEditor, cell: ({ row }) => <Avatar name={row.owner} withName size={20} /> },
+  { id: "from", header: "시작", width: 56, cell: StartCell },
+  { id: "to", header: "종료", width: 56, cell: EndCell },
   { id: "plan", header: "계획", width: 60, cell: PlanCell },
-  { id: "state", header: "실적", width: 90, cell: StateCell },
+  { id: "state", header: "실적", width: 92, cell: StateCell },
   { id: "add", header: "", width: 40, cell: AddCell },   // "+" 칸: 프로젝트·WBS 줄에만 (업무 등은 업무 관리에서 추가)
 ].filter((c) => !hid.has(c.id));
 const gridW = (cols, hid) => 300 + 40 + hideable(cols).filter(([k]) => !hid.has(k)).reduce((w, [k]) => w + (FIXED_W[k] || CF_W), 0);
@@ -217,7 +216,7 @@ function moveWbs(a, b, mode) {
   const parent = (c) => c.split(".").slice(0, -1).join("."), no = (x) => Number(x.code.split(".").pop());
   const next = E.S.wbs.filter((x) => x.projectId === b.projectId && x.code && x !== a && parent(x.code) === parent(b.code) && no(x) > no(b)).sort((x, y) => no(x) - no(y))[0];
   if (next) E.wbsDropBefore(a.id, next.id);
-  else { E.wbsDropBefore(a.id, b.id); E.wbsDropBefore(b.id, a.id); }   // 맨 끝으로: 앞에 넣은 뒤 서로 자리 바꿈
+  else if (E.wbsDropBefore(a.id, b.id)) E.wbsDropBefore(b.id, a.id);   // 맨 끝으로: 앞에 넣은 뒤 서로 자리 바꿈 (앞에 넣기가 막혔으면 그대로 둠)
 }
 
 export default function GanttChart({ rows, r0, r1, zoom, cols = [], proj = null }) {
@@ -273,7 +272,7 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [], proj = null 
     if (!r) return;
     if (r.grp) E.editProject(r.p.id);
     else if (r.epic) { if (r.wid) E.editWBS(r.wid); }
-    else OPEN[r.kind](r.x);
+    else E.openItem(r.kind, r.x.id);
   };
   // 오늘이 든 칸(일·주 보기는 그 날, 월 보기는 그 주)과 주말·공휴일 칸에 옅은 회색.
   // 년·전체 보기(달 칸)는 칠하지 않음 — 달 하나가 화면 대부분이라 전체가 칠해져 보임

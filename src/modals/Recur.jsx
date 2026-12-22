@@ -42,7 +42,7 @@ function RecurForm({ id }) {
   };
 
   const saveEnd = (on) => { endRef.current = on; if (!form.submit(onSave)) endRef.current = null; };
-  const buttons = (id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { { S.recurring = S.recurring.filter((x) => x.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } } }] : [])
+  const buttons = (id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { S.recurring = S.recurring.filter((x) => x.id !== id); E.commit(); E.closeModal(); E.toast("삭제했어", true); } }] : [])
     .concat(!id ? [] : (S.recurring.find((x) => x.id === id) || r).status === "완료"
       ? [{ l: "완료 취소", cls: "left", title: "다시 되풀이", fn: () => saveEnd(false) }]
       : [{ l: "완료", cls: "left ok", title: "이 정기 업무를 끝내고 저장 (오늘 뒤로는 되풀이 안 함)", fn: () => saveEnd(true) }])

@@ -103,7 +103,7 @@ function Nav() {
     return [a.length, a.some((x) => x.level === "danger")];
   };
   const sc = (x) => (pid ? x.projectId === pid : E.inAll(x));
-  const has = { tasks: S.tasks, risks: S.risks, docs: S.docs, reqs: E.reqTasks(), wbs: S.wbs, notes: S.notes };
+  const has = { tasks: S.tasks, risks: S.risks, docs: S.docs, notes: S.notes };
   const tab = E.viewTab();
   const empty = (k) => has[k] && !has[k].some(sc) && tab !== k;
   // 업무: 회색 = 진행 중인 일 수, 빨강 = 지금 챙길 것

@@ -49,7 +49,7 @@ export function useForm(fields, obj) {
       <div key={f.k} className={full ? "full" : ""} style={shown ? undefined : { display: "none" }}>
         {f.aside
           ? <div className="lab-row"><label>{f.l}</label><label className="check lab-aside" title={f.aside.title || ""}><input type="checkbox" data-k={f.aside.k} data-check="1" checked={!!vals[f.aside.k]} onChange={(e) => set(f.aside.k, e.target.checked)} /> {f.aside.l}</label></div>
-          : <label>{typeof f.l === "function" ? f.l(vals) : f.l}{f.req ? <> <span className="req">*</span></> : null}</label>}{input}{f.hint ? <div className="hint">{f.hint}</div> : null}
+          : <label>{typeof f.l === "function" ? f.l(vals) : f.l}{f.req ? <> <span className="req">*</span></> : null}</label>}{input}
       </div>
     );
   };
@@ -253,8 +253,7 @@ const FoldIcon = ({ folded, onClick }) => (
 );
 
 // 기록 글자: 자동으로 남은 줄(상태·단계 변경)은 화면 이름으로 — 완료 → 완료(제출), 협의 → 협의(회의). 직접 쓴 기록은 그대로
-const AUTO_LOG = /\(으\)로( 되돌림.*)?$|^협의 결정 → 기획으로$/;
-const logText = (e) => (e.type === "status" || AUTO_LOG.test(e.text || "")
+const logText = (e) => (e.type === "status" || E.AUTO_LOG.test(e.text || "")
   ? String(e.text || "").replace(/완료(?!\()/g, "완료(제출)").replace(/협의(?!\()/g, "협의(회의)")
   : e.text);
 

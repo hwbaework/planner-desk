@@ -47,7 +47,8 @@ export function Online() {
 // 내 이름 동그라미 = 메뉴 (shadcn Sidebar 사용자 메뉴·DropdownMenu 모양): 맨 위 내 이름·아이디, 설정, 다크 모드, 로그아웃.
 // 설정·테마·로그아웃 버튼을 상단바에 늘어놓지 않음
 export function Account() {
-  const me = useMe(), { S } = useStore();
+  const me = useMe();
+  useStore();
   const [open, setOpen] = useState(false);
   useOutside(open, setOpen, ".acc-wrap");
   if (!me || !me.id) return null;

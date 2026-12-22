@@ -7,12 +7,7 @@ import { stageLabel } from "../components/ui.jsx";
 // WBS 작업 (오프라인판 editWBS)
 export const opens = ["editWBS"];
 
-// workItems 의 click (창 열기)
-function workOpen(it) {
-  const x = it.x;
-  if (it.kind === "req") return E.editReq(x.id);
-  if (it.kind === "task") return E.editTask(x.id);
-}
+const workOpen = (it) => E.openItem(it.kind, it.x.id);
 
 // 관련 업무: 일반 · 협의 · 기획 · 개발 · 테스트 · 완료 칸 (오프라인판 wbsTaskBoard)
 function TaskBoard({ w }) {
