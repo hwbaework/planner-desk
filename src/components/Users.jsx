@@ -73,7 +73,7 @@ export function Account() {
 // 로그인한 나 ({ id: 아이디, name: 이름, admin }). 한 번만 물어봄. 화면에 쓰는 내 이름은 name (아이디는 로그인용)
 let meP = null;
 const ME_EV = "pd-me";
-const takeMe = (m) => { E.setAccount(m?.name || m?.id, !!(m?.admin || m?.role === "admin"), m?.feats || []); return m; };
+const takeMe = (m) => { E.setAccount(m?.name || m?.id, !!m?.admin, m?.feats || []); return m; };
 export function useMe() {
   const [me, setMe] = useState(null);
   useEffect(() => {
@@ -118,35 +118,39 @@ export function AdminNav() {
 
 const RESET_PW = "a123456789";   // 처음 비밀번호 = 초기화하면 되는 값
 
+// 역할: 최고 관리자(owner, 최고 관리자에게만 이렇게 보임) · 관리자(admin) · 회원(edit)
+const ROLE_NAME = { owner: "최고 관리자", admin: "관리자", edit: "회원", view: "회원" };
+const rankOf = (r) => (r === "owner" ? 3 : r === "admin" ? 2 : 1);
+
 // 인원 관리 오른쪽 = 고른 사람 상세: 계정(아이디·이름·역할·비밀번호) · 기능 권한 · 보기 권한.
-// 버튼은 제목 줄 오른쪽(삭제·추방은 왼쪽에 떨어뜨림, 저장 맨 오른쪽). 처음 관리자는 아이디·역할을 못 바꾸고 프로젝트는 늘 전부
-function MemberForm({ init, projects, onSave, top, extra }) {
-  const isAdmin = !!init?.admin;
-  const edit = !!init;
-  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: "", role: init?.admin || init?.role === "admin" ? "admin" : "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []), feats: init?.feats ?? [] }));
+// 버튼은 제목 줄 오른쪽(삭제·추방은 이름 옆, 저장 맨 오른쪽). 모양은 누구나 같고, 고칠 수 있는지는 역할 규칙(ro)으로만
+function MemberForm({ init, projects, onSave, top, extra, ro }) {   // ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
+  const edit = !!init, self = !!init?.me;
+  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: "", role: init?.role === "view" ? "edit" : init?.role || "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []), feats: init?.feats ?? [] }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const toggle = (id) => set("projects", v.projects.includes(id) ? v.projects.filter((x) => x !== id) : [...v.projects, id]);
-  const all = isAdmin || v.role === "admin";   // 관리자는 기능·프로젝트 모두
+  const all = rankOf(v.role) >= 2;   // 관리자 이상은 기능·프로젝트 모두
   return (
     <div className="um-d" data-nosnap>
       <div className="um-dh">
         {edit ? <Avatar name={init.name || init.id} /> : null}
-        <b className="um-dt">{isAdmin && top ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}{edit ? init.name || init.id : "사람 추가"}</b>
+        <b className="um-dt">{init?.role === "owner" ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}{edit ? init.name || init.id : "사람 추가"}</b>
         {extra}
         <span className="um-sp" />
-        <button type="button" className="btn primary" onClick={() => onSave(v)}>{edit ? "저장" : "추가"}</button>
+        {ro ? null : <button type="button" className="btn primary" onClick={() => onSave(v)}>{edit ? "저장" : "추가"}</button>}
       </div>
+      <div inert={ro ? "" : undefined}>
       <div className="um-sec">
         <div className="um-h">계정</div>
         <div className="um-grid">
-          <div><label>아이디</label><input type="text" maxLength={20} value={v.name} disabled={isAdmin} onChange={(e) => set("name", e.target.value)} autoComplete="off" /></div>
+          <div><label>아이디</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", e.target.value)} autoComplete="off" /></div>
           <div><label>이름</label><input type="text" maxLength={20} value={v.disp} placeholder={v.name} onChange={(e) => set("disp", e.target.value)} /></div>
           <div><label>역할</label>
-            <select value={v.role} disabled={isAdmin || !top} title={top ? undefined : "역할은 최고 관리자만 바꿈"} onChange={(e) => set("role", e.target.value)}>
-              <option value="edit">일반</option><option value="admin">관리자</option>
+            <select value={v.role} disabled={!top} title={top ? undefined : "역할은 최고 관리자만 바꿈"} onChange={(e) => set("role", e.target.value)}>
+              {(top ? ["edit", "admin", "owner"] : [...new Set(["edit", v.role])]).map((r) => <option key={r} value={r}>{ROLE_NAME[r]}</option>)}
             </select></div>
-          {/* 비밀번호: 새 사람은 처음 비밀번호(RESET_PW)로 만들고, 있는 사람은 "초기화"를 누르고 저장하면 그 값으로. 처음 관리자만 직접 적음 */}
-          {isAdmin ? <div><label>새 비밀번호</label><input type="text" value={v.pw} onChange={(e) => set("pw", e.target.value)} autoComplete="off" /></div>
+          {/* 비밀번호: 새 사람은 처음 비밀번호(RESET_PW)로 만들고, 남은 "초기화"를 누르고 저장하면 그 값으로. 나 자신은 새 비밀번호를 직접 적음 */}
+          {self ? <div><label>새 비밀번호</label><input type="text" value={v.pw} onChange={(e) => set("pw", e.target.value)} autoComplete="off" /></div>
           : <div><label>비밀번호</label>
             {edit ? <button type="button" className="btn" aria-pressed={!!v.pw} onClick={() => set("pw", v.pw ? "" : RESET_PW)}>{v.pw ? `초기화: ${RESET_PW}` : "초기화"}</button>
               : <input type="text" value={RESET_PW} readOnly />}</div>}
@@ -167,6 +171,7 @@ function MemberForm({ init, projects, onSave, top, extra }) {
             <button type="button" className={"chip" + (every ? " active" : "")} aria-pressed={every} onClick={() => set("projects", every ? v.projects.filter((id) => !ids.includes(id)) : [...new Set([...v.projects, ...ids])])}>모두</button>
             {own.map((p) => { const on = v.projects.includes(p.id); return <button type="button" key={p.id} className={"chip" + (on ? " active" : "")} aria-pressed={on} onClick={() => toggle(p.id)}>{p.name}</button>; })}
           </div>) : null; })}
+      </div>
       </div>
     </div>
   );
@@ -194,21 +199,20 @@ function UsersModal({ onCount }) {
   };
   const twice = (key, fn) => { if (ask !== key) return setAsk(key); setAsk(null); fn(); };
   const save = async (v, old) => {
-    const body = old === "#admin"
-      ? { act: "admin", disp: v.disp || v.name, pw: v.pw || undefined }
-      : old
+    const body = old
       ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, projects: v.projects, feats: v.feats, disp: v.disp || v.name }
       : { act: "add", name: v.name, pw: RESET_PW, role: v.role, projects: v.projects, feats: v.feats, disp: v.disp || v.name };
-    if (await post(body)) { setSel(old && old !== "#admin" ? v.name : old ? sel : v.name); E.toast(old ? "저장됨" : `${v.disp || v.name} 추가됨`); }
+    if (await post(body)) { setSel(v.name); E.toast(old ? "저장됨" : `${v.disp || v.name} 추가됨`); }
   };
   const users = d?.users || [];
-  const top = users.some((u) => u.me && u.admin);   // 최고 관리자(처음 관리자)로 들어와 있나
+  const meU = users.find((u) => u.me), top = meU?.role === "owner";   // 내가 최고 관리자인가 (최고 관리자에게만 owner 로 옴)
   const cur = sel === "new" ? null : users.find((u) => u.id === sel) || users[0];
   const shown = users.filter((u) => !q || (u.name + " " + u.id).toLowerCase().includes(q.toLowerCase()));
   const st = (u) => (!u.active ? <span className="um-st off">막힘</span> : u.windows ? <span className="um-st on">접속 중</span> : <span className="um-st">{u.seen ? ago(u.seen) : "-"}</span>);
-  const mayEdit = (u) => top || u.me || !(u.admin || u.role === "admin");
+  // 규칙 하나: 최고 관리자는 모두, 그 밖에는 나보다 낮은 역할만 고침(나 자신은 고침)
+  const mayEdit = (u) => u.me || top || rankOf(u.role) < rankOf(meU?.role);
   // 상세 제목 줄 왼쪽에 떨어뜨리는 버튼: 삭제(두 번) · 추방(두 번)/다시 허용
-  const extra = (u) => !u.admin && !u.me && (top || u.role !== "admin") ? <div className="um-x" onMouseLeave={() => setAsk(null)}>
+  const extra = (u) => !u.me && mayEdit(u) ? <div className="um-x" onMouseLeave={() => setAsk(null)}>
     <button type="button" className="btn danger" onClick={() => twice("del:" + u.id, async () => { if (await post({ act: "del", name: u.id })) setSel(null); })}>{ask === "del:" + u.id ? "한 번 더 누르면 삭제" : "삭제"}</button>
     {u.active
       ? <button type="button" className="btn" onClick={() => twice("off:" + u.id, () => post({ act: "off", name: u.id }))}>{ask === "off:" + u.id ? "한 번 더 누르면 추방" : "추방"}</button>
@@ -225,7 +229,7 @@ function UsersModal({ onCount }) {
             {shown.map((u) => (
               <div key={u.id} className={"um-row" + (cur && sel !== "new" && cur.id === u.id ? " on" : "")} onClick={() => setSel(u.id)}>
                 <Avatar name={u.name || u.id} />
-                <span className="um-nm"><b>{u.admin && top ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}{u.name || u.id}</b><span className="muted small">{[...new Set([u.id, u.admin || u.role === "admin" ? "관리자" : "일반", u.me ? "나" : ""])].filter(Boolean).join(" · ")}</span></span>
+                <span className="um-nm"><b>{u.role === "owner" ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}{u.name || u.id}</b><span className="muted small">{[...new Set([u.id, ROLE_NAME[u.role] || "회원", u.me ? "나" : ""])].filter(Boolean).join(" · ")}</span></span>
                 {st(u)}
               </div>
             ))}
@@ -234,8 +238,8 @@ function UsersModal({ onCount }) {
         <div className="um-r">
           {sel === "new" ? <MemberForm key="new" top={top} projects={S.projects} onSave={(v) => save(v)} />
           : cur ? (mayEdit(cur)
-            ? <MemberForm key={cur.id} top={top} init={cur} projects={S.projects} onSave={(v) => save(v, cur.admin ? "#admin" : cur.id)} extra={extra(cur)} />
-            : <div className="um-d"><div className="um-dh"><Avatar name={cur.name || cur.id} /><b className="um-dt">{cur.name || cur.id}</b></div><div className="um-all">다른 관리자는 최고 관리자만 고침</div></div>)
+            ? <MemberForm key={cur.id} top={top} init={cur} projects={S.projects} onSave={(v) => save(v, cur.id)} extra={extra(cur)} />
+            : <MemberForm key={cur.id} top={top} init={cur} projects={S.projects} ro />)
           : null}
         </div>
       </div>

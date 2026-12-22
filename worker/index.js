@@ -16,18 +16,18 @@ export const COLS = ["projects", "tasks", "events", "recurring", "datas", "tcs",
 const META = ["v", "updatedAt", "settings", "seq"];
 
 // ── 로그인 (사람별 이름 + 비밀번호) ──────────────────────────────
-//  - 관리자: 이름 칸을 비우거나 관리자 이름을 쓰고 관리자 비밀번호를 넣는다.
-//    이름은 인원 관리에서 바꿀 수 있다(admin 표). 비밀번호는 화면에서 못 바꾸고 ADMIN_PASSWORD
-//    (`npx wrangler secret put ADMIN_PASSWORD`)로만 정한다. 예전에 화면에서 바꾼 비밀번호(admin 표)도 계속 통한다.
-//  - 인원: 관리자가 상단바 "접속 N명" → 인원 관리에서 이름·비밀번호를 만들어 준다 (members 표, 비밀번호는 해시로만 저장)
+//  - 모두 아이디 + 비밀번호 (members 표, 비밀번호는 해시로만 저장). 계정은 관리자가 인원 관리에서 만든다.
+//  - 역할 = 최고 관리자(owner, 여러 명) · 관리자(admin) · 회원(edit). 권한은 역할로만 정한다(특정 계정을 따로 다루지 않음).
+//  - 비상 로그인 = 최고 관리자 아이디 + 비상 비밀번호(시크릿 ADMIN_PASSWORD, `npx wrangler secret put ADMIN_PASSWORD`).
+//    예전 "처음 관리자"(admin 표)는 처음 한 번 members 표의 최고 관리자로 옮긴다(admin 표는 지우지 않고 남김).
 //  맞으면 30일짜리 쿠키(세션 번호 + 서명)를 준다. 세션은 서버(sessions 표)에 남아서
 //  관리자가 막거나 지우거나 비밀번호를 바꾸면 그 사람 세션을 지우고 열린 창도 끊는다.
 //  틀려도 잠그지 않는다(틀릴 때마다 1초 늦추기만).
-//  관리자 비밀번호를 바꾸면 모든 쿠키가 무효가 된다 (서명 키).
+//  쿠키 서명 키 = SESSION_SECRET (없으면 ADMIN_PASSWORD: 그때는 비상 비밀번호를 바꾸면 모든 쿠키가 무효).
 const COOKIE = "pd_auth";
 const SESSION_DAYS = 30;
 const TRASH_DAYS = 30;        // 휴지통에 두는 날 수 (지나면 자동으로 비움)
-const ADMIN_NAME = "관리자";   // 관리자 이름 기본값 (인원 관리에서 바꾸면 admin 표에)
+const ADMIN_NAME = "관리자";   // 예전 처음 관리자 아이디 기본값 (admin 표가 비었을 때 최고 관리자 아이디)
 const enc = new TextEncoder();
 
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" })[c]);
@@ -74,7 +74,7 @@ async function readSession(request, env, desk) {
 const esc = (t) => String(t || "").replace(/[<>&"]/g, "");
 
 function loginPage(wrong, id = "") {
-  const msg = { off: "관리자가 막은 이름입니다", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "이름이나 비밀번호가 맞지 않습니다" : "");
+  const msg = { off: "관리자가 막은 아이디입니다", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "아이디나 비밀번호가 맞지 않습니다" : "");
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>기획 데스크</title>${ICON_LINKS}<style>
 /* 앱과 같은 shadcn/ui neutral: Card + Input(h-9) + Button(primary, h-9) */
@@ -91,7 +91,7 @@ button:hover{background:rgba(23,23,23,.9)}
 p{color:#e7000b;font-size:13px;margin:10px 0 0}
 </style></head><body><form method="post" action="/__login">
 <div class="brand"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/></svg></i><span><b>Planner Desk</b><small>기획 데스크</small></span></div>
-<input name="id" placeholder="이름" maxlength="20" value="${esc(id)}" ${id ? "" : "autofocus"} autocomplete="username" aria-label="이름">
+<input name="id" placeholder="아이디" maxlength="20" value="${esc(id)}" ${id ? "" : "autofocus"} autocomplete="username" aria-label="아이디" required>
 <input type="password" name="pw" placeholder="비밀번호" ${id ? "autofocus" : ""} autocomplete="current-password" aria-label="비밀번호">
 <button>들어가기</button>${msg ? `<p>${msg}</p>` : ""}
 </form></body></html>`;
@@ -106,7 +106,7 @@ async function gate(request, env) {
     // 내 PC에서 npm run dev 할 때만 비밀번호 없이 열림 (관리자로). 배포본은 관리자 비밀번호가 없으면 닫아 둔다.
     if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
       if (url.pathname === "/__logout") return { res: new Response(null, { status: 303, headers: { Location: "/" } }) };
-      return { session: { sid: "local", uid: ADMIN_NAME, admin: true } };
+      return { session: { sid: "local", uid: ADMIN_NAME, admin: true, owner: true } };
     }
     return { res: new Response("관리자 비밀번호가 설정되지 않았습니다 (wrangler secret put ADMIN_PASSWORD)", { status: 503 }) };
   }
@@ -114,9 +114,9 @@ async function gate(request, env) {
     const form = await request.formData();
     const id = cleanName(form.get("id"));
     const given = String(form.get("pw") || "");
-    const adminName = await desk.adminName();
-    const asAdmin = !id || id === adminName;   // 이름이 비었거나 관리자 이름이면 관리자
-    const ok = asAdmin ? ((await samePw(given, env.ADMIN_PASSWORD)) || (await desk.adminCheck(given)) ? "ok" : "") : await desk.memberCheck(id, given);
+    let ok = id ? await desk.memberCheck(id, given) : "";
+    // 비상 로그인: 최고 관리자 아이디 + 비상 비밀번호 (비밀번호를 잊었을 때)
+    if (!ok && id && (await desk.isOwner(id)) && (await samePw(given, env.ADMIN_PASSWORD))) ok = "ok";
     if (!ok) {
       await new Promise((r) => setTimeout(r, 1000));   // 마구 넣어 보기 늦추기
       return { res: loginPage(true, id) };
@@ -124,7 +124,7 @@ async function gate(request, env) {
     if (ok === "off") return { res: loginPage("off", id) };
     const exp = Date.now() + SESSION_DAYS * 86400000;
     const sid = crypto.randomUUID().replace(/-/g, "");
-    await desk.sessionStart(sid, asAdmin ? adminName : id, asAdmin, exp, request.headers.get("User-Agent") || "");
+    await desk.sessionStart(sid, id, false, exp, request.headers.get("User-Agent") || "");
     const value = `${exp}.${sid}.${await hmac(signKey(env), `session:${exp}:${sid}`)}`;
     return { res: new Response(null, {
       status: 303,
@@ -195,6 +195,13 @@ export class Desk extends DurableObject {
     `);
     for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT", "disp TEXT", "feats TEXT"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
     try { this.sql.exec("ALTER TABLE admin ADD COLUMN disp TEXT"); } catch {}
+    // 최고 관리자가 아무도 없으면(처음 한 번) 예전 처음 관리자(admin 표, 없으면 기본 아이디)를 members 표의 최고 관리자로 옮긴다.
+    //  비밀번호가 없으면 비상 비밀번호로 들어와서 인원 관리에서 새 비밀번호를 정한다. admin 표는 지우지 않음
+    if (![...this.sql.exec("SELECT 1 FROM members WHERE role = 'owner'")].length) {
+      const a = this.adminRow(), nm = a?.name || ADMIN_NAME;
+      if ([...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nm)].length) this.sql.exec("UPDATE members SET role = 'owner', active = 1 WHERE name = ?", nm);
+      else this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp, feats) VALUES (?, ?, ?, 1, 0, 'owner', NULL, ?, ?)", nm, a?.salt || "", a?.hash || "", a?.disp || null, JSON.stringify(FEATS));
+    }
     // 아이디(name) = 로그인할 때 쓰는 값, 이름(disp) = 화면에 보이는 값. 이름이 비면 아이디를 그대로 보임
     // 연결 유지용 ping은 객체를 깨우지 않고 자동 응답
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -208,7 +215,7 @@ export class Desk extends DurableObject {
   //  가져오기(전체 바꾸기)만 관리자 또는 전체를 보는 사람만 — 못 보는 프로젝트까지 지워지기 때문.
   //  (role "view" = 보기만, projects null = 전부: 지금 화면에선 안 쓰지만 서버는 지원)
   access(me) {
-    if (!me || me.admin) return { key: "*", admin: true, all: true, edit: true, uid: me?.uid };
+    if (!me || me.admin) return { key: "*", admin: true, owner: !me || !!me.owner, all: true, edit: true, uid: me?.uid };
     const m = [...this.sql.exec("SELECT role, projects, active, feats FROM members WHERE name = ?", me.uid)][0];
     if (!m || !m.active) return { key: "x", all: false, edit: false, set: new Set(), feats: [] };
     const list = m.projects ? JSON.parse(m.projects) : null;
@@ -237,6 +244,7 @@ export class Desk extends DurableObject {
   // 보낸 변경이 이 사람 권한 안인지 (아니면 오류를 던져서 통째로 취소)
   //  돌려주는 값: 이번에 이 사람이 새로 만든 프로젝트 id들 (그 사람 목록에 넣음)
   checkWrite(acc, m) {
+    if (m.type === "replace" && !acc.owner) throw new Error("백업 불러오기는 최고 관리자만 할 수 있습니다");
     if (acc.admin) return [];
     if (!acc.edit) throw new Error("보기 전용이라 고칠 수 없습니다");
     if (m.type === "replace") { if (!acc.all) throw new Error("가져오기는 모든 프로젝트를 보는 사람만 할 수 있습니다"); return []; }
@@ -266,23 +274,14 @@ export class Desk extends DurableObject {
   // ── 관리자 계정 (이름·비밀번호를 화면에서 바꾼 경우) ──
   adminRow() { return [...this.sql.exec("SELECT name, salt, hash, disp FROM admin WHERE k = 1")][0] || null; }
   adminName() { return this.adminRow()?.name || ADMIN_NAME; }
-  // 화면에 보이는 이름 (아이디 → 이름). 처음 관리자는 admin 표, 나머지는 members 표
-  dispOf(uid, mainAdmin) {
-    if (mainAdmin) return this.adminRow()?.disp || this.adminName();
-    return [...this.sql.exec("SELECT disp FROM members WHERE name = ?", uid)][0]?.disp || uid;
-  }
-  setDisp(uid, mainAdmin, v) {
+  // 화면에 보이는 이름 (아이디 → 이름, 비면 아이디)
+  dispOf(uid) { return [...this.sql.exec("SELECT disp FROM members WHERE name = ?", uid)][0]?.disp || uid; }
+  setDisp(uid, v) {
     const d = cleanName(v);
     if (!d) throw new Error("이름을 넣어 주세요");
-    if (mainAdmin) {
-      const a = this.adminRow() || {};
-      this.sql.exec("INSERT OR REPLACE INTO admin (k, name, salt, hash, disp) VALUES (1, ?, ?, ?, ?)", a.name || ADMIN_NAME, a.salt || null, a.hash || null, d);
-    } else this.sql.exec("UPDATE members SET disp = ? WHERE name = ?", d, uid);
+    this.sql.exec("UPDATE members SET disp = ? WHERE name = ?", d, uid);
   }
-  async adminCheck(pw) {
-    const a = this.adminRow();
-    return !!(a && a.hash && sameText(await pwHash(pw, a.salt), a.hash));
-  }
+  isOwner(uid) { return !![...this.sql.exec("SELECT 1 FROM members WHERE name = ? AND role = 'owner' AND active = 1", uid)].length; }
 
   // ── 인원 ──
   // 로그인 확인: "ok" | "off"(막힘) | ""(없거나 틀림)
@@ -292,60 +291,48 @@ export class Desk extends DurableObject {
     return m.active ? "ok" : "off";
   }
   endSessionsOf(uid, kicked) {
-    const sids = new Set(this.sql.exec("SELECT sid FROM sessions WHERE uid = ? AND admin = 0", uid).toArray().map((r) => r.sid));
-    this.sql.exec("DELETE FROM sessions WHERE uid = ? AND admin = 0", uid);
+    const sids = new Set(this.sql.exec("SELECT sid FROM sessions WHERE uid = ?", uid).toArray().map((r) => r.sid));
+    this.sql.exec("DELETE FROM sessions WHERE uid = ?", uid);
     const gone = this.ctx.getWebSockets().filter((ws) => this.ctx.getTags(ws).some((t) => sids.has(t)));
     for (const ws of gone) try { if (kicked) ws.send(JSON.stringify({ type: "kicked" })); ws.close(4001, "kicked"); } catch {}
     if (gone.length) this.sendPresence(gone);
   }
   // 관리자 화면에서 바꾸기. 틀리면 오류 문구를 던짐
+  // 인원 고치기. 규칙은 역할로만: 최고 관리자는 모두, 관리자는 나보다 낮은 역할(회원)만 고치고 같은 역할 이상은 보기만.
+  //  역할 바꾸기·관리자 이상 만들기는 최고 관리자만. 최고 관리자는 늘 한 명 이상(마지막 한 명은 내리거나 막거나 지울 수 없음)
   async memberEdit({ act, name, newName, pw, role, projects, disp, feats }, me = {}) {
     name = cleanName(name);
-    const m = [...this.sql.exec("SELECT name, role FROM members WHERE name = ?", name)][0];
-    // 최고 관리자(처음 관리자) = 추방·삭제 안 됨. 그 계정의 이름·비밀번호, 관리자 역할 주기·풀기, 다른 관리자 고치기·추방·삭제는 최고 관리자만
-    const top = me.sid === "local" || (!!me.admin && me.uid === this.adminName());
-    const onlyTop = () => { if (!top) throw new Error("최고 관리자만 할 수 있습니다"); };
-    const checkName = (n) => {
-      if (!n) throw new Error("이름을 넣어 주세요");
-      if (n === this.adminName()) throw new Error("관리자 이름은 쓸 수 없습니다");
-    };
+    const m = [...this.sql.exec("SELECT name, role, active FROM members WHERE name = ?", name)][0];
+    const owner = me.sid === "local" || !!me.owner;
+    const rank = (r) => (r === "owner" ? 3 : r === "admin" ? 2 : 1);
+    const self = name === me.uid;
+    const checkName = (n) => { if (!n) throw new Error("아이디를 넣어 주세요"); };
     const checkPw = (p) => { if (String(p || "").length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요"); };
-    const roleV = role === "admin" ? "admin" : role === "view" ? "view" : "edit";   // admin = 관리자 역할(인원 관리·휴지통·모든 프로젝트)
+    const roleV = role === "owner" ? "owner" : role === "admin" ? "admin" : role === "view" ? "view" : "edit";
     const projV = Array.isArray(projects) ? JSON.stringify(projects.filter((x) => typeof x === "string")) : null;
     const featV = Array.isArray(feats) ? JSON.stringify(FEATS.filter((f) => feats.includes(f))) : null;   // 기능 권한 (새로 만들기): project · team
-    if (act === "admin") {
-      onlyTop();
-      // 처음 관리자: 이름·비밀번호는 바꾸고 아이디는 못 바꿈.
-      // 화면에서 바꾼 비밀번호는 admin 표에. ADMIN_PASSWORD 시크릿도 계속 통하므로 잊어도 못 들어오는 일은 없음
-      if (newName !== undefined && cleanName(newName) !== this.adminName()) throw new Error("관리자 아이디는 바꿀 수 없습니다");
-      if (disp !== undefined) this.setDisp(this.adminName(), true, disp);
-      if (pw) {
-        checkPw(pw);
-        const a = this.adminRow() || {}, salt = newSalt();
-        this.sql.exec("INSERT OR REPLACE INTO admin (k, name, salt, hash, disp) VALUES (1, ?, ?, ?, ?)", this.adminName(), salt, await pwHash(pw, salt), a.disp || null);
-      }
-      return;
-    }
     if (act === "add") {
       checkName(name); checkPw(pw);
-      if (roleV === "admin") onlyTop();
-      if (m) throw new Error("이미 있는 이름입니다");
+      if (rank(roleV) >= 2 && !owner) throw new Error("관리자는 최고 관리자만 만들 수 있습니다");
+      if (m) throw new Error("이미 있는 아이디입니다");
       const salt = newSalt();
       this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp, feats) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)", name, salt, await pwHash(pw, salt), Date.now(), roleV, projV, cleanName(disp) || null, featV || "[]");
       return;
     }
-    if (!m) throw new Error("없는 이름입니다");
-    if (m.role === "admin" && name !== me.uid) onlyTop();   // 다른 관리자는 최고 관리자만 고치고 막고 지움
-    if (act === "edit" && role !== undefined && roleV !== (m.role || "edit")) onlyTop();   // 역할 바꾸기
+    if (!m) throw new Error("없는 아이디입니다");
+    if (!self && !owner && rank(m.role) >= 2) throw new Error("같은 역할 이상은 고칠 수 없습니다");
+    const roleChange = act === "edit" && role !== undefined && roleV !== (m.role || "edit");
+    if (roleChange && !owner) throw new Error("역할은 최고 관리자만 바꿉니다");
+    if (m.role === "owner" && (roleChange || act === "off" || act === "del")
+      && [...this.sql.exec("SELECT COUNT(*) AS n FROM members WHERE role = 'owner' AND active = 1")][0].n <= 1) throw new Error("최고 관리자는 한 명 이상 있어야 합니다");
     if (act === "edit") {
       const nn = cleanName(newName ?? name);
       checkName(nn);
-      if (nn !== name && [...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nn)].length) throw new Error("이미 있는 이름입니다");
-      if (name === me.uid && role !== undefined && roleV !== "admin") throw new Error("내 관리자 역할은 내가 풀 수 없습니다");
-      if (role !== undefined) this.sql.exec("UPDATE members SET role = ? WHERE name = ?", roleV, name);
+      if (nn !== name && [...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nn)].length) throw new Error("이미 있는 아이디입니다");
+      if (roleChange) this.sql.exec("UPDATE members SET role = ? WHERE name = ?", roleV, name);
       if (projects !== undefined) this.sql.exec("UPDATE members SET projects = ? WHERE name = ?", projV, name);
       if (feats !== undefined) this.sql.exec("UPDATE members SET feats = ? WHERE name = ?", featV || "[]", name);
-      if (disp !== undefined) this.setDisp(name, false, disp);
+      if (disp !== undefined) this.setDisp(name, disp);
       if (pw) {
         checkPw(pw);
         const salt = newSalt();
@@ -354,7 +341,7 @@ export class Desk extends DurableObject {
       }
       if (nn !== name) {
         this.sql.exec("UPDATE members SET name = ? WHERE name = ?", nn, name);
-        this.sql.exec("UPDATE sessions SET uid = ? WHERE uid = ? AND admin = 0", nn, name);
+        this.sql.exec("UPDATE sessions SET uid = ? WHERE uid = ?", nn, name);
       }
       this.resendTo(nn);
       return;
@@ -376,9 +363,10 @@ export class Desk extends DurableObject {
     const r = [...this.sql.exec("SELECT sid, uid, admin, exp, seen FROM sessions WHERE sid = ?", sid)][0];
     if (!r || r.exp < Date.now()) return null;
     if (Date.now() - r.seen > 60000) this.sql.exec("UPDATE sessions SET seen = ? WHERE sid = ?", Date.now(), sid);
-    let admin = !!r.admin;
-    if (!admin) { const m = [...this.sql.exec("SELECT role, active FROM members WHERE name = ?", r.uid)][0]; admin = !!(m && m.active && m.role === "admin"); }
-    return { sid: r.sid, uid: r.uid, admin };
+    // 권한은 그때그때 역할로 (역할을 바꾸면 다음 요청부터 바로)
+    const m = [...this.sql.exec("SELECT role, active FROM members WHERE name = ?", r.uid)][0];
+    const role = m && m.active ? m.role : "";
+    return { sid: r.sid, uid: r.uid, admin: role === "admin" || role === "owner", owner: role === "owner" };
   }
   sessionEnd(sid) {
     this.sql.exec("DELETE FROM sessions WHERE sid = ?", sid);
@@ -398,27 +386,31 @@ export class Desk extends DurableObject {
       return false;
     });
   }
+  // 최고 관리자는 최고 관리자에게만 최고 관리자로 보이고, 다른 사람에게는 관리자로 보냄
   users(me, skip) {
     const online = {};
     for (const ws of this.liveSockets(skip)) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
-    const row = (id, admin, active, role = "edit", projects = null, disp = "", feats = FEATS) => ({ id, name: disp || id, admin, active, role, projects, feats, windows: 0, seen: 0, me: false });
-    const admin = row(this.adminName(), true, true, "edit", null, this.adminRow()?.disp || "");
+    const top = me.sid === "local" || !!me.owner;
     const by = {};
-    for (const m of this.sql.exec("SELECT name, active, role, projects, disp, feats FROM members ORDER BY created").toArray()) by[m.name] = row(m.name, false, !!m.active, m.role || "edit", m.projects ? JSON.parse(m.projects) : null, m.disp || "", featsOf(m.feats));
-    for (const r of this.sql.exec("SELECT sid, uid, admin, seen FROM sessions WHERE exp > ?", Date.now()).toArray()) {
-      const u = r.admin ? admin : by[r.uid];
+    for (const m of this.sql.exec("SELECT name, active, role, projects, disp, feats FROM members ORDER BY created").toArray()) {
+      const role = m.role === "owner" && !top ? "admin" : m.role || "edit";
+      by[m.name] = { id: m.name, name: m.disp || m.name, admin: role === "admin" || role === "owner", active: !!m.active, role, projects: m.projects ? JSON.parse(m.projects) : null, feats: featsOf(m.feats), windows: 0, seen: 0, me: false };
+    }
+    for (const r of this.sql.exec("SELECT sid, uid, seen FROM sessions WHERE exp > ?", Date.now()).toArray()) {
+      const u = by[r.uid];
       if (!u) continue;
       u.windows += online[r.sid] || 0; u.seen = Math.max(u.seen, r.seen);
       if (r.sid === me.sid) u.me = true;
     }
-    if (me.sid === "local") { admin.windows += online.local || 0; admin.seen = Date.now(); admin.me = true; }
-    return { users: [admin, ...Object.values(by)] };
+    if (me.sid === "local" && by[me.uid]) { by[me.uid].windows += online.local || 0; by[me.uid].seen = Date.now(); by[me.uid].me = true; }
+    return { users: Object.values(by) };
   }
   // 지금 들어와 있는 사람 (상단바 초록 점): 창이 하나라도 열린 사람의 아이디·이름. 누가 들어오거나 나가면 모든 창에 보냄
   sendPresence(skip) {
     const users = this.users({ sid: "" }, skip).users;
     const live = this.liveSockets(skip);
-    if (live.some((ws) => this.ctx.getTags(ws).includes("local"))) users[0].windows++;
+    const local = users.find((u) => u.id === this.adminName());   // 내 PC(npm run dev)의 창 = 예전 처음 관리자 아이디
+    if (local && live.some((ws) => this.ctx.getTags(ws).includes("local"))) local.windows++;
     const msg = JSON.stringify({ type: "presence", users: users.filter((u) => u.windows > 0).map((u) => ({ id: u.id, name: u.name })) });
     for (const ws of live) try { ws.send(msg); } catch {}
   }
@@ -427,17 +419,17 @@ export class Desk extends DurableObject {
     const url = new URL(request.url);
     let me = {};
     try { me = JSON.parse(decodeURIComponent(request.headers.get("X-PD-Session") || "") || "{}"); } catch {}
+    if (me.sid === "local") me = { ...me, uid: this.adminName(), admin: true, owner: true };   // 내 PC: 최고 관리자
     const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
     // 나: 아이디·이름·관리자 여부. POST { name } 이면 내 이름만 바꿈 (아이디·로그인은 그대로)
     if (url.pathname === "/api/me") {
-      const main = me.sid === "local" || (!!me.admin && me.uid === this.adminName());
-      const uid = me.sid === "local" ? this.adminName() : me.uid || "";
+      const uid = me.uid || "";
       if (request.method === "POST") {
         const b = await request.json().catch(() => ({}));
-        try { this.setDisp(uid, main, b.name); } catch (e) { return json({ error: e.message }, 400); }
+        try { this.setDisp(uid, b.name); } catch (e) { return json({ error: e.message }, 400); }
       }
-      return json({ id: uid, name: uid ? this.dispOf(uid, main) : "", admin: !!me.admin, feats: me.admin || me.sid === "local" ? FEATS : this.access(me).feats || [] });
+      return json({ id: uid, name: uid ? this.dispOf(uid) : "", admin: !!me.admin, owner: !!me.owner, feats: me.admin ? FEATS : this.access(me).feats || [] });
     }
 
     // 관리자만: 인원 목록 · 추가 · 수정 · 막기/풀기 · 삭제

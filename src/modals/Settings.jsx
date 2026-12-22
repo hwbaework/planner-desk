@@ -65,17 +65,17 @@ function MyName({ name }) {
 
 export default function SettingsModal() {
   const me = useMe();
-  return me ? <SettingsForm admin={!!me.admin} name={me.name || me.id || ""} id={me.id || ""} /> : null;   // 관리자 여부를 안 뒤에 칸을 정함
+  return me ? <SettingsForm admin={!!me.admin} owner={!!me.owner} name={me.name || me.id || ""} id={me.id || ""} /> : null;   // 관리자 여부를 안 뒤에 칸을 정함
 }
 
 // 승인 회신·진행 공유 없음·테스트 대기 일수는 화면에서 고치지 않음(기본값 그대로)
-function SettingsForm({ admin, name, id }) {
+function SettingsForm({ admin, owner, name, id }) {
   const { S } = useStore();
   const fields = [
     // 내 정보: 이름(여기서 바꿈) · 아이디(로그인용, 읽기만) · 역할(일반/관리자, 읽기만)
     { k: "who", l: "이름", t: "raw", html: <MyName name={name} /> },
     { k: "id", l: "아이디", t: "html", html: <span className="me-info">{id}</span> },
-    { k: "role", l: "역할", t: "html", html: <span className="me-info">{admin ? "관리자" : "일반"}</span> },
+    { k: "role", l: "역할", t: "html", html: <span className="me-info">{owner ? "최고 관리자" : admin ? "관리자" : "회원"}</span> },
     { k: "fontScale", l: "글자 크기", t: "select", opts: [["1", "보통"], ["1.1", "크게"], ["1.2", "아주 크게"]] },
     { k: "theme", l: "화면 테마", t: "select", opts: [["light", "화이트"], ["dark", "다크"]] },
     { k: "desktopNotify", l: "알림", t: "select", opts: [["off", "끄기"], ["on", "켜기"]] },
@@ -89,8 +89,8 @@ function SettingsForm({ admin, name, id }) {
   });
   const extraBtns = [
     { l: "사용 안내", cls: "left", fn: () => { closeModal(); E.openHelp(); } },
-    // 백업 불러오기 = 백업 파일(.json)로 모든 데이터를 통째로 바꿈 → 관리자만
-    admin ? { l: "백업 불러오기", cls: "left", twice: true, ask: "한 번 더 누르면 파일 고르기 (지금 데이터를 바꿈)", fn: () => { closeModal(); E.$("importFile").click(); } } : null,
+    // 백업 불러오기 = 백업 파일(.json)로 모든 데이터를 통째로 바꿈 → 최고 관리자만 (서버도 막음)
+    owner ? { l: "백업 불러오기", cls: "left", twice: true, ask: "한 번 더 누르면 파일 고르기 (지금 데이터를 바꿈)", fn: () => { closeModal(); E.$("importFile").click(); } } : null,
     { l: "백업 내보내기", cls: "left", fn: () => E.download(E.fileName("json", E.projShortNames(), "업무관리 데이터"), JSON.stringify(S, null, 1), "application/json") },
   ].filter(Boolean);
   return (

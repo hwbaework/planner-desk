@@ -742,4 +742,4 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .um-grid input, .um-grid select { width: 100%; }
 .um-grid .btn { align-self: flex-start; }
 .um-all { color: var(--dim); font-size: 14px; }
-.um-d > .um-all { padding: 16px; }
+
