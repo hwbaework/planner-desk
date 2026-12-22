@@ -139,7 +139,7 @@ function Person({ name, names, day, today, tasks, own, onKick }) {
   const add = () => {
     const title = text.trim(); if (!title || !pid) return;
     const at = new Date().toISOString(), end = due && due >= day ? due : day;
-    E.S.tasks.push({ id: E.uid("t"), code: E.nextTaskCode(pid), projectId: pid, title, status: "진행중", stage: "", priority: "mid", start: day, due: end, owner: name, memo: "", log: [], createdAt: at, updatedAt: at });
+    E.S.tasks.push({ id: E.uid("t"), code: E.nextTaskCode(pid), projectId: pid, title, status: "진행중", stage: "", priority: "mid", start: day, due: end, owner: name, memo: "", log: [], createdAt: at, updatedAt: at, createdBy: E.myName() });
     setText(""); setDue(day); E.commit();
   };
   // 비고 = 그날 그 사람 옆에 적는 글. 팀(프로젝트)의 `remarks[날짜][이름]` 에, 칸을 벗어날 때 저장
@@ -167,7 +167,7 @@ function Person({ name, names, day, today, tasks, own, onKick }) {
   const row = (x, late, grip) => {
     const done = x.status === "완료" && (!ro || (x.completedAt || "") <= day);   // 지난 날은 그날 기준: 그 뒤에 끝낸 것은 그날에는 안 끝난 것으로
     return (
-      <div key={x.id} className={`ds-row${done ? " done" : ""}${late ? " late" : ""}`}>
+      <div key={x.id} className={`ds-row${done ? " done" : ""}${late ? " late" : ""}`} title={x.createdBy && x.createdBy !== x.owner ? `${x.createdBy}이(가) 적음` : undefined}>
         <input type="checkbox" checked={done} disabled={ro} onChange={() => put(x, done ? "진행중" : "완료")} title={done ? "완료 취소" : "완료(제출)"} />
         <input type="text" className="ds-t" defaultValue={x.title} key={x.title} aria-label="할 일" readOnly={ro}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.target.blur(); }}

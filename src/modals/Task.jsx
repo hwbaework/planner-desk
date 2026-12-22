@@ -172,7 +172,7 @@ function TaskForm({ id, preset }) {
     } else {
       // 다른 화면에서 넘겨준 연결(화면·산출물·요구사항·회의록·결함)은 칸이 없어도 그대로 가져감
       const keep = Object.fromEntries(["kind", "docIds", "reqIds", "noteId", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
-      const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString() }, keep, v, log.length ? { log } : {}); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, E.today(), { by: E.myName() }); S.tasks.push(n); }
+      const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString(), createdBy: E.myName() }, keep, v, log.length ? { log } : {}); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, E.today(), { by: E.myName() }); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
     E.commit();
   };
@@ -219,7 +219,7 @@ function TaskForm({ id, preset }) {
     .concat(id && nextName ? [{ l: "다음 →", title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
 
   return (
-    <Modal title={id ? (x.riskId ? "이슈" : "업무·일정") : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : fresh._recur ? "정기 업무 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={!id && newLog.length > 0}>
+    <Modal title={id ? <>{x.riskId ? "이슈" : "업무·일정"}{x.createdBy ? <span className="made-by">{x.createdBy} · {E.shortD(x.createdAt ? E.fmtD(new Date(x.createdAt)) : "")} 등록</span> : null}</> : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : fresh._recur ? "정기 업무 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={!id && newLog.length > 0}>
       <div className={`form-split log-split three${logFolded ? " folded" : ""}${noLog ? " no-log" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
         <div className="fs-main">
           {id || one ? null : <div className="seg add-type">{[["task", "업무"], ["issue", "이슈"], ["doc", "산출물"]].map(([k, l]) => (

@@ -702,3 +702,8 @@ body.ds-resizing { cursor: col-resize; user-select: none; }
 tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visible { opacity: 1; }
 /* 상단바 오른쪽 끝 = 아래 화면(본문 여백 22px)의 오른쪽 끝과 같은 줄 */
 .top { padding-right: 22px; }
+/* 업무 창 제목 옆: 만든 사람 · 등록일 */
+.made-by { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--dim); }
+/* 인원 관리: 최고 관리자 왕관 (최고 관리자 본인에게만 보임) */
+.crown { display: inline-flex; margin-right: 4px; vertical-align: middle; color: var(--warn, #d97706); }
+.crown svg { width: 16px; height: 16px; margin: 0; }

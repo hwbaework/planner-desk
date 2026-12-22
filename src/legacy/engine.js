@@ -193,7 +193,7 @@ function syncEvents() {
 function persist() {
   syncEvents(); mergeHandoffs(); dropDesign(); issuesToTasks(); syncCodes();
   S.updatedAt = new Date().toISOString();
-  ["tasks", "events", "recurring", "tcs", "reqs", "risks", "docs", "screens", "wbs", "notes"].forEach((k) => S[k].forEach((x) => { if (x.createdAt === undefined) x.createdAt = S.updatedAt; }));
+  ["tasks", "events", "recurring", "tcs", "reqs", "risks", "docs", "screens", "wbs", "notes"].forEach((k) => S[k].forEach((x) => { if (x.createdAt === undefined) { x.createdAt = S.updatedAt; if (ACCOUNT && !x.createdBy) x.createdBy = ACCOUNT; } }));   // 만든 사람(createdBy)도 여기서 한 번
   writeLocal(true);
 }
 function commit() { persist(); render(); }

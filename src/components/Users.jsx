@@ -120,7 +120,7 @@ const RESET_PW = "a123456789";   // 처음 비밀번호 = 초기화하면 되는
 
 // 사람 추가·수정 칸: 이름 · 역할(일반/관리자) · 비밀번호 · 볼 수 있는 프로젝트(하나씩 고름. 새 프로젝트는 여기 체크해야 보임)
 // 관리자 역할 = 인원 관리·휴지통·모든 프로젝트. 처음 관리자(비밀번호만으로 들어오는 사람)는 역할을 못 바꿈
-function MemberForm({ init, projects, onSave, onCancel }) {
+function MemberForm({ init, projects, onSave, onCancel, top }) {
   const isAdmin = !!init?.admin;   // 처음 관리자: 칸 모양은 같고 아이디·역할은 보이기만(누를 수 없음), 프로젝트는 늘 전부
   const edit = !!init;
   // 고칠 때는 지금 이름을 채워 둠 → 아이디만 바꿔도 이름은 그대로. 처음 관리자는 역할이 늘 관리자
@@ -134,7 +134,7 @@ function MemberForm({ init, projects, onSave, onCancel }) {
         <div style={{ flex: "1 1 130px", minWidth: 0 }}><label>아이디</label><input type="text" maxLength={20} value={v.name} disabled={isAdmin} title={isAdmin ? "관리자 아이디는 바꿀 수 없음" : undefined} onChange={(e) => set("name", e.target.value)} style={{ width: "100%" }} autoComplete="off" /></div>
         <div style={{ flex: "1 1 130px", minWidth: 0 }}><label>이름</label><input type="text" maxLength={20} value={v.disp} placeholder={v.name} onChange={(e) => set("disp", e.target.value)} style={{ width: "100%" }} /></div>
         <div style={{ flex: "0 0 110px" }}><label>역할</label>
-          <select value={v.role} disabled={isAdmin} onChange={(e) => set("role", e.target.value)} style={{ width: "100%" }}>
+          <select value={v.role} disabled={isAdmin || !top} title={top ? undefined : "역할은 최고 관리자만 바꿈"} onChange={(e) => set("role", e.target.value)} style={{ width: "100%" }}>
             <option value="edit">일반</option><option value="admin">관리자</option>
           </select></div>
         {/* 비밀번호: 새 사람은 처음 비밀번호(RESET_PW)로 만들고, 있는 사람은 "초기화"를 누르고 저장하면 그 값으로. 처음 관리자만 직접 적음 */}
@@ -190,9 +190,10 @@ function UsersModal({ onCount }) {
     if (await post(body)) { setForm(null); if (!old) E.toast(`${v.disp || v.name} 추가됨`); }
   };
   const users = d?.users || [];
+  const top = users.some((u) => u.me && u.admin);   // 최고 관리자(처음 관리자)로 들어와 있나
   return (
     <Modal title={`인원 관리 · 접속 ${users.filter((u) => u.windows).length}명`} wide buttons={[{ l: "사람 추가", cls: "left primary", fn: () => setForm("new") }, { l: "닫기", close: true }]}>
-      {form === "new" && <MemberForm projects={S.projects} onSave={(v) => save(v)} onCancel={() => setForm(null)} />}
+      {form === "new" && <MemberForm top={top} projects={S.projects} onSave={(v) => save(v)} onCancel={() => setForm(null)} />}
       {d && (
         <div className="tbl-wrap">
           <table className="t">
@@ -200,18 +201,18 @@ function UsersModal({ onCount }) {
             <tbody>
               {users.map((u) => (
                 form === u.id ? (
-                  <tr key={u.id}><td colSpan={5} style={{ padding: "8px 0" }}><MemberForm init={u} projects={S.projects} onSave={(v) => save(v, u.admin ? "#admin" : u.id)} onCancel={() => setForm(null)} /></td></tr>
+                  <tr key={u.id}><td colSpan={5} style={{ padding: "8px 0" }}><MemberForm top={top} init={u} projects={S.projects} onSave={(v) => save(v, u.admin ? "#admin" : u.id)} onCancel={() => setForm(null)} /></td></tr>
                 ) : (
                   <tr key={u.id}>
-                    <td style={{ whiteSpace: "nowrap" }}><Avatar name={u.name || u.id} withName />{u.name && u.name !== u.id ? <span className="muted small"> ({u.id})</span> : null}{u.admin || u.role === "admin" ? <span className="muted small"> 관리자</span> : null}{u.me ? <span className="muted small"> · 나</span> : null}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{u.admin && top ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}<Avatar name={u.name || u.id} withName />{u.name && u.name !== u.id ? <span className="muted small"> ({u.id})</span> : null}{u.admin || u.role === "admin" ? <span className="muted small"> 관리자</span> : null}{u.me ? <span className="muted small"> · 나</span> : null}</td>
                     <td style={{ whiteSpace: "normal", wordBreak: "keep-all" }}>{u.admin || u.role === "admin" ? "모두" : projName(u.projects)}</td>
                     <td style={{ whiteSpace: "nowrap" }}>{!u.active ? <span style={{ color: "var(--danger)" }}>막힘</span>
                       : u.windows ? <b style={{ color: "var(--accent)" }}>접속 중{u.windows > 1 ? ` · 창 ${u.windows}개` : ""}</b>
                       : <span style={{ color: "var(--dim)" }}>{u.seen ? "나감" : "-"}</span>}</td>
                     <td style={{ whiteSpace: "nowrap" }}>{u.seen ? ago(u.seen) : ""}</td>
                     <td style={{ textAlign: "right", whiteSpace: "nowrap" }} onMouseLeave={() => setAsk(null)}>
-                      <button type="button" className="btn sm" onClick={() => setForm(u.id)}>수정</button>
-                      {!u.admin && !u.me && <>{" "}
+                      {top || u.me || !(u.admin || u.role === "admin") ? <button type="button" className="btn sm" onClick={() => setForm(u.id)}>수정</button> : null}
+                      {!u.admin && !u.me && (top || u.role !== "admin") && <>{" "}
                         {u.active
                           ? <button type="button" className="btn sm danger" onClick={() => twice("off:" + u.id, () => post({ act: "off", name: u.id }))}>{ask === "off:" + u.id ? "한 번 더 누르면 추방" : "추방"}</button>
                           : <button type="button" className="btn sm" onClick={() => post({ act: "on", name: u.id })}>다시 허용</button>}{" "}

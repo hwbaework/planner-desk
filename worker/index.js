@@ -296,7 +296,10 @@ export class Desk extends DurableObject {
   // 관리자 화면에서 바꾸기. 틀리면 오류 문구를 던짐
   async memberEdit({ act, name, newName, pw, role, projects, disp }, me = {}) {
     name = cleanName(name);
-    const m = [...this.sql.exec("SELECT name FROM members WHERE name = ?", name)][0];
+    const m = [...this.sql.exec("SELECT name, role FROM members WHERE name = ?", name)][0];
+    // 최고 관리자(처음 관리자) = 추방·삭제 안 됨. 그 계정의 이름·비밀번호, 관리자 역할 주기·풀기, 다른 관리자 고치기·추방·삭제는 최고 관리자만
+    const top = me.sid === "local" || (!!me.admin && me.uid === this.adminName());
+    const onlyTop = () => { if (!top) throw new Error("최고 관리자만 할 수 있습니다"); };
     const checkName = (n) => {
       if (!n) throw new Error("이름을 넣어 주세요");
       if (n === this.adminName()) throw new Error("관리자 이름은 쓸 수 없습니다");
@@ -305,6 +308,7 @@ export class Desk extends DurableObject {
     const roleV = role === "admin" ? "admin" : role === "view" ? "view" : "edit";   // admin = 관리자 역할(인원 관리·휴지통·모든 프로젝트)
     const projV = Array.isArray(projects) ? JSON.stringify(projects.filter((x) => typeof x === "string")) : null;
     if (act === "admin") {
+      onlyTop();
       // 처음 관리자: 이름·비밀번호는 바꾸고 아이디는 못 바꿈.
       // 화면에서 바꾼 비밀번호는 admin 표에. ADMIN_PASSWORD 시크릿도 계속 통하므로 잊어도 못 들어오는 일은 없음
       if (newName !== undefined && cleanName(newName) !== this.adminName()) throw new Error("관리자 아이디는 바꿀 수 없습니다");
@@ -318,12 +322,15 @@ export class Desk extends DurableObject {
     }
     if (act === "add") {
       checkName(name); checkPw(pw);
+      if (roleV === "admin") onlyTop();
       if (m) throw new Error("이미 있는 이름입니다");
       const salt = newSalt();
       this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", name, salt, await pwHash(pw, salt), Date.now(), roleV, projV, cleanName(disp) || null);
       return;
     }
     if (!m) throw new Error("없는 이름입니다");
+    if (m.role === "admin" && name !== me.uid) onlyTop();   // 다른 관리자는 최고 관리자만 고치고 막고 지움
+    if (act === "edit" && role !== undefined && roleV !== (m.role || "edit")) onlyTop();   // 역할 바꾸기
     if (act === "edit") {
       const nn = cleanName(newName ?? name);
       checkName(nn);
