@@ -194,7 +194,7 @@ export default function Docs() {
             <div className="mx-body">
               <div className="tbl-wrap"><table className="t doc-t">
                 <colgroup><col />{cols.map(([k, , w]) => <col key={k} style={{ width: w }} />)}<col style={{ width: 48 }} /></colgroup>
-                <thead onContextMenu={onMenu}><tr><th>산출물</th>{cols.map(([k, l]) => <th key={k}>{l}</th>)}<th></th></tr></thead>
+                <thead onContextMenu={onMenu}><tr><th>산출물</th>{cols.map(([k, l]) => <th key={k} className={k === "sent" ? "doc-ck" : undefined}>{l}</th>)}<th></th></tr></thead>
                 <tbody>
                   {ds.length ? ds.map((d) => <DocRow key={d.id} d={d} hid={hid} />) : <tr><td colSpan={cols.length + 2} className="empty">산출물 없음</td></tr>}
                 </tbody>
