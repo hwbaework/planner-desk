@@ -67,12 +67,6 @@ const listeners = new Set();
 export function onToast(f) { listeners.add(f); return () => listeners.delete(f); }
 export const toast = (text, opts = {}) => listeners.forEach((f) => f({ text, ...opts }));
 
-// ── 화면 상태: 이 브라우저에만 ──
-export function setUI(patch) {
-  Object.assign(S.ui, typeof patch === "function" ? patch(S.ui) : patch);
-  lsSet(UI_KEY, S.ui); emit();
-}
-
 // ── 데이터 고치기 ──
 // S를 직접 고친 뒤 commit(). 되돌리기 단계는 1초에 한 번(지운 경우는 바로) 쌓는다
 export function commit(trackUndo = true) {
