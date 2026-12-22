@@ -937,7 +937,7 @@ function setDocStatus(id, st) {
   const d = S.docs.find((x) => x.id === id); if (!d || d.status === st) return;
   const prev = d.status; d.status = st;
   if (st === "검토중" && !d.requestedAt) d.requestedAt = today();
-  if (st === "완료") d.approvedAt = d.approvedAt || today();
+  if (st === "완료") { d.approvedAt = d.approvedAt || today(); d.plan = today(); }   // 완료하면 마감일 = 완료한 날 (표의 동그라미·보드·창 모두 같게)
   if (st === "작성중" && prev === "완료") { d.approvedAt = ""; d.requestedAt = ""; }
   commit();
 }

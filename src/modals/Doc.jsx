@@ -37,6 +37,7 @@ function DocForm({ id, phaseId, status }) {
     v.requestedAt = d.requestedAt || ""; v.approvedAt = d.approvedAt || "";
     if (v.status === "검토중" && !v.requestedAt) v.requestedAt = E.today();
     if (v.status === "완료" && !v.approvedAt) v.approvedAt = E.today();
+    if (v.status === "완료" && d.status !== "완료") v.plan = E.today();   // 완료하면 마감일 = 완료한 날 (engine.js 의 setDocStatus 와 같게)
     if (id && d.status === "완료" && ["작성중", "미착수"].includes(v.status) && v.approvedAt === d.approvedAt) { v.approvedAt = ""; v.requestedAt = ""; }
     if (id) Object.assign(d, v);
     else S.docs.push(Object.assign({ id: E.uid("d"), history: [], order: 99 }, v));
