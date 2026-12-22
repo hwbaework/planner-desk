@@ -746,5 +746,5 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .cal.ds-cal.ds-week { position: sticky; top: 64px; z-index: 6; }
 /* 스크럼: 그날 표 위 공통 한 줄 — 담당 프로젝트의 그날 일정 (프로젝트 캘린더 알약 모양, 보기만) */
 .ds-proj { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-.ds-proj .pill { width: auto; max-width: 100%; margin: 0; cursor: default; }
+.ds-proj .pill { width: auto; max-width: 100%; margin: 0; }
 .ds-proj .pill .ds-p, .ds-proj .pill .badge { margin-left: 8px; }

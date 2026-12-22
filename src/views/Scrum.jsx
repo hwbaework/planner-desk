@@ -3,6 +3,8 @@ import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
 import { PageHead, Avatar, Icon, Raw, MonthJump, DelIcon, TypeIcon } from "../components/ui.jsx";
 import { useMe } from "../components/Users.jsx";
+import { openModal } from "../lib/modal.js";
+import { Modal } from "../components/Modal.jsx";
 
 export const tabs = ["scrum"];
 
@@ -17,6 +19,28 @@ export const tabs = ["scrum"];
 //  체크 = 완료(제출)·다시 누르면 완료 취소.
 //  지난 날은 보기만 한다(추가·고치기·체크·삭제·비고 모두 막음). 오늘과 앞으로의 날만 적는다
 //  사람(줄) = 팀 정보 "팀원"(`p.people`, 아직 없으면 나) + 고른 날에 할 일이 걸려 있는 담당. 이름 옆 x(팀장·관리자, 두 번) = 팀에서 내보내기
+// 프로젝트 일정을 누르면: 오른쪽 옆 패널에 그 항목의 메모만 보여 줌 (보기만 — 어떤 일인지 적어 둔 것. 고치는 것은 프로젝트에서)
+//  업무 = 메모, 이슈 = 내용 / 원인 · 대응 방안, 산출물 = 메모
+function Peek({ kind, id }) {
+  const { S } = useStore();
+  const doc = kind === "doc", x = (doc ? S.docs : S.tasks).find((v) => v.id === id);
+  if (!x) return null;
+  const r = !doc && x.riskId ? S.risks.find((v) => v.id === x.riskId) : null;
+  const due = doc ? x.plan : x.due || x.start, memo = r ? [r.desc, r.plan].filter(Boolean).join("\n\n") : x.memo || "";
+  return (
+    <Modal title={E.projName(x.projectId)} side buttons={[{ l: "닫기", close: true }]}>
+      <div className="pp-view">
+        <div className="pp-h"><TypeIcon kind={doc ? "doc" : E.taskKind(x)} />{x.owner ? <Avatar name={x.owner} withName size={24} /> : null}{due ? <span className="muted small">{E.shortD(due)}</span> : null}</div>
+        <div className="pp-edit">
+          <input type="text" className="pp-ti" value={doc ? x.name : x.title} readOnly aria-label="이름" />
+          <textarea value={memo} readOnly aria-label="메모" />
+        </div>
+      </div>
+    </Modal>
+  );
+}
+const peek = (i) => (e) => { e.stopPropagation(); openModal(Peek, { kind: i.kind === "doc" ? "doc" : "task", id: i.id }); };
+
 export default function Scrum() {
   useMe();   // 내 계정(이름·관리자)을 받은 뒤 다시 그림 — 받기 전에는 내 줄도 잠겨 보임
   const { S } = useStore();
@@ -122,13 +146,13 @@ export default function Scrum() {
               {one.map(({ x }) => (
                 <div key={x.id} className={`ds-blk${cls(x)}`} style={tint(x)} title={`${x.owner} · ${x.title}`}>{x.owner ? <Avatar name={x.owner} size={16} /> : null}<span>{x.title}</span></div>
               ))}
-              {pillsOf(d).map((i, n) => <div key={`${i.kind}|${i.id}|${n}`} className={`pill ${i.done ? "done" : ""} ${i.late ? "late" : ""}`} title={`${E.projName(i.pid)} · ${i.title}`}><TypeIcon kind={i.icon || i.kind} />{i.title}</div>)}
+              {pillsOf(d).map((i, n) => <div key={`${i.kind}|${i.id}|${n}`} className={`pill ${i.done ? "done" : ""} ${i.late ? "late" : ""}`} title={`${E.projName(i.pid)} · ${i.title}`} onClick={peek(i)}><TypeIcon kind={i.icon || i.kind} />{i.title}</div>)}
             </div>
           );
         })}
       </div>
       {view === "month" ? null : <><div className="ds-day">{m}월 {Number(day.slice(8))}일 ({E.wd(day)})</div>
-      {projDay.length ? <div className="ds-proj">{projDay.map((i) => <div key={`${i.kind}|${i.id}`} className={`pill ${i.done ? "done" : ""} ${i.late ? "late" : ""}`} title={E.projName(i.pid)}><TypeIcon kind={i.kind} />{i.title}<span className={i.late ? "badge ds-late" : "ds-p"}>{!i.late && i.due > day ? "~" : ""}{E.shortD(i.due)}</span><span className="ds-p">{E.projName(i.pid)}</span></div>)}</div> : null}
+      {projDay.length ? <div className="ds-proj">{projDay.map((i) => <div key={`${i.kind}|${i.id}`} className={`pill ${i.done ? "done" : ""} ${i.late ? "late" : ""}`} title={E.projName(i.pid)} onClick={peek(i)}><TypeIcon kind={i.kind} />{i.title}<span className={i.late ? "badge ds-late" : "ds-p"}>{!i.late && i.due > day ? "~" : ""}{E.shortD(i.due)}</span><span className="ds-p">{E.projName(i.pid)}</span></div>)}</div> : null}
       <div className="card ds-tbl"><div className="tbl-wrap"><table className="t">
         {cw ? <colgroup><col style={{ width: cw[0] }} /><col style={{ width: cw[1] }} /><col /><col style={{ width: cw[2] }} /></colgroup> : null}
         <thead><tr><th>이름{rz(0)}</th><th>전날{rz(1)}</th><th>{day === t ? "오늘 할 일" : "할 일"}{rz(2)}</th><th>비고</th></tr></thead>
