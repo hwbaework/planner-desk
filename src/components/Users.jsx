@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import * as E from "../legacy/engine.js";
 import { openModal } from "../lib/modal.js";
 import { Modal } from "./Modal.jsx";
-import { useStore, clearLocal } from "../lib/store.js";
+import { useStore, clearLocal, onRemote } from "../lib/store.js";
 import { openTrash } from "./Trash.jsx";
 import { Avatar, Icon } from "./ui.jsx";
 
@@ -85,6 +85,15 @@ export function useMe() {
   }, []);
   return me;
 }
+// 역할·기능 권한이 바뀌면 서버가 데이터를 통째로 다시 보낸다: 그때 내 계정(관리자·만들 수 있는 것)도 다시 받아 메뉴·버튼이 새로고침 없이 새 권한을 따르게
+onRemote((kind, snap) => {
+  if (!snap || !meP) return;   // 처음 받을 때는 useMe 가 물어봄
+  fetch("/api/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((m) => {
+    if (!m) return;
+    meP = Promise.resolve(takeMe(m)); window.dispatchEvent(new Event(ME_EV));
+    if (!window.__reactModalOpen) E.render();
+  }).catch(() => {});
+});
 // 내 이름 바꾸기 (아이디·로그인은 그대로). 성공하면 모든 화면의 내 이름이 바뀜
 export async function renameMe(name) {
   const r = await fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) });

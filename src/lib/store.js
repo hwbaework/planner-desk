@@ -60,7 +60,7 @@ export const touch = () => emit();
 // 서버·다른 창에서 데이터가 바뀌었을 때 (화면을 다시 그려야 함)
 const remoteSubs = new Set();
 export function onRemote(f) { remoteSubs.add(f); return () => remoteSubs.delete(f); }
-const fireRemote = (kind) => remoteSubs.forEach((f) => f(kind));
+const fireRemote = (kind, snap) => remoteSubs.forEach((f) => f(kind, snap));   // snap = 서버가 전체를 다시 보낸 것 (처음·다시 연결·권한이 바뀜)
 
 // ── 알림(토스트) ──
 const listeners = new Set();
@@ -182,7 +182,7 @@ function handle(m) {
       for (const p of pending) { applyMsg(p); wsSend(p); }
       lastJson = JSON.stringify(strip(S)); lastCount = count(); undoStack = [];
       lsSet(CACHE_KEY, strip(S));
-      emit(); fireRemote(first ? "snapshot" : "remote");
+      emit(); fireRemote(first ? "snapshot" : "remote", true);
       return;
     }
     case "kicked":

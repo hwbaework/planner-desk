@@ -15,7 +15,7 @@ function DocForm({ id, phaseId, status }) {
   const d = id ? S.docs.find((x) => x.id === id) : { phase: phaseId || "P1", status: status || "미착수", version: "v0.1", projectId: pid, history: [] };
   const fields = [
     { k: "name", l: "산출물명", t: "text", full: true, req: true },   // ID(PR01…)는 칸 없이 자동 (engine syncCodes), 창 제목에 보임
-    { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
+    { k: "projectId", l: "프로젝트", t: "select", opts: E.projOpts(d.projectId) },
     { k: "phase", l: "단계", t: "select", opts: E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`]) },
     // 상태는 고르지 않음: 끝났는지(완료)만. 이 프로젝트에 필요 없으면 해당없음 (예전 미착수·작성중·검토중은 "안 끝남"으로 그대로 둠)
     { k: "owner", l: "작성 담당", t: "text", v: id ? undefined : E.myName() },

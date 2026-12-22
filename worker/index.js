@@ -257,6 +257,9 @@ export class Desk extends DurableObject {
     const mine = { ...acc, set: new Set([...acc.set, ...made]) };
     for (const op of ops) {
       const old = this.itemOf(op.col, op.id);
+      // 구분(프로젝트 | 팀)을 바꾸는 것도 그 종류를 만들 권한이 있어야 (팀을 만든 뒤 프로젝트로 바꾸는 길을 막음)
+      if (old && op.col === "projects" && op.t === "put" && (old.kind || "") !== (op.data?.kind || "") && !(acc.feats || []).includes(op.data?.kind === "team" ? "team" : "project"))
+        throw new Error(op.data?.kind === "team" ? "팀으로 바꿀 권한이 없습니다" : "프로젝트로 바꿀 권한이 없습니다");
       if (old && !this.sees(mine, op.col, old)) throw new Error("권한이 없는 프로젝트입니다");
       if (op.t === "put" && !this.sees(mine, op.col, op.data)) throw new Error("권한이 없는 프로젝트입니다");
     }

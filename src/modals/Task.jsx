@@ -99,7 +99,7 @@ function TaskForm({ id, preset }) {
     // 새로 만들 때 맨 위 업무 | 이슈 | 산출물 (이슈 = 이슈 + 처리할 업무, 산출물 = 산출물 목록의 그 단계에 들어감, 업무 목록·보드에도 같은 산출물로 보임)
     ...(id ? [] : [{ k: "_type", t: "hidden", v: "task" }]),
     { k: "title", l: (v) => (v._type === "doc" ? "산출물명" : v._type === "issue" ? "이슈" : "업무"), t: "text", full: true, req: true, ph: "예: 협력사 자료 회신 확인" },
-    { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
+    { k: "projectId", l: "프로젝트", t: "select", opts: E.projOpts(x.projectId) },
     ...(id ? [] : [{ k: "phase", l: "방법론 단계", t: "select", opts: E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`]), v: E.currentPhase(x.projectId) || "P1", show: ["_type", "doc"] }]),
     // 무슨 일인지(일반 업무·정기 업무·협의(회의)·기획 …)는 "단계" 하나로 고른다. 정기 업무는 새로 만들 때만 (lib/step.js). 개발로 넘어가도 같은 업무의 단계일 뿐. 회신·자료를 기다리는 중이면 대기 표시
     { k: "_step", l: "단계", t: "select", opts: (v) => (id || v._type === "issue" ? stepOpts() : [stepOpts()[0], ["_recur", "정기 업무"], ...stepOpts().slice(1)]), aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중" } },

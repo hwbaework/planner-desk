@@ -21,7 +21,7 @@ function RecurForm({ id }) {
   const [view] = useState(() => Object.assign({}, r, { wday: r.freq === "weekly" ? String(r.day) : "3", mday: r.freq === "monthly" ? r.day : 1 }));
   const [fields] = useState(() => [
     { k: "title", l: "정기 업무", t: "text", full: true, req: true, ph: "예: 주간업무 보고" },
-    { k: "projectId", l: "프로젝트", t: "select", opts: E.activeProjects().map((p) => [p.id, p.name]) },
+    { k: "projectId", l: "프로젝트", t: "select", opts: E.projOpts(r.projectId) },
     { k: "freq", l: "주기", t: "select", opts: [["weekly", "매주"], ["monthly", "매월"]] },
     { k: "wday", l: "요일", t: "select", opts: [..."일월화수목금토"].map((d, i) => [String(i), d + "요일"]), show: ["freq", "weekly"] },
     { k: "mday", l: "매월 며칠", t: "number", show: ["freq", "monthly"] },
