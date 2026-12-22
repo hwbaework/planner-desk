@@ -79,10 +79,12 @@ export default function Scrum() {
   const pillsOf = (d) => pills[d] || [];
   if (linked.size) E.calItems(days[0], days[days.length - 1], [...linked], { task: 1, doc: 1 }).forEach((i) => (pills[i.date] = pills[i.date] || []).push(i));
   //  그날 표 위 공통 한 줄: 담당 프로젝트의 일정 가운데 그날 걸려 있는 것(시작~마감 사이, 시작일이 없으면 마감 7일 전부터 — 언제까지인지 날짜가 붙음) + 오늘 표에는 마감이 지났는데 안 끝난 것(빨강) — 누구 줄에도 넣지 않음
-  const projAll = linked.size ? [...S.tasks.filter((x) => linked.has(x.projectId)).map((x) => ({ id: x.id, kind: E.taskKind(x), title: x.title, pid: x.projectId, start: x.start || "", due: x.due || x.start || "", done: x.status === "완료" })),
+  const projAll = linked.size ? [...S.tasks.filter((x) => linked.has(x.projectId)).map((x) => ({ id: x.id, kind: E.taskKind(x), title: x.title, pid: x.projectId, start: x.start || "", due: x.due || "", done: x.status === "완료" })),
     ...S.docs.filter((d) => linked.has(d.projectId) && d.plan && d.status !== "해당없음").map((d) => ({ id: d.id, kind: "doc", title: d.name, pid: d.projectId, start: "", due: d.plan, done: d.status === "완료" }))] : [];
-  const projDay = projAll.map((i) => ({ ...i, late: !i.done && i.due < t })).filter((i) => i.due && (i.late ? day === t : (i.start || E.addDays(i.due, -7)) <= day && i.due >= day && !(i.done && i.due !== day)))
-    .sort((a, b) => b.late - a.late || a.due.localeCompare(b.due));
+  //   마감일이 없는 업무는 지연이 아니다: 시작한 뒤로 끝낼 때까지 날짜 없이 보임 (시작일을 마감일처럼 빨갛게 세지 않음 — 대시보드 "마감 지연"과 같은 기준)
+  const projDay = projAll.map((i) => ({ ...i, late: !i.done && !!i.due && i.due < t }))
+    .filter((i) => (i.late ? day === t : i.due ? (i.start || E.addDays(i.due, -7)) <= day && i.due >= day && !(i.done && i.due !== day) : !i.done && i.start && i.start <= day && day >= t))
+    .sort((a, b) => b.late - a.late || (a.due || "9").localeCompare(b.due || "9"));
   const cells = {};   // 날짜 → { lanes: [막대|null…], one: [하루짜리…] }
   for (let w = 0; w < rows; w++) {
     const wk = days.slice(w * 7, w * 7 + 7), ends = [];
@@ -152,7 +154,7 @@ export default function Scrum() {
         })}
       </div>
       {view === "month" ? null : <><div className="ds-day">{m}월 {Number(day.slice(8))}일 ({E.wd(day)})</div>
-      {projDay.length ? <div className="ds-proj">{projDay.map((i) => <div key={`${i.kind}|${i.id}`} className={`pill ${i.done ? "done" : ""} ${i.late ? "late" : ""}`} title={E.projName(i.pid)} onClick={peek(i)}><TypeIcon kind={i.kind} />{i.title}<span className={i.late ? "badge ds-late" : "ds-p"}>{!i.late && i.due > day ? "~" : ""}{E.shortD(i.due)}</span><span className="ds-p">{E.projName(i.pid)}</span></div>)}</div> : null}
+      {projDay.length ? <div className="ds-proj">{projDay.map((i) => <div key={`${i.kind}|${i.id}`} className={`pill ${i.done ? "done" : ""} ${i.late ? "late" : ""}`} title={E.projName(i.pid)} onClick={peek(i)}><TypeIcon kind={i.kind} />{i.title}{i.due ? <span className={i.late ? "badge ds-late" : "ds-p"}>{!i.late && i.due > day ? "~" : ""}{E.shortD(i.due)}</span> : null}<span className="ds-p">{E.projName(i.pid)}</span></div>)}</div> : null}
       <div className="card ds-tbl"><div className="tbl-wrap"><table className="t">
         {cw ? <colgroup><col style={{ width: cw[0] }} /><col style={{ width: cw[1] }} /><col /><col style={{ width: cw[2] }} /></colgroup> : null}
         <thead><tr><th>이름{rz(0)}</th><th>전날{rz(1)}</th><th>{day === t ? "오늘 할 일" : "할 일"}{rz(2)}</th><th>비고</th></tr></thead>

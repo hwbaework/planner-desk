@@ -1,27 +1,13 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { stepOf, stepOpts } from "../lib/step.js";
 import { ProjPosts } from "../components/Posts.jsx";
-import { PageHead, TypeIcon, IconBtn, Icon } from "../components/ui.jsx";
+import { PageHead, TypeIcon, IconBtn, Icon, Avatar } from "../components/ui.jsx";
 
 export const tabs = ["dash"];
 
-// 오프라인판 renderDash 와 같은 화면
-// (오프라인판 HTML의 태그 사이 줄바꿈이 글자 사이 공백이 되므로 같은 자리에 {" "}를 둔다.
-//  표의 칸 사이 공백은 tr 안 공백 노드 대신 앞 칸 끝에 둔다)
-
-// 경고·항목의 ref → 여는 창 (오프라인판 alertRow·todayCard 의 open 표)
-function openRef(type, id, pid) {
-  ({
-    risk: () => E.editRisk(id), req: () => E.editReq(id),
-    doc: () => E.editDoc(id), wbs: () => E.editWBS(id), task: () => E.editTask(id), recur: () => E.editRecur(id),
-  })[type]?.();
-}
-// calItems 항목의 click 문자열과 같은 동작
-function openCal(i) {
-  ({ task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS })[i.kind]?.(i.id);
-}
+const openCal = (i) => ({ task: E.editTask, doc: E.editDoc, recur: E.editRecur, wbs: E.editWBS })[i.kind]?.(i.id);
 const selTab = (k) => E.selTab(k);
 
 function ProjTag({ id }) {
@@ -31,11 +17,6 @@ function ProjTag({ id }) {
 export default function Dashboard() {
   const { S } = useStore();
   const pid = S.ui.pid === "all" ? null : S.ui.pid;
-  const alerts = E.computeAlerts(pid);
-  const docs = S.docs.filter(E.inScope);
-  const late = alerts.filter((a) => a.kind === "마감 지연").length;
-  const mine = alerts.filter((a) => a.kind === "테스트 대기").length;
-  const openTasks = S.tasks.filter((x) => E.inScope(x) && E.isOpenTask(x)).length;
 
   if (pid && E.proj(pid)) {
     const p = E.proj(pid);
@@ -44,100 +25,69 @@ export default function Dashboard() {
         <PageHead title={p.name}
           actions={<><button className="btn" onClick={() => E.editProject(pid)}>{E.spaceName()} 정보</button><button className="btn primary" onClick={() => E.editTask(null, { _one: 1 })}><Icon n="add" />업무 추가</button></>} />
         <ProjPosts pid={pid} />
-        <TodayCard pid={pid} alerts={alerts} />
+        <Watch pid={pid} />
         <ProjDash pid={pid} />
-        <div className="mt-[14px]"><MissingCard pid={pid} /></div>
       </>
     );
   }
-
-  const wk = E.weekSummary(pid);
-  // 숫자 카드 한 줄 (shadcn 대시보드 Section Cards): 늘 보이는 2개(끝난 일 수는 두지 않음) + 챙길 것(0이면 안 보임). 누르면 그 화면으로
-  const stats = [
-    [openTasks, "", () => selTab("tasks"), "진행 중 업무", 1],
-    [wk.due, "", () => selTab("cal"), "마감 예정 · 7일", 1],
-    [late, "danger", () => E.goWork("task"), "마감 지연"],
-    [mine, "", () => E.goWork("task"), "테스트 대기"],
-  ].filter((k) => k[4] || k[0]);
   return (
     <>
       <PageHead title={`전체 ${E.spaceName()} 현황`}
         actions={E.canMake(E.space()) ? <button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />{E.spaceName()} 추가</button> : null} />
-      <TodayCard pid={pid} alerts={alerts} />
-      <div className="stats">
-        {stats.map(([v, c, on, l]) => <div key={l} className={`stat ${c}`} onClick={on}><div className="stat-l">{l}</div><div className="stat-v">{v}</div></div>)}
+      <Watch pid={pid} />
+      <div className="grid2 mt-[16px]">
+        <div className="card"><div className="card-h"><h3>다가오는 일정</h3><div className="actions"><IconBtn icon="calendar" title="캘린더 보기" onClick={() => selTab("cal")} /></div></div><UpcomingList pid={pid} n={30} /></div>
+        <div className="card"><div className="card-h"><h3>상태 개요</h3><div className="actions"><button className="btn sm" onClick={() => selTab("tasks")}>모든 업무 보기</button></div></div><div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview pid={pid} /></Suspense></div></div>
       </div>
-      <div className="grid2 mt-[14px]">
-        {" "}<div className="card"><div className="card-h"><h3>확인 필요</h3>{alerts.length ? <span className="sub">{alerts.length}건</span> : null}</div>
-          {" "}{alerts.length ? alerts.slice(0, 30).map((a, i) => <AlertRow key={i} a={a} />) : <div className="empty">지금은 확인할 게 없어</div>}</div>
-        {" "}<div><div className="card"><div className="card-h"><h3>다가오는 일정</h3><div className="actions"><IconBtn icon="calendar" title="캘린더 보기" onClick={() => selTab("cal")} /></div></div><UpcomingList pid={pid} n={14} /></div>
-          {" "}<div className="card"><div className="card-h"><h3>상태 개요</h3><div className="actions"><button className="btn sm" onClick={() => selTab("tasks")}>모든 업무 보기</button></div></div><div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview pid={pid} /></Suspense></div></div>
-          {" "}<div className="card"><div className="card-h"><h3>최근 활동</h3></div><div className="card-b"><RecentActivity pid={pid} /></div></div></div>
-        {" "}
-      </div>
-      <div className="mt-[14px]"><MissingCard pid={pid} /></div>
     </>
   );
 }
 
-// 아침에 열면 바로 보는 칸: 지난 것 / 오늘 / 이번 주
-const OVERDUE_KINDS = ["마감 지연", "테스트 대기", "이슈·리스크 기한 지남"];
-function TodayCard({ pid, alerts }) {
-  const t = E.today();
-  const overdue = alerts.filter((a) => OVERDUE_KINDS.includes(a.kind));
-  const todays = E.calItems(t, t, pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 1 }).filter((i) => !i.done);
-  const week = E.calUniq(E.calItems(E.addDays(t, 1), E.addDays(t, 7), pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done));
-  const m = E.missingDates(pid), miss = m.task.length + m.wbs.length + m.doc.length;
-  const al = (a, k) => {
-    const [type, id] = a.ref;
-    return (
-      <div key={k} className="td-i" onClick={() => openRef(type, id, a.pid)}><span className={`td-k ${a.level}`}>{a.due ? "지연" : a.kind}</span>
-        {a.due ? <span className="td-due">{E.shortD(a.due).replace(/\(.\)$/, "")} {a.dueL} · {a.days}일</span> : null}<span className="nm">{a.title}</span></div>
-    );
-  };
-  const it = (i, d, k) => <div key={k} className="td-i" onClick={() => openCal(i)}><TypeIcon kind={i.icon || i.kind} /><span className="nm">{d ? <><b>{E.shortD(i.date)}</b>{" "}</> : null}{i.title}</span></div>;
-  const col = (title, n, items, more, empty, danger) => (
-    <div className="td-col"><div className="td-h">{title} <span className={"sub" + (danger && n ? " danger" : "")}>{n}건</span></div>
-      {items.length ? <>{items}{more}</> : <div className="small muted py-[6px]">{empty}</div>}</div>
-  );
-  return (
-    <div className="card td">
-      <div className="card-h"><h3>오늘 할 일</h3>
-        {" "}{miss ? <div className="actions"><button className="btn sm" onClick={() => document.getElementById("missingCard")?.scrollIntoView({ behavior: "smooth" })}>날짜 없는 항목 {miss}건</button></div> : null}</div>
-      {" "}<div className="td-grid">
-        {col("지난 것 · 확인 필요", overdue.length, overdue.slice(0, 8).map(al), overdue.length > 8 ? <div className="small muted">외 {overdue.length - 8}건</div> : null, "밀린 일 없음", true)}
-        {" "}{col("오늘", todays.length, todays.map((i, k) => it(i, false, k)), null, "오늘 잡힌 일정 없음")}
-        {" "}{col("이번 주", week.length, week.slice(0, 8).map((i, k) => it(i, true, k)), week.length > 8 ? <div className="small muted">외 {week.length - 8}건</div> : null, "다음 7일 일정 없음")}
-      </div>
-    </div>
-  );
-}
-
-// 프로젝트 한 곳의 현황: 상태 개요 · 메뉴별 기간(얼마나 지났나) (날짜 없는 항목은 아래에서)
-function ProjDash({ pid }) {
+// 챙길 것 (shadcn dashboard-01: Section Cards + 표): 숫자 카드 넷이 곧 탭 — 누른 카드(진한 테두리)의 목록이 아래 표에. 카드의 수 = 표의 줄 수
+//  지난 것(마감 지연·테스트 대기·이슈 기한 지남) | 날짜 없음(마감일 없는 업무·산출물, 일정 없는 WBS) | 오늘 | 이번 주(내일부터 7일)
+//  처음 탭 = 놓치고 있는 것부터: 지난 것 → 날짜 없음 → 오늘 → 이번 주 가운데 처음으로 항목이 있는 것. 표는 높이가 정해져 있고 안에서 스크롤
+function Watch({ pid }) {
   const { S } = useStore();
-  const T = E.wbsTree(pid), isGrp = (w) => (T.kids[w.code] || []).length || T.level(w) === 1;
-  const leafOf = (w) => (isGrp(w) ? (T.kids[w.code] || []).flatMap(leafOf) : [w]);
+  const t = E.today(), src = { task: S.tasks, doc: S.docs, risk: S.risks, recur: S.recurring, wbs: S.wbs };
+  const who = (kind, id) => (src[kind] || []).find((x) => x.id === id)?.owner || "";
+  const open = { task: E.editTask, doc: E.editDoc, risk: E.editRisk, recur: E.editRecur, wbs: E.editWBS };
+  const all = E.computeAlerts(pid), dueKeys = new Set(all.filter((a) => a.due).map((a) => a.ref.join()));
+  const late = all.filter((a) => a.due || !dueKeys.has(a.ref.join())).map((a) => {   // 같은 업무가 지연이면서 테스트 대기면 지연 한 줄만
+    const [k, id] = a.ref, x = (src[k] || []).find((v) => v.id === id);
+    return { key: a.kind + id, icon: k === "risk" ? "bug" : k === "task" && x ? E.taskKind(x) : k, title: a.title, pid: a.pid, owner: x?.owner || "",
+      badge: a.due ? `${E.shortD(a.due)} · ${a.days}일 지남` : `${a.kind} ${a.days}일`, red: 1, on: () => open[k]?.(id) };
+  });
+  const m = E.missingDates(pid);
+  const none = [...m.task.map((x) => ({ key: "t" + x.id, icon: E.taskKind(x), title: x.title, pid: x.projectId, owner: x.owner, badge: "마감일 없음", on: () => E.editTask(x.id) })),
+    ...m.doc.map((x) => ({ key: "d" + x.id, icon: "doc", title: x.name, pid: x.projectId, owner: x.owner, badge: "마감일 없음", on: () => E.editDoc(x.id) })),
+    ...m.wbs.map((x) => ({ key: "w" + x.id, icon: "wbs", title: `${x.wid ? x.wid + " " : ""}${x.title}`, pid: x.projectId, owner: x.owner, badge: "일정 없음", on: () => E.editWBS(x.id) }))];
+  const cal = (a, b) => E.calUniq(E.calItems(a, b, pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done))
+    .map((i, n) => ({ key: i.kind + i.id + n, icon: i.icon || i.kind, title: i.title, pid: i.pid, owner: who(i.kind, i.id), badge: i.noDue ? `${E.shortD(i.date)} 시작` : E.shortD(i.date), on: () => open[i.kind]?.(i.id) }));
+  const tabs = [["late", "지난 것", late, "밀린 일 없음"], ["none", "날짜 없음", none, "날짜 없는 항목 없음"], ["today", "오늘", cal(t, t), "오늘 잡힌 일정 없음"], ["week", "이번 주", cal(E.addDays(t, 1), E.addDays(t, 7)), "다음 7일 일정 없음"]];
+  const [sel, setSel] = useState(null);
+  const cur = tabs.find((x) => x[0] === sel) || tabs.find((x) => x[2].length) || tabs[0];
   return (
     <>
-      <div className="card"><div className="card-h"><h3>상태 개요</h3></div><div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview3 pid={pid} /></Suspense></div></div>
-      <div className="card mt-[14px]">
-        <div className="card-h"><h3>메뉴별 기간</h3><div className="actions"><button className="btn sm" onClick={() => selTab("timeline")}>타임라인</button></div></div>
-        {" "}<div className="tbl-wrap"><table className="t"><thead><tr><th className="w-[1%]">ID</th><th>메뉴</th><th className="nowrap w-[1%]">기간</th><th className="w-[30%]">지남</th></tr></thead><tbody>
-          {T.roots.length ? T.roots.map((w) => {
-            const l = leafOf(w), r = T.roll.get(w.id) || {}, pc = r.progress || 0;
-            return (
-              <tr key={w.id}><td className="mono small nowrap">{w.wid || ""}</td><td><b>{w.title}</b> <span className="small muted">{l.length}</span></td>
-                <td className="small nowrap">{r.start && r.end ? `${E.shortD(r.start)} ~ ${E.shortD(r.end)}` : <span className="muted">-</span>}</td>
-                <td><div className="flex items-center gap-2"><span className="ov-bar"><i style={{ width: `${pc}%` }}></i></span><span className="small w-[36px] text-right">{pc}%</span></div></td></tr>
-            );
-          }) : <tr><td colSpan={4} className="empty">메뉴별 WBS가 아직 없어</td></tr>}
-        </tbody></table></div>
+      <div className="stats">
+        {tabs.map(([k, l, rows]) => <div key={k} className={`stat${cur[0] === k ? " on" : ""}${k === "late" && rows.length ? " danger" : ""}`} onClick={() => setSel(k)}><div className="stat-l">{l}</div><div className="stat-v">{rows.length}</div></div>)}
       </div>
+      <div className="dash-tbl"><table className="t"><thead><tr><th>항목</th>{pid ? null : <th>{E.spaceName()}</th>}<th>담당</th><th>기한</th></tr></thead><tbody>
+        {cur[2].length ? cur[2].map((r) => (
+          <tr key={r.key} onClick={r.on}><td className="dash-n"><span><TypeIcon kind={r.icon} />{r.title}</span></td>{pid ? null : <td><ProjTag id={r.pid} /></td>}
+            <td><Avatar name={r.owner} withName size={20} /></td><td><span className={`badge ${r.red ? "late" : "out"}`}>{r.badge}</span></td></tr>
+        )) : <tr className="none"><td colSpan={pid ? 3 : 4}>{cur[3]}</td></tr>}
+      </tbody></table></div>
     </>
   );
 }
 
+// 프로젝트 한 곳의 현황: 상태 개요 (WBS 기간·진척은 타임라인에서 봄 — 대시보드에 늘어놓지 않음)
+function ProjDash({ pid }) {
+  return (
+    <div className="card mt-[16px]"><div className="card-h"><h3>상태 개요</h3><div className="actions"><button className="btn sm" onClick={() => selTab("timeline")}>타임라인 (WBS)</button></div></div>
+      <div className="card-b"><Suspense fallback={<div className="sb-wrap" style={{ minHeight: 170 }}></div>}><StatusOverview3 pid={pid} /></Suspense></div></div>
+  );
+}
 
 // 상태 개요 도넛 (업무 상태 분포)
 const charts = import("./dashboard/StatusCharts.jsx");
@@ -179,70 +129,15 @@ function StatusOverview({ pid }) {
   );
 }
 
-// 오프라인판 upcomingList → itemList(…, true)
+// 다가오는 일정: 오늘·이번 주(7일)는 위 "오늘 할 일"에 있으니 그 다음 날부터
 function UpcomingList({ pid, n }) {
   const t = E.today();
-  const items = E.calUniq(E.calItems(t, E.addDays(t, n), pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).slice(0, 25);
+  const items = E.calUniq(E.calItems(E.addDays(t, 8), E.addDays(t, n), pid, { event: 1, task: 1, doc: 1, recur: 1, wbs: 0 }).filter((i) => !i.done)).slice(0, 25);
   if (!items.length) return <div className="empty">일정 없음</div>;
   return items.map((i, k) => (
     <div key={k} className="alert cursor-pointer" onClick={() => openCal(i)}><span className="ic" style={{ background: E.projColor(i.pid) }}></span><div className="body">
-      {" "}<div className="d"><b>{E.shortD(i.date)}</b> · {E.CAL_TAG[i.kind] || i.sub || "일정"} · {E.projName(i.pid)}{i.late ? <span className="late-tag">{E.calDays(i.date)}일 지남</span> : null}</div>
-      {" "}<div className="tt" style={i.done ? { textDecoration: "line-through", color: "var(--faint)" } : undefined}><TypeIcon kind={i.icon || i.kind} /><span className="tlabel">{i.title}</span></div></div>
-      {i.late ? <CalIssueBtn i={i} /> : null}</div>
+      <div className="d"><b>{E.shortD(i.date)}</b> · {E.CAL_TAG[i.kind] || i.sub || "일정"} · {E.projName(i.pid)}</div>
+      <div className="tt"><TypeIcon kind={i.icon || i.kind} /><span className="tlabel">{i.title}</span></div></div></div>
   ));
 }
-function CalIssueBtn({ i }) {
-  const { S } = useStore();
-  const r = S.risks.find((x) => x.srcRef === `${i.kind}:${i.id}`);
-  return r ? <button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); E.editRisk(r.id); }} title="이 항목으로 등록한 이슈">{r.code}</button>
-    : <button className="btn sm" onClick={(e) => { e.stopPropagation(); E.calToIssue(i.kind, i.id, i.date); }}>이슈로</button>;
-}
 
-// 날짜 없는 항목: 여기서 넣지 않고, 눌러서 그 메뉴로 가서 넣음
-function MissingCard({ pid }) {
-  const m = E.missingDates(pid), total = m.task.length + m.wbs.length + m.doc.length;
-  if (!total) return null;
-  const go = (x, tab) => { E.selProject(x.projectId); E.selTab(tab); };
-  const row = (kind, x, title, on) => (
-    <div key={x.id} className="mrow row-click cursor-pointer" onClick={on}><TypeIcon kind={kind} /><span className="nm" title={title}>{title}</span>
-      {pid ? null : <span className="small muted max-w-[160px] overflow-hidden text-ellipsis whitespace-nowrap"><ProjTag id={x.projectId} /></span>}</div>
-  );
-  const sec = (l, list, f, tab, tl) => list.length ? (
-    <>
-      <div className="sec-t flex items-center">{l} {list.length}<span className="flex-1"></span><button className="btn sm ghost" onClick={() => (pid ? selTab(tab) : go(list[0], tab))}>{tl} →</button></div>
-      {list.slice(0, 5).map(f)}
-      {list.length > 5 ? <div className="small muted pt-[2px] pb-[6px]">외 {list.length - 5}건</div> : null}
-    </>
-  ) : null;
-  return (
-    <div className="card" id="missingCard"><div className="card-h"><h3>날짜 없는 항목</h3><span className="sub">{total}건</span></div><div className="card-b">
-      {sec("마감일 없는 업무", m.task, (x) => row(E.taskKind(x), x, x.title, () => { go(x, "tasks"); E.editTask(x.id); }), "tasks", "업무")}
-      {sec("일정 없는 WBS", m.wbs, (x) => row("wbs", x, `${x.wid ? x.wid + " " : ""}${x.title}`, () => go(x, "wbs")), "wbs", "WBS")}
-      {sec("마감일 없는 산출물", m.doc, (x) => row("doc", x, `${x.phase} ${x.name}`, () => go(x, "docs")), "docs", "산출물")}
-    </div></div>
-  );
-}
-
-function AlertRow({ a }) {
-  const { S } = useStore();
-  const [type, id] = a.ref;
-  let acts = null;
-  if (type === "task") acts = <button className="btn sm" onClick={() => E.setTask(id, "status", "완료")}>완료(제출)</button>;
-  return (
-    <div className={`alert ${a.level}`}><span className="ic"></span><div className="body">
-      {" "}<div className="k">{a.kind}{S.ui.pid === "all" ? <>{" · "}<span className="muted">{E.projName(a.pid)}</span></> : null}</div>
-      {" "}<div className="tt" onClick={() => openRef(type, id, a.pid)}>{a.title}</div><div className="d">{a.desc}</div></div><div className="acts">{acts}</div></div>
-  );
-}
-
-const AUTO = /요구사항에서 옮김|데이터 협의에서 옮김|이 업무로 합침|\(상태 정리\)|\(사업 쪽 관리 항목\)/;
-function RecentActivity({ pid }) {
-  const { S } = useStore();
-  const items = [];
-  // text: 오프라인판이 자동 기록을 걸러내던 글 (같은 내용, 태그만 뺀 것)
-  S.docs.filter((d) => !pid || d.projectId === pid).forEach((d) => d.history.forEach((e) => items.push({ at: e.at, ts: e.ts || "", b: d.name, tail: e.text, cls: e.text.includes("승인") ? "resp" : "", click: () => E.editDoc(d.id) })));
-  S.tasks.filter((t) => !pid || t.projectId === pid).forEach((t) => (t.log || []).forEach((e) => items.push({ at: e.at, ts: e.ts || "", b: t.title, tail: e.type === "status" ? e.text : "— " + e.text.split("\n")[0].slice(0, 60), cls: e.type === "status" ? "mine" : "resp", click: () => E.editTask(t.id) })));
-  const real = items.filter((i) => !AUTO.test(`${i.b} ${i.tail}`)).sort((a, b) => (b.at + b.ts).localeCompare(a.at + a.ts));
-  if (!real.length) return <div className="empty">아직 활동이 없어</div>;
-  return <ul className="tl">{real.slice(0, 14).map((i, k) => <li key={k} className={i.cls}><div className="h">{E.shortD(i.at)}</div><div className="x cursor-pointer" onClick={i.click}><b>{i.b}</b> {i.tail}</div></li>)}</ul>;
-}

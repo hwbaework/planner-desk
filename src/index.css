@@ -565,13 +565,12 @@ input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
 /* 나란히 놓인 카드(.grid2)는 같은 줄에서 시작: 옆 카드에 위 여백(.card + .card)을 주지 않음 */
 .grid2 > .card + .card { margin-top: 0; }
 /* 건수("2건"): 회색 알약 배지 하나로 (카드 머리·오늘 할 일 칸 모두 같게, 빨강은 밀린 것에만). 카드 본문 첫 소제목은 위 여백 없이 */
-.card-h .sub, .td-h .sub { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--line); color: var(--text); font-size: 12px; font-weight: 600; line-height: 1; }
+.card-h .sub { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--line); color: var(--text); font-size: 12px; font-weight: 600; line-height: 1; }
 .card-b > .sec-t:first-child { margin-top: 0; }
 /* 표 머리 오른쪽 버튼 메뉴 안의 직접 만든 컬럼: 이름 칸(고치기) + 삭제, 맨 아래 "컬럼 추가" */
 .col-menu { min-width: 200px; }
 .col-menu .col-edit { display: flex; align-items: center; gap: 4px; padding: 2px 4px; }
 .col-menu .col-edit input[type=text] { flex: 1; min-width: 0; height: 32px; }
-.td-h .sub.danger { background: var(--dangerw); color: var(--danger); }
 /* 기록 칸 안의 줄들: 제목·입력칸은 자기 높이만, 말풍선 영역만 늘어남 (.fs-side > div 의 늘어나기·세로 flex 를 끔) */
 .log-side > .log-h { flex: none; flex-direction: row; }
 .log-side > .msg-in { flex: none; display: block; }
@@ -748,3 +747,19 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .ds-proj { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .ds-proj .pill { width: auto; max-width: 100%; margin: 0; }
 .ds-proj .pill .ds-p, .ds-proj .pill .badge { margin-left: 8px; }
+/* 대시보드 "챙길 것" (shadcn dashboard-01: Section Cards + 표, 카드가 곧 탭) */
+.stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.stat.on { border-color: var(--text); }
+.stat.danger .stat-l { color: var(--danger); }
+.dash-tbl { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); max-height: 400px; overflow: auto; }
+.dash-tbl table.t { width: 100%; border-collapse: collapse; }
+.dash-tbl table.t th { position: sticky; top: 0; z-index: 1; background: var(--sub); text-align: left; white-space: nowrap; }
+.dash-tbl table.t th, .dash-tbl table.t td { padding: 8px 12px; white-space: nowrap; vertical-align: middle; }
+.dash-tbl table.t tbody tr { cursor: pointer; }
+.dash-tbl td.dash-n { width: 100%; max-width: 0; font-weight: 500; }
+.dash-tbl td.dash-n span { display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; }
+.dash-tbl .badge.out { border: 1px solid var(--line2); color: var(--dim); }
+.dash-tbl .badge.late { background: var(--dangerw); color: var(--danger); }
+.dash-tbl tr.none td { height: 96px; text-align: center; color: var(--dim); cursor: default; }
+.dash-tbl tr.none:hover td { background: transparent; }
+@media (max-width: 900px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
