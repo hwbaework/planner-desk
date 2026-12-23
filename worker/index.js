@@ -320,6 +320,12 @@ export class Desk extends DurableObject {
       }
       this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('forms2', '1')");
     });
+    // 스크럼 "프로젝트 연결"은 없앤 기능: 연결해 둔 할 일(teamId)은 처음 한 번 팀 할 일로 되돌린다(번호는 화면이 새로 붙임). 팀이 없어졌으면 그 프로젝트 업무로 남음
+    if (![...this.sql.exec("SELECT 1 FROM meta WHERE key = 'link0'")].length) ctx.storage.transactionSync(() => {
+      const teams = new Set(this.sql.exec("SELECT id FROM items WHERE col = 'projects'").toArray().map((r) => r.id));
+      this.eachItem((x) => { if (x.teamId) { if (teams.has(x.teamId)) { x.projectId = x.teamId; delete x.code; } delete x.teamId; } return x; });
+      this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('link0', '1')");
+    });
     // 예전에 이름 글자로 저장한 사람은 처음 한 번 아이디로 옮긴다 (같은 이름이 여럿이거나 계정이 없는 이름은 글자 그대로)
     if (![...this.sql.exec("SELECT 1 FROM meta WHERE key = 'names1'")].length) ctx.storage.transactionSync(() => { this.linkNames(); this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('names1', '1')"); });
     // 아이디(name) = 로그인할 때 쓰는 값, 이름(disp) = 화면에 보이는 값. 이름이 비면 아이디를 그대로 보임
@@ -356,7 +362,7 @@ export class Desk extends DurableObject {
     if (acc.all) return true;
     if (!item) return false;
     if (col !== "projects" && !item.projectId) return true;   // 프로젝트 없는 항목은 모두에게
-    return acc.set.has(col === "projects" ? item.id : item.projectId) || (col === "tasks" && acc.set.has(item.teamId));   // teamId = 스크럼에서 적고 프로젝트를 고른 할 일: 팀에서도 보임
+    return acc.set.has(col === "projects" ? item.id : item.projectId);
   }
   itemOf(col, id) {
     const r = [...this.sql.exec("SELECT data FROM items WHERE col = ? AND id = ?", col, id)][0];
@@ -372,7 +378,7 @@ export class Desk extends DurableObject {
     const ops = (m.ops || []).filter((op) => op.t !== "meta");
     // "보기"만인 프로젝트·팀과 거기 속한 항목은 고칠 수 없다 (추가·수정·삭제·다른 곳에서 옮겨 넣기 모두)
     if (acc.ro?.size) {
-      const locked = (col, x) => !!x && (acc.ro.has(col === "projects" ? x.id : x.projectId) || (col === "tasks" && !acc.set.has(x.projectId) && acc.ro.has(x.teamId)));
+      const locked = (col, x) => !!x && acc.ro.has(col === "projects" ? x.id : x.projectId);
       for (const op of ops) if (locked(op.col, this.itemOf(op.col, op.id)) || (op.t === "put" && locked(op.col, op.data))) throw new Error("보기 권한만 있어 고칠 수 없습니다");
     }
     if (acc.all) return [];
@@ -383,8 +389,6 @@ export class Desk extends DurableObject {
       const old = this.itemOf(op.col, op.id);
       if (old && !this.sees(mine, op.col, old)) throw new Error("권한이 없는 프로젝트입니다");
       if (op.t === "put" && !this.sees(mine, op.col, op.data)) throw new Error("권한이 없는 프로젝트입니다");
-      // 새로 넣거나 옮기는 곳은 둘 다(프로젝트·팀) 권한이 있어야 한다 — 팀 권한만으로 못 보는 프로젝트에 넣지 못하게
-      if (op.t === "put" && op.col === "tasks") for (const k of ["projectId", "teamId"]) if (op.data[k] && op.data[k] !== old?.[k] && !mine.set.has(op.data[k])) throw new Error("권한이 없는 프로젝트입니다");
     }
     return made;
   }

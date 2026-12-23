@@ -15,8 +15,6 @@ export const opens = ["editProject"];
 export function deleteProject(id) {
   const { S } = E;
   const p = S.projects.find((x) => x.id === id); if (!p) return;
-  // 스크럼에서 이 프로젝트를 고른 할 일은 팀으로 되돌려 남기고, 팀을 지우면 프로젝트 쪽 업무는 남긴다
-  S.tasks.forEach((x) => { if (x.projectId === id && E.proj(x.teamId)) x.projectId = x.teamId; if (x.teamId === id || x.teamId === x.projectId) delete x.teamId; });
   ["tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs"].forEach((k) => (S[k] = S[k].filter((x) => x.projectId !== id)));
   S.projects = S.projects.filter((x) => x.id !== id);
   if (S.ui.pid === id) S.ui.pid = "all";

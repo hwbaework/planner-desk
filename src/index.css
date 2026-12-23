@@ -611,9 +611,6 @@ body.side-fold .side-space { display: none; }
 .ds-add { display: flex; gap: 8px; margin-top: 8px; }
 .ds-add select { flex: none; width: 128px; }
 .ds-add input { flex: 1; min-width: 0; }
-/* 할 일 줄의 프로젝트: 팀장에게만 보이는 작은 셀렉트 */
-select.ds-ps { flex: none; width: auto; max-width: 128px; height: 28px; padding: 0 24px 0 8px !important; border-color: transparent; background-position: right 4px center !important; box-shadow: none; color: var(--dim); font-size: 12px; text-overflow: ellipsis; }
-select.ds-ps:hover { border-color: var(--line2); }
 .ds-name .who-link { margin-left: 4px; vertical-align: middle; }
 .ds-blk { display: flex; align-items: center; gap: 4px; height: 20px; margin-top: 4px; padding: 0 4px; border-radius: 4px; background: var(--sub); font-size: 12px; line-height: 1; overflow: hidden; }
 .ds-blk > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -638,7 +635,7 @@ select.ds-ps:hover { border-color: var(--line2); }
 .ds-none { color: var(--faint); }
 .ds-row.late .ds-t { color: var(--danger); }
 .ds-add input[type=date] { flex: none; width: 128px; }
-.ds-add input[type=text] { flex: 1 0 160px; min-width: 0; }
+.ds-add input[type=text] { min-width: 96px; }
 .ds-add { flex-wrap: wrap; }
 .cal-bar .f-right .ptag { height: 28px; padding: 0 12px 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 12px; font-weight: 500; color: var(--text); margin-left: 8px; }   /* 담당 프로젝트 = 테두리 있는 배지(shadcn Badge outline) */
 /* 메뉴 접기·펴기: 왼쪽 메뉴 오른쪽 테두리에 걸친 동그란 화살표 (메뉴가 스크롤 영역이라 버튼은 본문 쪽에 두고 왼쪽으로 뺌) */
