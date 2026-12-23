@@ -118,7 +118,7 @@ function AiNew({ on, make }) {
     <Modal title="새 키 만들기" buttons={[{ l: "취소", fn: closeModal }, { l: "만들기", cls: "primary", fn: () => make(ro) }]}>
       <div className="ai-new" data-nosnap>
         {on ? <p className="ai-note">지금 쓰는 키는 바로 멈춥니다. 연결해 둔 AI에 새 키를 다시 등록해야 합니다.</p> : null}
-        {opt(false, "보기·쓰기", "업무 확인, 추가, 수정까지 합니다. 삭제는 화면에서 직접 합니다.")}
+        {opt(false, "보기·쓰기·수정", "업무 확인, 추가, 수정까지 합니다. 삭제는 화면에서 직접 합니다.")}
         {opt(true, "보기만", "확인만 하고 바꾸지 않습니다.")}
       </div>
     </Modal>
@@ -144,7 +144,7 @@ function AiLink({ who }) {
         <button type="button" className="btn sm primary" onClick={() => openModal(AiNew, { on: v.on, make })}>새 키 만들기</button>
       </div></div>
       <div className="ai-row">
-        {v.on ? <>{cell("권한", v.ro ? "보기만" : "보기·쓰기")}{cell("연결 키", `pdk_${v.head}…`)}{cell("만든 날", day(v.at))}{cell("마지막 사용", v.used ? day(v.used) : "아직 사용하지 않음")}</> : cell("연결 키", "아직 없음")}
+        {v.on ? <>{cell("권한", v.ro ? "보기만" : "보기·쓰기·수정")}{cell("연결 키", `pdk_${v.head}…`)}{cell("만든 날", day(v.at))}{cell("마지막 사용", v.used ? day(v.used) : "아직 사용하지 않음")}</> : cell("연결 키", "아직 없음")}
       </div>
     </div>
   );
