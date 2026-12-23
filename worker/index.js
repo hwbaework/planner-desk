@@ -1,6 +1,6 @@
 // Planner Desk 기획 데스크 — 데이터 서버 (Cloudflare Worker + Durable Object(SQLite) + WebSocket)
 //
-//  브라우저 ──WebSocket──▶ Worker ──▶ Durable Object "main" (하나)
+//  브라우저 ──WebSocket──▶ Worker ──▶ Durable Object (회사마다 하나: 첫 회사 "main", 나머지 "co:회사코드" — deskOf)
 //                                       ├ SQLite: items(종류, id, 내용, 순서), meta(설정·번호)
 //                                       └ 바뀐 항목만 받아서 저장 → 열어 둔 다른 창에도 바로 반영
 //
@@ -26,6 +26,7 @@ const META = ["v", "updatedAt", "settings", "seq"];
 const COOKIE = "pd_auth";
 const SESSION_DAYS = 30;
 const TRASH_DAYS = 30;        // 휴지통에 두는 날 수 (지나면 자동으로 비움)
+const OPS_NAME = "admin";     // 처음 운영자 아이디 (운영자 = 회사와 그 사람들만 관리하는 계정, 여러 명, 첫 회사 저장소의 members 표에 role 'ops')
 const ADMIN_NAME = "관리자";   // 예전 처음 관리자 아이디 기본값 (admin 표가 비었을 때 최고 관리자 아이디)
 const enc = new TextEncoder();
 
@@ -51,6 +52,9 @@ function sameText(a, b) {
 }
 const samePw = async (given, pw) => !!pw && sameText(await hmac("pw", given), await hmac("pw", pw));
 export const cleanName = (t) => String(t || "").replace(/[<>&"'\s]+/g, " ").trim().slice(0, 20);
+// 아이디: 영문·한글·숫자만 (특수문자·띄어쓰기 없음). 새로 만들거나 바꿀 때만 본다 — 예전 아이디는 그대로 로그인됨
+const ID_OK = /^[A-Za-z0-9가-힣]+$/;
+const checkId = (n) => { if (!n) throw new Error("아이디를 넣어 주세요"); if (!ID_OK.test(n)) throw new Error("아이디는 영문·한글·숫자만 쓸 수 있습니다"); };
 const signKey = (env) => env.SESSION_SECRET || env.ADMIN_PASSWORD;
 
 function readCookie(request, name) {
@@ -63,17 +67,39 @@ function readCookie(request, name) {
 }
 
 // 쿠키 → 서버에 남아 있는 세션 ({ sid, uid, admin }) 또는 null
-async function readSession(request, env, desk) {
-  const [exp, sid, sig] = readCookie(request, COOKIE).split(".");
-  if (!exp || !sid || !sig || Number(exp) < Date.now()) return null;
-  if (!sameText(sig, await hmac(signKey(env), `session:${exp}:${sid}`))) return null;
-  return desk.session(sid);
+// 회사: 회사마다 저장소(Durable Object)가 따로다 — 계정·프로젝트·팀·권한·휴지통이 통째로 따로. 회사 코드가 빈 것 = 처음부터 쓰던 첫 회사("main").
+//  회사 목록은 첫 회사 저장소에 있고(companies 표) 운영자만 만든다. 쿠키에 회사 코드가 들어가고 서명에도 같이 넣는다.
+//  회사 코드는 안에서만 쓴다(저장소 이름·쿠키): 로그인에서 묻지 않고 아이디로 회사를 찾는다(findLogin). 그래서 아이디는 모든 회사를 통틀어 하나다(idTaken).
+const CO_COOKIE = "pd_co";   // 이 브라우저가 들어와 있는 회사 (화면의 store.js 가 회사마다 데이터를 따로 두려고 봄, 비밀 아님)
+const cleanCo = (t) => { const c = String(t || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 20); return c === "main" ? "" : c; };
+const deskOf = (env, co) => env.DESK.get(env.DESK.idFromName(co ? "co:" + co : "main"));
+const signText = (exp, sid, co) => (co ? `session:${exp}:${sid}:${co}` : `session:${exp}:${sid}`);   // 첫 회사는 예전 서명 그대로(로그인이 안 풀림)
+async function readSession(request, env) {
+  const [exp, sid, sig, co = ""] = readCookie(request, COOKIE).split(".");
+  if (!exp || !sid || !sig || Number(exp) < Date.now() || co !== cleanCo(co)) return null;
+  if (!sameText(sig, await hmac(signKey(env), signText(exp, sid, co)))) return null;
+  const s = await deskOf(env, co).session(sid);
+  return s ? { ...s, co } : null;
+}
+
+// 아이디 + 비밀번호 → { co, ok: "ok" | "off" } 또는 null. 모든 회사에 물어보고 비밀번호가 맞는 회사로 들어간다.
+//  예전에 만든 같은 아이디가 여러 회사에 있으면 비밀번호로 갈리고, 그것까지 같으면 이 브라우저가 마지막에 쓴 회사(hint)가 먼저
+async function findLogin(env, id, given, hint) {
+  const codes = await deskOf(env, "").companyCodes();
+  const order = codes.includes(hint) ? [hint, ...codes.filter((c) => c !== hint)] : codes;
+  const got = await Promise.all(order.map((co) => deskOf(env, co).memberCheck(id, given, !co).catch(() => "")));
+  const at = (v) => (got.includes(v) ? { co: order[got.indexOf(v)], ok: v } : null);
+  if (at("ok") || at("off")) return at("ok") || at("off");
+  // 비상 로그인: 최고 관리자(또는 운영자) 아이디 + 비상 비밀번호 (비밀번호를 잊었을 때)
+  if (!(await samePw(given, env.ADMIN_PASSWORD))) return null;
+  const own = await Promise.all(order.map((co) => deskOf(env, co).isOwner(id).catch(() => false)));
+  return own.includes(true) ? { co: order[own.indexOf(true)], ok: "ok" } : null;
 }
 
 const esc = (t) => String(t || "").replace(/[<>&"]/g, "");
 
 function loginPage(wrong, id = "") {
-  const msg = { off: "관리자가 막은 아이디입니다", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "아이디나 비밀번호가 맞지 않습니다" : "");
+  const msg = { off: "관리자가 막은 아이디입니다", coff: "사용이 중지된 회사입니다", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "아이디나 비밀번호가 맞지 않습니다" : "");
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>기획 데스크</title>${ICON_LINKS}<style>
 /* 앱과 같은 shadcn/ui neutral: Card + Input(h-9) + Button(primary, h-9) */
@@ -88,6 +114,7 @@ input:focus{outline:none;border-color:#a1a1a1;box-shadow:0 0 0 3px rgba(161,161,
 button{margin-top:12px;width:100%;height:36px;border:0;border-radius:8px;background:#171717;color:#fafafa;font-size:14px;font-weight:500;font-family:inherit;cursor:pointer}
 button:hover{background:rgba(23,23,23,.9)}
 p{color:#e7000b;font-size:13px;margin:12px 0 0}
+@media(max-width:767px){input{font-size:16px}}
 </style></head><body><form method="post" action="/__login">
 <div class="brand"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/></svg></i><span><b>Planner Desk</b><small>기획 데스크</small></span></div>
 <input name="id" placeholder="아이디" maxlength="20" value="${esc(id)}" ${id ? "" : "autofocus"} autocomplete="username" aria-label="아이디" required>
@@ -100,12 +127,14 @@ p{color:#e7000b;font-size:13px;margin:12px 0 0}
 // 통과하면 { session }, 막히면 { res }
 async function gate(request, env) {
   const url = new URL(request.url);
-  const desk = env.DESK.get(env.DESK.idFromName("main"));
+  const main = deskOf(env, "");
+  const coHint = cleanCo(readCookie(request, CO_COOKIE));
   if (!env.ADMIN_PASSWORD) {
     // 내 PC에서 npm run dev 할 때만 비밀번호 없이 열림 (관리자로). 배포본은 관리자 비밀번호가 없으면 닫아 둔다.
     if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
       if (url.pathname === "/__logout") return { res: new Response(null, { status: 303, headers: { Location: "/" } }) };
-      return { session: { sid: "local", uid: ADMIN_NAME, admin: true, owner: true } };
+      // 내 PC에서 다른 회사 보기: pd_co 쿠키에 회사 코드를 넣으면 그 회사 저장소로 (있는 회사일 때만)
+      return { session: { sid: "local", uid: ADMIN_NAME, admin: true, owner: true, co: coHint && (await main.companyOk(coHint)) ? coHint : "" } };
     }
     return { res: new Response("관리자 비밀번호가 설정되지 않았습니다 (wrangler secret put ADMIN_PASSWORD)", { status: 503 }) };
   }
@@ -113,35 +142,32 @@ async function gate(request, env) {
     const form = await request.formData();
     const id = cleanName(form.get("id"));
     const given = String(form.get("pw") || "");
-    let ok = id ? await desk.memberCheck(id, given) : "";
-    // 비상 로그인: 최고 관리자 아이디 + 비상 비밀번호 (비밀번호를 잊었을 때)
-    if (!ok && id && (await desk.isOwner(id)) && (await samePw(given, env.ADMIN_PASSWORD))) ok = "ok";
-    if (!ok) {
+    const hit = id ? await findLogin(env, id, given, coHint) : null;
+    if (!hit) {
       await new Promise((r) => setTimeout(r, 1000));   // 마구 넣어 보기 늦추기
       return { res: loginPage(true, id) };
     }
-    if (ok === "off") return { res: loginPage("off", id) };
+    if (hit.ok === "off") return { res: loginPage("off", id) };
+    const co = hit.co, desk = deskOf(env, co);
+    if ((await main.offCodes()).includes(co) && (co || !(await main.isOps(id)))) return { res: loginPage("coff", id) };
     const exp = Date.now() + SESSION_DAYS * 86400000;
     const sid = crypto.randomUUID().replace(/-/g, "");
     await desk.sessionStart(sid, id, false, exp, request.headers.get("User-Agent") || "");
-    const value = `${exp}.${sid}.${await hmac(signKey(env), `session:${exp}:${sid}`)}`;
-    return { res: new Response(null, {
-      status: 303,
-      headers: {
-        Location: "/",
-        "Set-Cookie": `${COOKIE}=${value}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`,
-      },
-    }) };
+    const value = `${exp}.${sid}.${await hmac(signKey(env), signText(exp, sid, co))}${co ? "." + co : ""}`;
+    const headers = new Headers({ Location: "/" });
+    headers.append("Set-Cookie", `${COOKIE}=${value}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`);
+    headers.append("Set-Cookie", `${CO_COOKIE}=${co}; Path=/; Max-Age=${365 * 86400}; Secure; SameSite=Lax`);
+    return { res: new Response(null, { status: 303, headers }) };
   }
-  const session = await readSession(request, env, desk);
+  const session = await readSession(request, env);
   if (url.pathname === "/__logout") {
     // 로그아웃: 이 브라우저의 세션을 지우고 쿠키도 비움 → 첫 화면으로
-    if (session) await desk.sessionEnd(session.sid);
+    if (session) await deskOf(env, session.co).sessionEnd(session.sid);
     return { res: new Response(null, { status: 303, headers: { Location: "/", "Set-Cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` } }) };
   }
   if (session) return { session };
   if (url.pathname.startsWith("/api/")) return { res: new Response("Unauthorized", { status: 401 }) };
-  return { res: loginPage(readCookie(request, COOKIE).split(".").length === 3 ? "kicked" : false) };
+  return { res: loginPage(readCookie(request, COOKIE).split(".").length >= 3 ? "kicked" : false) };
 }
 
 const ICON_PATHS = new Set(["/favicon.svg", "/favicon.ico", "/apple-touch-icon.png"]);
@@ -157,11 +183,16 @@ export default {
       const owner = (env.OWNER_EMAIL || "").toLowerCase();
       const email = (request.headers.get("Cf-Access-Authenticated-User-Email") || "").toLowerCase();
       if (owner && email !== owner) return new Response("Forbidden", { status: 403 });
+      // 창이 열릴 때의 회사와 지금 로그인한 회사가 다르면(다른 창에서 다른 회사로 로그인) 거절 → 그 창은 새로 고쳐진다.
+      //  안 그러면 예전 창이 못 보낸 변경을 다른 회사에 보내거나 다른 회사 데이터를 예전 회사 것으로 남긴다
+      const pageCo = request.headers.get("X-PD-Co") ?? url.searchParams.get("co");
+      if (pageCo !== null && cleanCo(pageCo) !== (session.co || "")) return new Response(JSON.stringify({ error: "다른 회사로 로그인되어 있습니다" }), { status: 409, headers: {
+        "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "X-PD-Co-Mismatch": "1",
+        "Set-Cookie": `${CO_COOKIE}=${session.co || ""}; Path=/; Max-Age=${365 * 86400}; Secure; SameSite=Lax` } });
       // 누가 보낸 요청인지 Durable Object에 넘김 (브라우저가 보낸 같은 이름 헤더는 덮어씀)
       const req = new Request(request);
       req.headers.set("X-PD-Session", encodeURIComponent(JSON.stringify(session)));
-      const stub = env.DESK.get(env.DESK.idFromName("main"));
-      return stub.fetch(req);
+      return deskOf(env, session.co).fetch(req);
     }
     return env.ASSETS.fetch(request);
   },
@@ -192,7 +223,7 @@ export class Desk extends DurableObject {
       DROP TABLE IF EXISTS blocked;
       CREATE TABLE IF NOT EXISTS admin (k INTEGER PRIMARY KEY CHECK (k = 1), name TEXT, salt TEXT, hash TEXT);
     `);
-    for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT", "disp TEXT", "feats TEXT", "ro TEXT", "grp TEXT", "own TEXT", "dept TEXT", "title TEXT"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
+    for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT", "disp TEXT", "feats TEXT", "ro TEXT", "grp TEXT", "own TEXT", "dept TEXT", "title TEXT", "seen INTEGER"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
     try { this.sql.exec("ALTER TABLE admin ADD COLUMN disp TEXT"); } catch {}
     // 최고 관리자가 아무도 없으면(처음 한 번) 예전 처음 관리자(admin 표, 없으면 기본 아이디)를 members 표의 최고 관리자로 옮긴다.
     //  비밀번호가 없으면 비상 비밀번호로 들어와서 인원 관리에서 새 비밀번호를 정한다. admin 표는 지우지 않음
@@ -204,11 +235,14 @@ export class Desk extends DurableObject {
     // 권한 묶음(groups): 관리자가 권한(기능 권한 · 프로젝트/팀 · 보기만인 것)을 정해 두고 거기에 사람을 넣는다(members.grp, 한 사람 = 묶음 하나).
     //  회원의 권한 = 묶음 권한 + 자기가 만든 프로젝트·팀(members.own). 계산한 값은 예전처럼 members.projects·ro·feats 에 적어 둔다(syncMember) — access() 는 그대로.
     //  처음 한 번: 사람마다 따로 주던 권한을 같은 권한끼리 묶음("권한 1" …)으로 옮긴다(권한 값은 안 바뀜).
+    // 회사 목록(첫 회사 저장소에만 쓰임) + 이 회사 이름(code '@self')
+    this.sql.exec("CREATE TABLE IF NOT EXISTS companies (code TEXT PRIMARY KEY, name TEXT, created INTEGER)");
+    try { this.sql.exec("ALTER TABLE companies ADD COLUMN off INTEGER"); } catch {}   // 1 = 사용 중지
     this.sql.exec("CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT, projects TEXT, ro TEXT, feats TEXT, created INTEGER)");
     if (![...this.sql.exec("SELECT 1 FROM meta WHERE key = 'groups1'")].length) {
       const allIds = this.sql.exec("SELECT id FROM items WHERE col = 'projects'").toArray().map((r) => r.id), by = {};
       for (const m of this.sql.exec("SELECT name, role, projects, ro FROM members WHERE grp IS NULL ORDER BY created").toArray()) {
-        if (m.role === "owner" || m.role === "admin") continue;
+        if (m.role === "ops" || m.role === "owner" || m.role === "admin") continue;
         const pj = m.projects ? roOf(m.projects) : allIds, ro = roOf(m.ro).filter((x) => pj.includes(x));
         if (!pj.length) continue;   // 아무 권한도 없던 사람은 묶음 없이 둠
         const sig = JSON.stringify([[...pj].sort(), [...ro].sort()]);
@@ -223,7 +257,7 @@ export class Desk extends DurableObject {
     // 기본 권한(id "default"): 늘 있고 못 지운다. 새로 온 사람·묶음에서 빠진 사람·묶음이 지워진 사람은 여기로 온다("권한 없음"인 사람은 없다).
     //  내용(기능 권한·프로젝트·팀)은 관리자가 정한다(처음엔 비어 있음).
     if (![...this.sql.exec("SELECT 1 FROM groups WHERE id = 'default'")].length) this.sql.exec("INSERT INTO groups (id, name, projects, ro, feats, created) VALUES ('default', '기본', '[]', '[]', '[]', 0)");
-    this.sql.exec("UPDATE members SET grp = 'default' WHERE grp IS NULL AND (role IS NULL OR role NOT IN ('owner', 'admin'))");
+    this.sql.exec("UPDATE members SET grp = 'default' WHERE grp IS NULL AND (role IS NULL OR role NOT IN ('ops', 'owner', 'admin'))");
     // 아이디(name) = 로그인할 때 쓰는 값, 이름(disp) = 화면에 보이는 값. 이름이 비면 아이디를 그대로 보임
     // 연결 유지용 ping은 객체를 깨우지 않고 자동 응답
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -239,7 +273,7 @@ export class Desk extends DurableObject {
   access(me) {
     if (!me || me.admin) return { key: "*", admin: true, owner: !me || !!me.owner, all: true, edit: true, uid: me?.uid };
     const m = [...this.sql.exec("SELECT role, projects, active, ro FROM members WHERE name = ?", me.uid)][0];
-    if (!m || !m.active) return { key: "x", all: false, edit: false, set: new Set() };
+    if (!m || !m.active || m.role === "ops") return { key: "x", all: false, edit: false, set: new Set() };
     const list = m.projects ? JSON.parse(m.projects) : null;
     // ro = 보기 권한 가운데 "보기"만인 프로젝트·팀 (보이기는 하고 고치기는 서버가 막음). 나머지는 "고침"(추가·수정·삭제)
     return { key: m.role + ":" + (m.projects || "*") + ":" + (m.ro || ""), uid: me.uid, all: !list, edit: m.role !== "view", set: new Set(list || []), ro: new Set(roOf(m.ro)) };
@@ -338,11 +372,140 @@ export class Desk extends DurableObject {
     if (!d) throw new Error("이름을 넣어 주세요");
     this.sql.exec("UPDATE members SET disp = ? WHERE name = ?", d, uid);
   }
-  isOwner(uid) { return !![...this.sql.exec("SELECT 1 FROM members WHERE name = ? AND role = 'owner' AND active = 1", uid)].length; }
+  // ── 회사 ──
+  companyOk(code) { return String(code || "")[0] !== "@" && !![...this.sql.exec("SELECT 1 FROM companies WHERE code = ?", String(code || ""))].length; }
+  companyCodes() { return ["", ...this.sql.exec("SELECT code FROM companies WHERE code NOT LIKE '@%' ORDER BY created").toArray().map((r) => r.code)]; }
+  // 사용 중지한 회사들. 첫 회사("")의 표시는 '@self' 줄에 있다
+  offCodes() { return this.sql.exec("SELECT code FROM companies WHERE off = 1").toArray().map((r) => (r.code === "@self" ? "" : r.code)); }
+  isOps(uid) { return !![...this.sql.exec("SELECT 1 FROM members WHERE name = ? AND role = 'ops'", uid)].length; }
+  // 이 회사 사람 모두 내보내기. 운영자의 로그인은 그대로 둔다(첫 회사 저장소에 같이 있음, 웹소켓은 안 씀)
+  kickAll() {
+    this.sql.exec("DELETE FROM sessions WHERE uid NOT IN (SELECT name FROM members WHERE role = 'ops')");
+    for (const ws of this.ctx.getWebSockets()) try { ws.send(JSON.stringify({ type: "kicked" })); ws.close(4001, "kicked"); } catch {}
+  }
+  hasId(id) { return !![...this.sql.exec("SELECT 1 FROM members WHERE name = ?", id)].length; }
+  // 다른 회사에서 이미 쓰는 아이디인가 (첫 회사 저장소에서 부름, except = 물어본 회사는 스스로 봄). 운영자 아이디는 어느 회사에서도 못 쓴다
+  async idTaken(id, except) {
+    if (id === OPS_NAME) return true;
+    const got = await Promise.all(this.companyCodes().filter((c) => c !== except).map((c) => (c ? deskOf(this.env, c).hasId(id) : this.hasId(id))));
+    return got.includes(true);
+  }
+  coName() { return [...this.sql.exec("SELECT name FROM companies WHERE code = '@self'")][0]?.name || ""; }
+  setCoName(name) { this.sql.exec("INSERT INTO companies (code, name, created) VALUES ('@self', ?, ?) ON CONFLICT(code) DO UPDATE SET name = excluded.name", cleanName(name), Date.now()); }
+  // 새 회사 저장소: 이름을 적고 첫 최고 관리자를 만든다(저장소가 처음 열릴 때 생긴 기본 최고 관리자는 지움)
+  async seedCompany(name, id, pw, disp) {
+    // 아직 등록 안 된 회사에서만 불린다(아무도 로그인한 적 없음): 그 아이디를 최고 관리자로 만들고(있으면 비밀번호·이름을 덮어씀) 나머지 계정은 지운다
+    //  — 저장소가 처음 열릴 때 생긴 비밀번호 없는 기본 최고 관리자, 만들다 실패한 예전 시도의 계정이 남지 않게
+    this.setCoName(name);
+    const salt = newSalt(), hash = await pwHash(pw, salt);
+    this.sql.exec("DELETE FROM members WHERE name = ?", id);
+    this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, 'owner', NULL, ?)", id, salt, hash, Date.now(), cleanName(disp) || null);
+    this.sql.exec("DELETE FROM members WHERE name != ?", id);
+    this.sql.exec("DELETE FROM sessions");
+  }
+  // 운영자 화면에 보일 이 회사: 사람들(접속 상태까지, 권한은 최고 관리자인지 아닌지만 — 관리자·권한 묶음은 그 회사 안의 일) · 저장소 용량(바이트)만. 프로젝트·팀·업무는 안 보냄
+  brief() {
+    const people = this.users({ owner: true }).users.map(({ id, name, role, active, dept, title, windows, seen }) => ({ id, name, role: role === "owner" ? "owner" : "edit", active, dept, title, windows, seen }));
+    return { people, size: this.sql.databaseSize };
+  }
+  async companies() {
+    const none = { people: [] };
+    const rows = this.sql.exec("SELECT code, name, created, off FROM companies WHERE code NOT LIKE '@%' ORDER BY created").toArray();
+    return [{ code: "", name: this.coName(), off: this.offCodes().includes(""), ...this.brief() },
+      ...(await Promise.all(rows.map(async (c) => ({ code: c.code, name: c.name || "", created: c.created, off: !!c.off, ...(await deskOf(this.env, c.code).brief().catch(() => none)) }))))];
+  }
+  async companyEdit({ act, code, name, id, pw, disp, body }) {
+    // 그 회사 사람 넣기·고치기·추방·삭제 (운영자의 인원 관리): 그 회사 최고 관리자가 하는 것과 같은 규칙(memberEdit)
+    if (act === "member") {
+      code = cleanCo(code);
+      if (code && !this.companyOk(code)) throw new Error("없는 회사입니다");
+      await (code ? deskOf(this.env, code) : this).memberEdit(body || {}, { owner: true, co: code });
+      return;
+    }
+    // 회사 사용 중지·다시 사용: 중지하면 그 회사 사람은 로그인할 수 없고 열린 창도 끊긴다(데이터는 그대로). 첫 회사도 똑같다(운영자는 계속 들어온다)
+    if (act === "off" || act === "on") {
+      code = cleanCo(code);
+      if (code && !this.companyOk(code)) throw new Error("없는 회사입니다");
+      if (!code) this.setCoName(this.coName());   // '@self' 줄이 없으면 만든다
+      this.sql.exec("UPDATE companies SET off = ? WHERE code = ?", act === "off" ? 1 : 0, code || "@self");
+      if (act === "off") await (code ? deskOf(this.env, code) : this).kickAll();
+      return;
+    }
+    name = cleanName(name);
+    if (!name) throw new Error("회사 이름을 넣어 주세요");
+    if (act === "name") {
+      const first = !String(code || "").trim();
+      code = cleanCo(code);
+      if (first) { this.setCoName(name); return; }
+      if (!this.companyOk(code)) throw new Error("없는 회사입니다");
+      this.sql.exec("UPDATE companies SET name = ? WHERE code = ?", name, code);
+      await this.env.DESK.get(this.env.DESK.idFromName("co:" + code)).setCoName(name);
+      return;
+    }
+    if (act !== "add") throw new Error("알 수 없는 요청입니다");
+    code = "c" + Date.now().toString(36) + crypto.randomUUID().slice(0, 4);   // 회사 코드는 안에서만 쓰는 값이라 저절로 정한다
+    id = cleanName(id);
+    checkId(id);
+    if (String(pw || "").length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요");
+    if (await this.idTaken(id)) throw new Error("이미 있는 아이디입니다");
+    // 목록에 먼저 넣고 저장소를 채운다. 채우다 실패하면 넣은 줄을 뺀다
+    this.sql.exec("INSERT INTO companies (code, name, created) VALUES (?, ?, ?)", code, name, Date.now());
+    try { await this.env.DESK.get(this.env.DESK.idFromName("co:" + code)).seedCompany(name, id, String(pw), disp || id); }
+    catch (e) { this.sql.exec("DELETE FROM companies WHERE code = ?", code); throw new Error("회사를 만들지 못했습니다. 다시 해 주세요"); }
+  }
+
+  // 비상 비밀번호로 들어올 수 있는 아이디: 최고 관리자 · 운영자
+  isOwner(uid) { return !![...this.sql.exec("SELECT 1 FROM members WHERE name = ? AND role IN ('owner', 'ops') AND active = 1", uid)].length; }
+  // 운영자(ops): 회사와 그 사람들만 관리하는 계정. 어느 회사 사람도 아니다 — 프로젝트·팀·휴지통이 없고 /api/me 와 /api/companies 만 쓴다(fetch 에서 막음).
+  //  인원 목록·권한·접속 목록에도 안 보인다. 계정은 첫 회사 저장소의 members 표에(role 'ops', 여러 명 — 운영자끼리 넣고 뺌 opsEdit).
+  //  처음 한 번(첫 회사로 누가 로그인할 때): 첫 운영자 계정(OPS_NAME)을 만든다 — 최고 관리자는 그대로 최고 관리자.
+  //  비밀번호 없이 만들어지므로 처음에는 비상 비밀번호로 들어와 설정에서 비밀번호를 정한다. 표시는 companies 표의 '@ops' 줄(백업 불러오기로 지워지지 않는 곳)
+  opsInit() {
+    if ([...this.sql.exec("SELECT 1 FROM companies WHERE code = '@ops'")].length) return;
+    if ([...this.sql.exec("SELECT 1 FROM members WHERE name = ?", OPS_NAME)].length) this.sql.exec("UPDATE members SET role = 'ops', active = 1, grp = NULL WHERE name = ?", OPS_NAME);
+    else this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, '', '', 1, ?, 'ops', NULL, '운영자')", OPS_NAME, Date.now());
+    this.sql.exec("INSERT INTO companies (code, name, created) VALUES ('@ops', '', ?)", Date.now());
+  }
+
+  opsList(uid) { return this.sql.exec("SELECT name, disp, active, seen FROM members WHERE role = 'ops' ORDER BY created").toArray().map((m) => ({ id: m.name, name: m.disp || m.name, active: !!m.active, fixed: m.name === OPS_NAME, seen: m.seen || 0, me: m.name === uid })); }
+  // 운영자 추가·고치기·추방·삭제 (운영자만). 나 자신은 여기로 못 고친다(이름·비밀번호는 /api/me 로) → 그래서 운영자는 늘 한 명 이상 남는다
+  async opsEdit({ act, name, newName, pw, disp }, uid) {
+    name = cleanName(name);
+    const checkPw = () => { if (String(pw || "").length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요"); };
+    if (act === "add") {
+      checkId(name); checkPw();
+      if (await this.idTaken(name)) throw new Error("이미 있는 아이디입니다");
+      const salt = newSalt(), hash = await pwHash(pw, salt);
+      this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, 'ops', NULL, ?)", name, salt, hash, Date.now(), cleanName(disp) || null);
+      return;
+    }
+    if (![...this.sql.exec("SELECT 1 FROM members WHERE name = ? AND role = 'ops'", name)].length) throw new Error("없는 아이디입니다");
+    if (name === uid) throw new Error("내 계정은 지우거나 막을 수 없습니다");
+    // 처음 운영자 계정은 누구도 지우거나 막거나 아이디를 바꿀 수 없다
+    if (name === OPS_NAME && (act === "del" || act === "off" || (act === "edit" && cleanName(newName ?? name) !== name))) throw new Error("처음 운영자 계정은 지우거나 바꿀 수 없습니다");
+    if (act === "edit") {
+      const nn = cleanName(newName ?? name);
+      if (pw) checkPw();
+      if (nn !== name) { checkId(nn); if (await this.idTaken(nn)) throw new Error("이미 있는 아이디입니다"); }
+      if (disp !== undefined) this.setDisp(name, disp);
+      if (pw) {
+        const salt = newSalt();
+        this.sql.exec("UPDATE members SET salt = ?, hash = ? WHERE name = ?", salt, await pwHash(pw, salt), name);
+        this.endSessionsOf(name, false);
+      }
+      if (nn !== name) { this.sql.exec("UPDATE members SET name = ? WHERE name = ?", nn, name); this.sql.exec("UPDATE sessions SET uid = ? WHERE uid = ?", nn, name); }
+      return;
+    }
+    if (act === "off") { this.sql.exec("UPDATE members SET active = 0 WHERE name = ?", name); this.endSessionsOf(name, true); return; }
+    if (act === "on") { this.sql.exec("UPDATE members SET active = 1 WHERE name = ?", name); return; }
+    if (act === "del") { this.sql.exec("DELETE FROM members WHERE name = ?", name); this.endSessionsOf(name, true); return; }
+    throw new Error("알 수 없는 요청입니다");
+  }
 
   // ── 인원 ──
   // 로그인 확인: "ok" | "off"(막힘) | ""(없거나 틀림)
-  async memberCheck(name, pw) {
+  async memberCheck(name, pw, main) {
+    if (main) this.opsInit();
     const m = [...this.sql.exec("SELECT salt, hash, active FROM members WHERE name = ?", name)][0];
     if (!m || !sameText(await pwHash(pw, m.salt), m.hash)) return "";
     return m.active ? "ok" : "off";
@@ -365,15 +528,18 @@ export class Desk extends DurableObject {
     const owner = me.sid === "local" || !!me.owner;
     const rank = (r) => (r === "owner" ? 3 : r === "admin" ? 2 : 1);
     const self = name === me.uid;
+    // 아이디는 모든 회사를 통틀어 하나 (로그인할 때 아이디로 회사를 찾으므로)
+    const checkFree = async (n) => { if (await (me.co ? deskOf(this.env, "") : this).idTaken(n, me.co || "")) throw new Error("이미 있는 아이디입니다"); };
     const checkName = (n) => { if (!n) throw new Error("아이디를 넣어 주세요"); };
     const checkPw = (p) => { if (String(p || "").length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요"); };
     const roleV = role === "owner" ? "owner" : role === "admin" ? "admin" : role === "view" ? "view" : "edit";
     const admin = rank(act === "edit" && role === undefined ? m?.role : roleV) >= 2;
     const grpV = admin ? null : grp && [...this.sql.exec("SELECT 1 FROM groups WHERE id = ?", String(grp))].length ? String(grp) : "default";   // 권한 묶음 (관리자 이상은 없음, 회원은 안 고르면 기본 권한)
     if (act === "add") {
-      checkName(name); checkPw(pw);
+      checkId(name); checkPw(pw);
       if (rank(roleV) >= 2 && !owner) throw new Error("관리자는 최고 관리자만 만들 수 있습니다");
       if (m) throw new Error("이미 있는 아이디입니다");
+      await checkFree(name);
       const salt = newSalt();
       this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", name, salt, await pwHash(pw, salt), Date.now(), roleV, "[]", cleanName(disp) || null);
       this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", grpV, name);
@@ -381,16 +547,18 @@ export class Desk extends DurableObject {
       this.syncMember(name);
       return;
     }
-    if (!m) throw new Error("없는 아이디입니다");
+    if (!m || m.role === "ops") throw new Error("없는 아이디입니다");   // 운영자 계정은 인원 관리에서 다루지 않는다
     if (!self && !owner && rank(m.role) >= 2) throw new Error("같은 역할 이상은 고칠 수 없습니다");
     const roleChange = act === "edit" && role !== undefined && roleV !== (m.role || "edit");
     if (roleChange && !owner) throw new Error("역할은 최고 관리자만 바꿉니다");
-    if (m.role === "owner" && (roleChange || act === "off" || act === "del")
+    const gone = roleChange || act === "off" || act === "del";
+    if (m.role === "owner" && gone
       && [...this.sql.exec("SELECT COUNT(*) AS n FROM members WHERE role = 'owner' AND active = 1")][0].n <= 1) throw new Error("최고 관리자는 한 명 이상 있어야 합니다");
     if (act === "edit") {
       const nn = cleanName(newName ?? name);
-      checkName(nn);
+      if (nn !== name) checkId(nn); else checkName(nn);
       if (nn !== name && [...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nn)].length) throw new Error("이미 있는 아이디입니다");
+      if (nn !== name) await checkFree(nn);
       if (roleChange) this.sql.exec("UPDATE members SET role = ? WHERE name = ?", roleV, name);
       if (grp !== undefined || roleChange) { this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", grp === undefined && !admin ? "default" : grpV, name); this.syncMember(name); }
       if (disp !== undefined) this.setDisp(name, disp);
@@ -420,15 +588,16 @@ export class Desk extends DurableObject {
     const t = Date.now();
     this.sql.exec("DELETE FROM sessions WHERE exp < ?", t);
     this.sql.exec("INSERT INTO sessions (sid, uid, admin, exp, created, seen, ua) VALUES (?, ?, ?, ?, ?, ?, ?)", sid, uid, admin ? 1 : 0, exp, t, t, ua.slice(0, 200));
+    this.sql.exec("UPDATE members SET seen = ? WHERE name = ?", t, uid);   // 마지막 접속 (로그아웃해도 남음)
   }
   session(sid) {
     const r = [...this.sql.exec("SELECT sid, uid, admin, exp, seen FROM sessions WHERE sid = ?", sid)][0];
     if (!r || r.exp < Date.now()) return null;
-    if (Date.now() - r.seen > 60000) this.sql.exec("UPDATE sessions SET seen = ? WHERE sid = ?", Date.now(), sid);
+    if (Date.now() - r.seen > 60000) { this.sql.exec("UPDATE sessions SET seen = ? WHERE sid = ?", Date.now(), sid); this.sql.exec("UPDATE members SET seen = ? WHERE name = ?", Date.now(), r.uid); }
     // 권한은 그때그때 역할로 (역할을 바꾸면 다음 요청부터 바로)
     const m = [...this.sql.exec("SELECT role, active FROM members WHERE name = ?", r.uid)][0];
     const role = m && m.active ? m.role : "";
-    return { sid: r.sid, uid: r.uid, admin: role === "admin" || role === "owner", owner: role === "owner" };
+    return { sid: r.sid, uid: r.uid, admin: role === "admin" || role === "owner", owner: role === "owner", ops: role === "ops" };
   }
   sessionEnd(sid) {
     this.sql.exec("DELETE FROM sessions WHERE sid = ?", sid);
@@ -454,9 +623,9 @@ export class Desk extends DurableObject {
     for (const ws of this.liveSockets(skip)) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
     const top = me.sid === "local" || !!me.owner;
     const by = {};
-    for (const m of this.sql.exec("SELECT name, active, role, projects, disp, ro, grp, dept, title FROM members ORDER BY created").toArray()) {
+    for (const m of this.sql.exec("SELECT name, active, role, projects, disp, ro, grp, dept, title, seen FROM members WHERE role IS NOT 'ops' ORDER BY created").toArray()) {
       const role = m.role === "owner" && !top ? "admin" : m.role || "edit";
-      by[m.name] = { id: m.name, name: m.disp || m.name, admin: role === "admin" || role === "owner", active: !!m.active, role, projects: m.projects ? JSON.parse(m.projects) : null, ro: roOf(m.ro), grp: m.grp || "", dept: m.dept || "", title: m.title || "", windows: 0, seen: 0, me: false };
+      by[m.name] = { id: m.name, name: m.disp || m.name, admin: role === "admin" || role === "owner", active: !!m.active, role, projects: m.projects ? JSON.parse(m.projects) : null, ro: roOf(m.ro), grp: m.grp || "", dept: m.dept || "", title: m.title || "", windows: 0, seen: m.seen || 0, me: false };
     }
     for (const r of this.sql.exec("SELECT sid, uid, seen FROM sessions WHERE exp > ?", Date.now()).toArray()) {
       const u = by[r.uid];
@@ -484,6 +653,9 @@ export class Desk extends DurableObject {
     if (me.sid === "local") me = { ...me, uid: this.adminName(), admin: true, owner: true };   // 내 PC: 최고 관리자
     const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
+    // 운영자는 회사 관리와 자기 계정(이름·비밀번호)만: 데이터·인원·휴지통 길은 모두 막는다
+    if (me.ops && url.pathname !== "/api/me" && url.pathname !== "/api/companies") return json({ error: "운영자는 회사 관리만 합니다" }, 403);
+
     // 나: 아이디·이름·관리자 여부. POST { name } 이면 내 이름만 바꿈 (아이디·로그인은 그대로)
     if (url.pathname === "/api/me") {
       const uid = me.uid || "";
@@ -492,7 +664,9 @@ export class Desk extends DurableObject {
         try {
           // 내 비밀번호 바꾸기(설정 화면): 지금 비밀번호가 맞아야 바뀐다. 내 다른 창(다른 브라우저)의 로그인은 끊고 이 창은 그대로
           if (b.newPw !== undefined) {
-            if (!uid || (await this.memberCheck(uid, String(b.pw || ""))) === "") throw new Error("지금 비밀번호가 맞지 않습니다");
+            // 비상 비밀번호로 들어온 최고 관리자·운영자는 지금 비밀번호 칸에 비상 비밀번호를 넣는다 (새로 생긴 운영자 계정은 비밀번호가 비어 있음)
+            const cur = String(b.pw || ""), okPw = uid && ((await this.memberCheck(uid, cur)) !== "" || (this.isOwner(uid) && (await samePw(cur, this.env.ADMIN_PASSWORD))));
+            if (!okPw) throw new Error("지금 비밀번호가 맞지 않습니다");
             const pw = String(b.newPw || "");
             if (pw.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요");
             const salt = newSalt();
@@ -505,7 +679,16 @@ export class Desk extends DurableObject {
         } catch (e) { return json({ error: e.message }, 400); }
       }
       const job = (uid && [...this.sql.exec("SELECT dept, title FROM members WHERE name = ?", uid)][0]) || {};
-      return json({ id: uid, name: uid ? this.dispOf(uid) : "", dept: job.dept || "", title: job.title || "", admin: !!me.admin, owner: !!me.owner, ro: me.admin ? [] : [...(this.access(me).ro || [])] });
+      return json({ id: uid, name: uid ? this.dispOf(uid) : "", dept: job.dept || "", title: job.title || "", co: me.co || "", coName: me.ops ? "" : this.coName(), ops: !me.co && !!me.ops, admin: !!me.admin, owner: !!me.owner, ro: me.admin ? [] : [...(this.access(me).ro || [])] });
+    }
+
+    // 회사 관리: 운영자만 (회사 목록 · 회사 추가 · 이름 바꾸기). 다른 회사에서는 없는 길
+    if (url.pathname === "/api/companies") {
+      if (me.co || !me.ops) return json({ error: "운영자만 할 수 있습니다" }, 403);
+      if (request.method === "POST") {
+        try { const b = await request.json().catch(() => ({})); if (b.act === "ops") await this.opsEdit(b.body || {}, me.uid); else await this.companyEdit(b); } catch (e) { return json({ error: e.message }, 400); }
+      }
+      return json({ items: await this.companies(), ops: this.opsList(me.uid) });
     }
 
     // 관리자만: 인원 목록 · 추가 · 수정 · 막기/풀기 · 삭제

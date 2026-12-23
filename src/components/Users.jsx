@@ -6,7 +6,7 @@ import { Avatar, Icon, PageHead } from "./ui.jsx";
 import { People } from "../modals/kit/form.jsx";
 
 // 계정: 상단바 내 이름·로그아웃, 왼쪽 맨 아래 관리자 메뉴(인원 관리·휴지통), 인원 관리 창
-const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "방금" : m < 60 ? m + "분 전" : m < 1440 ? Math.floor(m / 60) + "시간 전" : Math.floor(m / 1440) + "일 전"; };
+export const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "방금" : m < 60 ? m + "분 전" : m < 1440 ? Math.floor(m / 60) + "시간 전" : Math.floor(m / 1440) + "일 전"; };
 const getUsers = () => fetch("/api/users", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
 // 상단바 오른쪽: 내 이름 · 로그아웃 (관리자 메뉴는 왼쪽 맨 아래)
@@ -45,7 +45,7 @@ export function Online() {
 }
 // 내 이름 동그라미 = 메뉴 (shadcn Sidebar 사용자 메뉴·DropdownMenu 모양): 맨 위 내 이름·아이디, 설정, 다크 모드, 로그아웃.
 // 설정·테마·로그아웃 버튼을 상단바에 늘어놓지 않음
-export function Account() {
+export function Account({ mine }) {   // mine = 운영자: 설정 대신 내 계정(운영자 관리)을 엶
   const me = useMe();
   useStore();
   const [open, setOpen] = useState(false);
@@ -60,7 +60,7 @@ export function Account() {
         <div className="sel-pop proj-menu me-menu" role="menu">
           <div className="me-h"><Avatar name={me.name || me.id} size={32} /><b>{me.name || me.id}</b></div>
           <div className="sel-sep"></div>
-          <div className="sel-it" role="menuitem" onClick={go(() => E.openSettings())}><Icon n="settings" />설정</div>
+          <div className="sel-it" role="menuitem" onClick={go(mine || (() => E.openSettings()))}><Icon n={mine ? "shield" : "settings"} />{mine ? "내 계정" : "설정"}</div>
           <div className="sel-it" role="menuitem" onClick={go(() => E.toggleTheme())}><Icon n="contrast" />{dark ? "라이트 모드" : "다크 모드"}</div>
           <div className="sel-sep"></div>
           <div className="sel-it" role="menuitem" onClick={go(() => { clearLocal(); location.href = "/__logout"; })}><Icon n="logout" />로그아웃</div>
@@ -73,11 +73,12 @@ export function Account() {
 // 로그인한 나 ({ id: 아이디, name: 이름, admin }). 한 번만 물어봄. 화면에 쓰는 내 이름은 name (아이디는 로그인용)
 let meP = null;
 const ME_EV = "pd-me";
-const takeMe = (m) => { E.setAccount(m?.name || m?.id, !!m?.admin, !!m?.owner, m?.ro || []); return m; };
+const takeMe = (m) => { E.setAccount(m?.name || m?.id, !!m?.admin, !!m?.owner, m?.ro || [], !!m?.ops); return m; };
+export const fetchMe = () => (meP ||= fetch("/api/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((m) => m && takeMe(m)).catch(() => null).then((m) => { if (!m) meP = null; return m; }));
 export function useMe() {
   const [me, setMe] = useState(null);
   useEffect(() => {
-    const get = () => (meP ||= fetch("/api/me", { cache: "no-store" }).then((r) => r.json()).then(takeMe).catch(() => null)).then(setMe);
+    const get = () => fetchMe().then(setMe);
     get();
     window.addEventListener(ME_EV, get);
     return () => window.removeEventListener(ME_EV, get);
@@ -121,15 +122,18 @@ export async function changeMyPw(pw, newPw) {
 // 소속 · 직급 한 줄 (이름 아래 작은 글). 둘 다 비면 빈 글
 export const jobOf = (u) => [u?.dept, u?.title].filter(Boolean).join(" · ");
 
-export function SideMe() {
+// 내 이름 아래 작은 글: 회사 · 소속 · 직급 (있는 것만)
+export const myLine = (m) => [m?.coName, jobOf(m)].filter(Boolean).join(" · ");
+
+export function SideMe({ mine }) {
   const me = useMe();
   useStore();
   if (!me || !me.id) return null;
   return (
     <div className="side-me">
-      <button type="button" className="side-me-b" title="설정" onClick={() => E.openSettings()}>
+      <button type="button" className="side-me-b" title={mine ? "내 계정" : "설정"} onClick={mine || (() => E.openSettings())}>
         <Avatar name={me.name || me.id} size={32} />
-        <span className="side-me-t"><b>{me.name || me.id}</b>{jobOf(me) ? <span>{jobOf(me)}</span> : null}</span>
+        <span className="side-me-t"><b>{me.name || me.id}</b>{myLine(me) ? <span>{myLine(me)}</span> : null}</span>
       </button>
       <button type="button" className="ico-btn side-me-out" title="로그아웃" aria-label="로그아웃" onClick={() => { clearLocal(); location.href = "/__logout"; }}><Icon n="logout" /></button>
     </div>
@@ -160,7 +164,21 @@ export function AdminNav() {
   );
 }
 
-const RESET_PW = "a123456789";   // 처음 비밀번호 = 초기화하면 되는 값
+// 아이디 칸: 특수문자·띄어쓰기는 적히지 않는다 (영문·한글·숫자만, 서버 checkId 와 같은 규칙)
+export const cleanId = (t) => String(t || "").replace(/[^A-Za-z0-9ㄱ-ㅎㅏ-ㅣ가-힣]/g, "");
+
+// 처음 비밀번호·초기화 비밀번호는 저절로 만든다(헷갈리는 글자 0·1·i·l·o 는 뺌). 서버에는 해시만 있어 저장한 직후의 로그인 안내에서만 보인다
+export const newPw = () => { const s = "abcdefghjkmnpqrstuvwxyz23456789"; return [...crypto.getRandomValues(new Uint8Array(10))].map((n) => s[n % s.length]).join(""); };
+export const guideText = (co, id, pw) => ["[Planner Desk 로그인 안내]", co && "회사: " + co, "주소: " + location.origin, "아이디: " + id, "비밀번호: " + pw, "들어간 뒤 설정에서 비밀번호를 바꿔 주세요."].filter(Boolean).join("\n");
+// 그 사람에게 줄 로그인 안내 + 복사 (사람 추가·비밀번호 초기화·회사 추가 직후)
+export function Guide({ text }) {
+  return text ? (
+    <div className="um-sec">
+      <div className="um-h">로그인 안내</div>
+      <pre className="co-guide">{text}</pre>
+      <button type="button" className="btn" onClick={() => E.copyText(text)}><Icon n="copy" />복사</button>
+    </div>) : null;
+}
 
 // 역할: 최고 관리자(owner, 최고 관리자에게만 이렇게 보임) · 관리자(admin) · 회원(edit)
 const ROLE_NAME = { owner: "최고 관리자", admin: "관리자", edit: "회원", view: "회원" };
@@ -191,39 +209,41 @@ const uniq = (a) => [...new Set(a)];
 
 // 인원 관리 오른쪽 = 고른 사람 상세: 계정(아이디·이름·역할·비밀번호) · 권한(권한 묶음 하나를 고름 — 권한 내용은 "권한" 쪽에서 정함).
 // 버튼은 제목 줄 오른쪽(삭제·추방은 이름 옆, 저장 맨 오른쪽). 모양은 누구나 같고, 고칠 수 있는지는 역할 규칙(ro)으로만
-function MemberForm({ init, groups, onSave, top, extra, ro }) {   // ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
+export function MemberForm({ init, groups, onSave, top, extra, ro, pre, guide, plain, outer }) {   // outer = 운영자가 보는 회사 사람: 그 회사의 권한은 안 보이고 최고 관리자인지만, plain = 계정 칸만(운영자: 권한·소속·직급 없음), guide = 방금 만든 비밀번호 안내, pre = 맨 앞 칸(운영자의 인원 관리: 회사), ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
   const edit = !!init, self = !!init?.me;
-  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: "", role: init?.role === "view" ? "edit" : init?.role || "edit", grp: init?.grp || "default", dept: init?.dept || "", title: init?.title || "" }));
+  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: init ? "" : newPw(), role: init?.role === "view" ? "edit" : init?.role || "edit", grp: init?.grp || "default", dept: init?.dept || "", title: init?.title || "" }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const all = rankOf(v.role) >= 2;   // 관리자 이상은 기능·프로젝트 모두
   return (
     <div className="um-d" data-nosnap>
       <div className="um-dh">
         {edit ? <Avatar name={init.name || init.id} /> : null}
-        <b className="um-dt">{init?.role === "owner" ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}{edit ? init.name || init.id : "사람 추가"}</b>
+        <b className="um-dt">{rankOf(init?.role) >= 3 ? <span className="crown" title={ROLE_NAME[init.role]}><Icon n="crown" /></span> : null}{edit ? init.name || init.id : plain ? "운영자 추가" : "사람 추가"}</b>
         {extra}
         <span className="um-sp" />
         {ro ? null : <button type="button" className="btn primary" onClick={() => onSave(v)}>{edit ? "저장" : "추가"}</button>}
       </div>
+      <Guide text={guide} />
       <div inert={ro ? "" : undefined}>
       <div className="um-sec">
         <div className="um-grid">
-          <div><label>아이디</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", e.target.value)} autoComplete="off" /></div>
+          {pre}
+          <div><label>아이디</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", cleanId(e.target.value))} autoComplete="off" /></div>
           <div><label>이름</label><input type="text" maxLength={20} value={v.disp} placeholder={v.name} onChange={(e) => set("disp", e.target.value)} /></div>
-          {/* 비밀번호: 새 사람은 처음 비밀번호(RESET_PW)로 만들고, 남은 "초기화"를 누르고 저장하면 그 값으로. 나 자신은 새 비밀번호를 직접 적음 */}
+          {/* 비밀번호: 새 사람은 저절로 만든 값으로, 남은 "초기화"를 누르고 저장하면 새로 만든 값으로. 나 자신은 새 비밀번호를 직접 적음 */}
           {self ? <div><label>새 비밀번호</label><input type="text" value={v.pw} onChange={(e) => set("pw", e.target.value)} autoComplete="off" /></div>
           : <div><label>비밀번호</label>
-            {edit ? <button type="button" className="btn" aria-pressed={!!v.pw} onClick={() => set("pw", v.pw ? "" : RESET_PW)}>{v.pw ? `초기화: ${RESET_PW}` : "초기화"}</button>
-              : <input type="text" value={RESET_PW} readOnly />}</div>}
+            {edit ? <button type="button" className="btn" aria-pressed={!!v.pw} onClick={() => set("pw", v.pw ? "" : newPw())}>{v.pw ? `초기화: ${v.pw}` : "초기화"}</button>
+              : <input type="text" value={v.pw} readOnly />}</div>}
           {/* 권한 하나만 고른다: 최고 관리자 · 관리자(고정 권한, 최고 관리자만 줌) · 권한 묶음 · 없음. 역할 칸은 따로 없다(저장값은 role + grp 그대로) */}
-          <div><label>권한</label>
+          {plain ? null : <>{outer ? <div><label>권한</label><div className="seg">{[["edit", "일반"], ["owner", "최고 관리자"]].map(([k, l]) => <button type="button" key={k} aria-pressed={(v.role === "owner") === (k === "owner")} className={(v.role === "owner") === (k === "owner") ? "on" : ""} onClick={() => set("role", k)}>{l}</button>)}</div></div> : <div><label>권한</label>
             <select value={all ? "@" + v.role : v.grp} onChange={(e) => { const x = e.target.value; setV((o) => (x[0] === "@" ? { ...o, role: x.slice(1), grp: "default" } : { ...o, role: "edit", grp: x })); }}>
               {(top ? ["owner", "admin"] : all ? [v.role] : []).map((r) => <option key={r} value={"@" + r}>{ROLE_NAME[r]}</option>)}
               {top || !all ? <>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</> : null}
-            </select></div>
+            </select></div>}
           {/* 소속·직급: 직접 적는 글(본인도 설정에서 적음). 보여 주기만 — 권한과 상관없다 */}
           <div><label>소속</label><input type="text" maxLength={20} value={v.dept} onChange={(e) => set("dept", e.target.value)} /></div>
-          <div><label>직급</label><input type="text" maxLength={20} value={v.title} onChange={(e) => set("title", e.target.value)} /></div>
+          <div><label>직급</label><input type="text" maxLength={20} value={v.title} onChange={(e) => set("title", e.target.value)} /></div></>}
         </div>
       </div>
       </div>
@@ -286,6 +306,8 @@ export function UsersView() {
   const [sel, setSel] = useState(null);     // 고른 사람 아이디 | "new"
   const [over, setOver] = useState(null);   // 사람을 끌어다 놓으려는 권한 묶음
   const [gid, setGid] = useState(null);     // 고른 권한 묶음 | "new"
+  const me = useMe();
+  const [guide, setGuide] = useState(null);   // 방금 추가·초기화한 사람의 로그인 안내 { id, text }
   const [q, setQ] = useState("");
   const [ask, setAsk] = useState(null);     // 두 번 눌러야 하는 버튼 ("off:이름", "del:이름")
   const show = (x) => { if (x) setD(x); };
@@ -305,8 +327,8 @@ export function UsersView() {
   const save = async (v, old) => {
     const body = old
       ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, grp: v.grp, disp: v.disp || v.name, dept: v.dept, title: v.title }
-      : { act: "add", name: v.name, pw: RESET_PW, role: v.role, grp: v.grp, disp: v.disp || v.name, dept: v.dept, title: v.title };
-    if (await post(body)) { setSel(v.name); E.toast(old ? "저장됨" : `${v.disp || v.name} 추가됨`); }
+      : { act: "add", name: v.name, pw: v.pw, role: v.role, grp: v.grp, disp: v.disp || v.name, dept: v.dept, title: v.title };
+    if (await post(body)) { setGuide(v.pw && old !== meU?.id ? { id: v.name, text: guideText(me?.coName, v.name, v.pw) } : null); setSel(v.name); E.toast(old ? "저장됨" : `${v.disp || v.name} 추가됨`); }
   };
   const saveG = async (v, id) => {
     const had = (d?.groups || []).map((g) => g.id);
@@ -316,7 +338,7 @@ export function UsersView() {
     show(j); setGid(id || (j.groups || []).find((g) => !had.includes(g.id))?.id || null); E.toast(id ? "저장됨" : `${v.name} 추가됨`);
   };
   const users = d?.users || [], groups = d?.groups || [];
-  const meU = users.find((u) => u.me), top = meU?.role === "owner";   // 내가 최고 관리자인가 (최고 관리자에게만 owner 로 옴)
+  const meU = users.find((u) => u.me), top = rankOf(meU?.role) >= 3;   // 내가 최고 관리자인가 (그 사람에게만 그 역할로 옴)
   const cur = sel === "new" ? null : users.find((u) => u.id === sel) || users[0];
   const fixed = top ? ["owner", "admin"] : ["admin"];   // 고정 권한 줄 (최고 관리자 줄은 최고 관리자에게만)
   const fx = gid && gid[0] === "@" && fixed.includes(gid.slice(1)) ? gid.slice(1) : null;
@@ -356,7 +378,7 @@ export function UsersView() {
               <div key={u.id} className={"um-row" + (cur && sel !== "new" && cur.id === u.id ? " on" : "")} draggable={!u.me && mayEdit(u)} onDragStart={(e) => e.dataTransfer.setData("text/plain", u.id)}
                 onClick={() => { setSel(u.id); setGid(rankOf(u.role) >= 2 ? "@" + u.role : u.grp || gid); }}>
                 <Avatar name={u.name || u.id} />
-                <span className="um-nm"><b>{u.role === "owner" ? <span className="crown" title="최고 관리자"><Icon n="crown" /></span> : null}{u.name || u.id}</b><span className="muted small">{rankOf(u.role) >= 2 ? ROLE_NAME[u.role] : groups.find((g) => g.id === u.grp)?.name || "기본"}</span></span>
+                <span className="um-nm"><b>{rankOf(u.role) >= 3 ? <span className="crown" title={ROLE_NAME[u.role]}><Icon n="crown" /></span> : null}{u.name || u.id}</b><span className="muted small">{rankOf(u.role) >= 2 ? ROLE_NAME[u.role] : groups.find((g) => g.id === u.grp)?.name || "기본"}</span></span>
                 {st(u)}
               </div>
             ))}
@@ -365,7 +387,7 @@ export function UsersView() {
         <div className="um-r">
           {sel === "new" ? <MemberForm key="new" top={top} groups={groups} onSave={(v) => save(v)} />
           : cur ? (mayEdit(cur)
-            ? <MemberForm key={cur.id + ":" + cur.role + cur.grp} top={top} init={cur} groups={groups} onSave={(v) => save(v, cur.id)} extra={extra(cur)} />
+            ? <MemberForm key={cur.id + ":" + cur.role + cur.grp + (guide?.id === cur.id ? guide.text : "")} guide={guide?.id === cur.id ? guide.text : null} top={top} init={cur} groups={groups} onSave={(v) => save(v, cur.id)} extra={extra(cur)} />
             : <MemberForm key={cur.id + ":" + cur.grp} top={top} init={cur} groups={groups} ro />)
           : null}
         </div>
@@ -378,7 +400,7 @@ export function UsersView() {
             {fixed.map((r) => (
               <div key={r} className={"um-row" + (fx === r ? " on" : "") + (over === "@" + r ? " over" : "")} onClick={() => setGid("@" + r)}
                 onDragOver={top ? (e) => { e.preventDefault(); setOver("@" + r); } : undefined} onDragLeave={() => setOver(null)} onDrop={top ? (e) => dropOn(e, "@" + r, ROLE_NAME[r]) : undefined}>
-                <span className="um-nm"><b>{r === "owner" ? <span className="crown"><Icon n="crown" /></span> : null}{ROLE_NAME[r]}</b></span>
+                <span className="um-nm"><b>{rankOf(r) >= 3 ? <span className="crown"><Icon n="crown" /></span> : null}{ROLE_NAME[r]}</b></span>
                 <span className="um-st">{users.filter((u) => u.role === r).length}명</span>
               </div>))}
             {groups.map((g) => (

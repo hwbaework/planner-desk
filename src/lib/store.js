@@ -8,8 +8,18 @@ import { COLS, normalize, emptyState } from "./model.js";
 //  - 마지막으로 받은 상태는 브라우저에 보관해서 다음에 열 때 바로 보여줌
 //  - S.ui(보던 탭·프로젝트 등)는 서버에 보내지 않고 이 브라우저에만 둔다
 
-const CACHE_KEY = "planner-desk-web:cache";
-const PENDING_KEY = "planner-desk-web:pending";
+// 회사마다 따로: 이 브라우저에 남긴 데이터·아직 못 보낸 변경이 다른 회사로 들어가지 않게 (pd_co 쿠키 = 로그인한 회사 코드, 첫 회사는 빈 값 = 예전 키 그대로)
+const CO = ((document.cookie.match(/(?:^|;\s*)pd_co=([a-z0-9-]*)/) || [])[1] || "");
+const CO_SFX = CO ? ":" + CO : "";
+// 서버 요청마다 이 창의 회사를 같이 보낸다. 다른 창에서 다른 회사로 로그인했으면 서버가 거절(409)하고 이 창은 새로 고친다
+const rawFetch = window.fetch.bind(window);
+window.fetch = (u, o = {}) => {
+  if (typeof u !== "string" || !u.startsWith("/api/")) return rawFetch(u, o);
+  const headers = new Headers(o.headers || {}); headers.set("X-PD-Co", CO || "main");   // 첫 회사는 "main" (빈 머리는 중간에서 빠질 수 있음)
+  return rawFetch(u, { ...o, headers }).then((r) => { if (r.status === 409 && r.headers.get("X-PD-Co-Mismatch")) location.reload(); return r; });
+};
+const CACHE_KEY = "planner-desk-web:cache" + CO_SFX;
+const PENDING_KEY = "planner-desk-web:pending" + CO_SFX;
 const UI_KEY = "planner-desk-web:ui";
 const META = ["v", "updatedAt", "settings", "seq"];
 
@@ -159,7 +169,7 @@ export function connect() {
 function open() {
   if (ws && ws.readyState < 2) return;
   conn = retry ? "reconnecting" : "connecting"; emit();
-  const me = (ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`));
+  const me = (ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws?co=${CO || "main"}`));
   me.onopen = () => { retry = 0; };
   me.onmessage = (e) => { if (me !== ws) return; let m; try { m = JSON.parse(e.data); } catch { return; } handle(m); };
   me.onclose = (e) => {

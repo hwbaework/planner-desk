@@ -18,6 +18,8 @@ export default function TopBar() {
         <img src="/favicon.svg" alt="" />
         <div className="brand-t"><b>Planner Desk</b><span className="today" id="todayLabel">오늘 {today()} ({wd(today())})</span></div>
       </div>
+      {/* 좁은 화면(휴대폰)에서만 보임: 왼쪽 메뉴를 옆에서 여닫음 (shadcn Sidebar 의 모바일 = 옆 패널) */}
+      <button className="btn ghost icon side-open-btn" onClick={() => document.body.classList.toggle("side-open")} title="메뉴" aria-label="메뉴"><Icon n="menu" /></button>
       <Search />
       <div className="spacer"></div>
       {lost && <span className="save-ind dirty">연결 끊김{pending ? ` · ${pending}건 저장 대기` : ""}</span>}

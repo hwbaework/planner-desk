@@ -121,7 +121,7 @@ function DocRow({ d, hid }) {
       {on("owner") ? <OwnerCell d={d} /> : null}
       {on("plan") ? <td className="nowrap"><ChangeInput type="date" className="inline wdate" style={late ? { color: "var(--danger)", fontWeight: 600 } : undefined} value={d.plan || ""} onCommit={(v) => E.setDocDate(d.id, "plan", v)} /></td> : null}
       {on("sent") ? <td className="doc-ck">{d.status === "해당없음" ? null : <button className={"doc-ok" + (d.status === "완료" ? " on" : "")} title={d.status === "완료" ? "완료 취소" : "완료"}
-        onClick={(e) => { e.stopPropagation(); E.setDocStatus(d.id, d.status === "완료" ? "작성중" : "완료"); }}><Icon n="check" /></button>}</td> : null}   {/* 완료 동그라미: 누르면 완료 · 다시 누르면 완료 취소 (날짜는 적지 않음) */}
+        onClick={(e) => { e.stopPropagation(); E.setDocStatus(d.id, d.status === "완료" ? "작성중" : "완료"); }}><Icon n="check" /></button>}</td> : null}{/* 완료 동그라미: 누르면 완료 · 다시 누르면 완료 취소 (날짜는 적지 않음) */}
       {on("path") ? <td className="doc-path"><DocPath d={d} /></td> : null}
       <ReviseCell d={d} />
     </tr>
@@ -192,7 +192,7 @@ export default function Docs() {
               <ul>{ph.acts.map((a, i) => <li key={i}>{a}</li>)}</ul><div className="prog">완료 {st.ok}/{st.total}</div>
             </div>
             <div className="mx-body">
-              <div className="tbl-wrap"><table className="t doc-t">
+              <div className="tbl-wrap"><table className="t doc-t tcards">
                 <colgroup><col />{cols.map(([k, , w]) => <col key={k} style={{ width: w }} />)}<col style={{ width: 48 }} /></colgroup>
                 <thead onContextMenu={onMenu}><tr><th>산출물</th>{cols.map(([k, l]) => <th key={k} className={k === "sent" ? "doc-ck" : undefined}>{l}</th>)}<th></th></tr></thead>
                 <tbody>

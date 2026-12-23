@@ -235,7 +235,7 @@ function navGroups() { return SPACE_NAV[space()] || NAV_GROUPS; }
 function viewTab() {
   if (S.ui.tab === "settings") return "settings";   // 설정: 누구나, 공간과 상관없는 화면
   if (S.ui.tab === "users") return ADMIN ? "users" : (SPACE_NAV[space()] ? SPACE_NAV[space()][0][1][0] : "dash");   // 인원 관리(관리자만): 공간과 상관없는 화면
-  const t = S.ui.tab === "start" ? "dash" : S.ui.tab;   // 예전 처음 화면(start)은 없앴다
+  const t = S.ui.tab === "start" || S.ui.tab === "companies" ? "dash" : S.ui.tab;   // 예전 처음 화면(start)은 없앴다. 회사 관리(companies)는 운영자 화면(src/ops)에만
   const own = SPACE_NAV[space()], keys = (own || []).flatMap((g) => g[1]);
   if (own) return keys.includes(t) ? t : keys[0];
   return Object.values(SPACE_NAV).some((g) => g.some((x) => x[1].includes(t))) ? "dash" : t;
@@ -373,6 +373,7 @@ function pendingNotifications() {
   return computeAlerts(null).filter((a) => NOTIFY_KINDS.includes(a.kind) && !sent.includes(a.kind + ":" + a.ref[1]));
 }
 function checkNotify() {
+  if (OPS) return [];
   if (pref("desktopNotify") !== "on") return [];
   const list = pendingNotifications(); if (!list.length) return [];
   const t = today();
@@ -860,7 +861,8 @@ function moveDoc(id, beforeId, after) {
 // 내 이름 = 로그인한 계정 이름(설정에 따로 적지 않음). 예전 설정값은 계정을 모를 때만
 let ACCOUNT = "";
 let ADMIN = false, OWNER = false;
-function setAccount(n, admin, owner, ro) { ACCOUNT = n || ""; if (admin !== undefined) ADMIN = !!admin; if (owner !== undefined) OWNER = !!owner; if (ro !== undefined) RO = new Set(ro || []); }
+let OPS = false;   // 운영자(회사 관리만, src/ops/Ops.jsx): 업무 단축키·알림이 돌지 않는다
+function setAccount(n, admin, owner, ro, ops) { OPS = !!ops; ACCOUNT = n || ""; if (admin !== undefined) ADMIN = !!admin; if (owner !== undefined) OWNER = !!owner; if (ro !== undefined) RO = new Set(ro || []); }
 // 보기 권한은 두 단계: 보기(보이기만) · 고침(추가·수정·삭제). "보기"만인 프로젝트·팀은 창이 잠긴 채 열리고(Modal 의 pid) 새로 추가하지 못한다. 서버도 막음
 let RO = new Set();
 const canEdit = (pid) => ADMIN || !RO.has(pid);
@@ -1165,6 +1167,7 @@ function closeModal() { window.__closeReactModal?.(); const b = window._modalBac
 
 // 단축키: Ctrl+S(서버 자동 저장 알림), Ctrl+K(검색), C(추가 창), Ctrl+Z(되돌리기)
 document.addEventListener("keydown", (e) => {
+  if (OPS) return;
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && (e.code === "KeyS" || k === "s")) { e.preventDefault(); saveFile(); }
   if (mod && (e.code === "KeyK" || k === "k")) { e.preventDefault(); $("gq")?.focus(); }

@@ -226,7 +226,7 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [], proj = null 
   const [boxW, setBoxW] = useState(1100);
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setBoxW(Math.round(e.contentRect.width)));
-    ro.observe(box.current);
+    ro.observe(box.current.querySelector(".wx-willow-theme") || box.current);   // 좁은 화면에서는 간트가 칸보다 넓고(옆 스크롤) 그 폭이 기준
     return () => ro.disconnect();
   }, []);
   const colSig = cols.map((c) => c.id + ":" + c.name).join("|");
@@ -235,8 +235,9 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [], proj = null 
   const [menu, setMenu] = useState(null);
   const toggleCol = (k) => { const h = new Set(hid); if (h.has(k)) h.delete(k); else h.add(k); E.S.ui.tlHide = [...h]; E.persistUI(); setHideV((v) => v + 1); };
   const onMenu = (e) => { if (!e.target.closest?.(".wx-table-box .wx-header")) return; e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); };
-  const columns = useMemo(() => columnsOf(cols, hid), [colSig, hid]);
-  const GRID_W = Math.min(gridW(cols, hid), Math.round(boxW * 0.62));
+  const narrow = matchMedia("(max-width: 600px)").matches;   // 모바일: 왼쪽 표는 항목 칸만 (표가 화면을 다 차지해 막대가 안 보였음)
+  const columns = useMemo(() => columnsOf(cols, hid).filter((c) => !narrow || c.id === "text"), [colSig, hid, narrow]);
+  const GRID_W = narrow ? 160 : Math.min(gridW(cols, hid), Math.round(boxW * 0.62));
   ROWS = useMemo(() => Object.fromEntries(rows.map((r, i) => [String(i + 1), r])), [rows]);
   const tasks = useMemo(() => rows.map((r, i) => toTask(r, i, today, cols)), [rows, today, colSig]);
   const { scales, cellWidth } = scalesOf(zoom, r0, r1, boxW - GRID_W);

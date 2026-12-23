@@ -406,23 +406,10 @@
 
   @media (max-width: 900px) {
     .shell { grid-template-columns: 1fr; }
-    .side { border-right: none; border-bottom: 1px solid var(--line); position: static; height: auto; overflow: visible; }
     .top { position: static; padding: 8px 12px; gap: 8px; }
     .top .save-ind, .brand small { display: none; }
-    .side { padding: 12px 12px 12px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-    .side > h3 { display: none; }
-    .proj { border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; }
-    .proj.active { box-shadow: none; border-color: var(--accent); border-radius: 6px; }
-    .side .add { width: auto; margin: 0; }
-    .side .archived { display: none; }
     .cal .day { min-height: 72px; padding: 4px; }
     .pill { font-size: 11px; padding: 1px 4px; }
-    .side-nav { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; width: 100%; }
-
-    .side-nav h3, .nav-sep { display: none; }
-    .navi { border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; }
-    .navi.active { box-shadow: none; border-color: var(--accent); }
-
     .grid2, .notes-wrap { grid-template-columns: 1fr; }
 
     .mx { grid-template-columns: 1fr; }
@@ -431,20 +418,14 @@
   }
   @media (max-width: 600px) {
     .mrow { flex-wrap: wrap; }
-    .mrow .nm { flex: 1 1 100%; white-space: normal; }
-    .mrow input[type=date] { flex: 1 1 140px; width: auto; }
+    .mrow .nm { flex: 1 1 40%; white-space: normal; }
     .shell { grid-template-columns: minmax(0, 1fr); }
-    .side, main { min-width: 0; }
-    .side-nav { flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
-    .side-nav > * { flex: none; }
+    main { min-width: 0; }
 
     .cal .day { min-height: 48px; }
     .cal .day .pill, .cal .day .more { display: none; }
     .cal .day .dn { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 700; color: var(--accent); background: var(--accentw); border-radius: 5px; padding: 0 8px; }
     .cal-agenda { display: block; margin-top: 16px; }
-    .proj-list { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; width: 100%; min-width: 0; padding-bottom: 4px; }
-    .proj-list > * { flex: none; }
-    .proj-list .proj .nm { max-width: 44vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .tcards td.tc-title + td select.inline { padding: 4px 4px; height: 28px; }
     /* 업무 표 → 카드: 제목 한 줄, 아래에 상태·마감·담당 */

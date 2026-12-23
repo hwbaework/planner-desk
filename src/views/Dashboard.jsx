@@ -78,10 +78,10 @@ function Watch({ pid }) {
       <div className="stats">
         {G.map(([k, l]) => { const n = list.filter((r) => r.g === k).length; return <div key={k} className={`stat${sel === k ? " on" : ""}${k === "late" && n ? " danger" : ""}`} onClick={() => setSel(sel === k ? null : k)}><div className="stat-l">{l}</div><div className="stat-v">{n}</div></div>; })}
       </div>
-      <div className="dash-tbl"><table className="t"><thead><tr><th>항목</th>{pid ? null : <th>{E.spaceName()}</th>}<th>담당</th><th>기간</th><th>상태</th></tr></thead><tbody>
+      <div className="dash-tbl"><table className="t"><thead><tr><th>항목</th>{pid ? null : <th className="dash-p">{E.spaceName()}</th>}<th className="dash-o">담당</th><th>기간</th><th>상태</th></tr></thead><tbody>
         {shown.length ? shown.map((r) => (
-          <tr key={r.key} onClick={r.on}><td className="dash-n"><span><TypeIcon kind={r.icon} />{r.title}</span></td>{pid ? null : <td><ProjTag id={r.pid} /></td>}
-            <td><Avatar name={r.owner} withName size={20} /></td><td className="dash-d">{r.span[0] || r.span[1] ? `${sd(r.span[0])} ~ ${sd(r.span[1])}` : ""}</td>
+          <tr key={r.key} onClick={r.on}><td className="dash-n"><span><TypeIcon kind={r.icon} />{r.title}</span></td>{pid ? null : <td className="dash-p"><ProjTag id={r.pid} /></td>}
+            <td className="dash-o"><Avatar name={r.owner} withName size={20} /></td><td className="dash-d">{r.span[0] || r.span[1] ? `${sd(r.span[0])} ~ ${sd(r.span[1])}` : ""}</td>
             <td><span className={`badge ${r.g === "late" ? "late" : r.g === "today" ? "now" : "out"}`}>{r.state}</span></td></tr>
         )) : <tr className="none"><td colSpan={pid ? 4 : 5}>챙길 것 없음</td></tr>}
       </tbody></table></div>

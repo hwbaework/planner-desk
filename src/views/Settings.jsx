@@ -2,7 +2,7 @@ import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { PageHead, Avatar } from "../components/ui.jsx";
 import { useStore } from "../lib/store.js";
-import { useMe, renameMe, changeMyPw, changeMyJob, jobOf } from "../components/Users.jsx";
+import { useMe, renameMe, changeMyPw, changeMyJob, myLine } from "../components/Users.jsx";
 
 // 설정 화면 (팝업이 아니라 화면 하나 — 내 이름 동그라미 메뉴·왼쪽 메뉴 맨 아래 내 정보 줄에서 엶, engine.js 의 openSettings → 탭 "settings")
 export const tabs = ["settings"];
@@ -64,11 +64,12 @@ export default function SettingsView() {
   return (
     <>
       <PageHead title="설정" actions={<button type="button" className="btn" onClick={() => E.openHelp()}>사용 안내</button>} />
-      <div className="set-me"><Avatar name={nm} size={48} /><div><b>{nm}</b>{jobOf(me) ? <span>{jobOf(me)}</span> : null}</div></div>
+      <div className="set-me"><Avatar name={nm} size={48} /><div><b>{nm}</b>{myLine(me) ? <span>{myLine(me)}</span> : null}</div></div>
       <div className="set">
         <div className="card">
           <div className="card-h"><h3>내 정보</h3></div>
           <div className="set-row"><label>이름</label><MyName name={nm} /></div>
+          {me.coName ? <div className="set-row"><label>회사</label><span>{me.coName}</span></div> : null}
           <div className="set-row"><label>아이디</label><span>{me.id}</span></div>
           {/* 소속·직급: 본인이 직접 적는다(안 적어도 됨). 칸을 벗어나면 저장 */}
           <div className="set-row"><label>소속</label><MyJob k="dept" v={me.dept || ""} /></div>

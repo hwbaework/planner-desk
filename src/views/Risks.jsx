@@ -48,11 +48,11 @@ function RiskRow({ r, pid, t }) {
     <tr className={`row-click ${done ? "is-done" : ""}`} onClick={(e) => E.rowClick(e.nativeEvent, () => E.editRisk(r.id))} style={done ? { opacity: 0.55 } : undefined}>
       {pid ? null : <td className="nowrap"><ProjTag id={r.projectId} /></td>}
       <td>
-        <TypeIcon kind="bug" /><CodeTag c={r.code} /><span className="link" onClick={() => E.editRisk(r.id)}>{r.title}</span>{"  "}<RiskTaskChip r={r} />
+        <TypeIcon kind="bug" /><CodeTag c={r.code} /><span className="link tc-nm" onClick={() => E.editRisk(r.id)}>{r.title}</span>{"  "}<RiskTaskChip r={r} />
         {r.desc ? <div className="small muted clamp1">{r.desc}</div> : null}
       </td>
       <td className="nowrap"><Badge cls={lc}>{lv}</Badge></td>
-      <td className="small">{r.plan ? <span className="clamp1">{r.plan}</span> : <span className="muted">-</span>}</td>
+      <td className="small tc-opt">{r.plan ? <span className="clamp1">{r.plan}</span> : <span className="muted">-</span>}</td>
       <OwnerCell r={r} />
       <td className="nowrap" style={late ? { color: "var(--danger)", fontWeight: 700 } : undefined}>
         {r.due ? <>{E.shortD(r.due)}{!done ? <>{" "}<span className={`small ${late ? "" : "muted"}`}>{E.dday(r.due)}</span></> : null}</> : <span className="muted">-</span>}
@@ -122,7 +122,7 @@ export default function Risks() {
           onChange={(e) => { S.ui.riskQ = e.target.value; clearTimeout(window._q); window._q = setTimeout(() => E.render(), 250); }} />
       </div>
       {view === "board" ? <RiskBoard list={mine} pid={pid} /> : (
-        <div className="card"><div className="tbl-wrap"><table className="t">
+        <div className="card"><div className="tbl-wrap"><table className="t tcards rk-t">
           <thead><tr>{pid ? null : <th>프로젝트</th>}<th>이슈</th><th>중요도</th><th>대응 방안</th><th>담당</th><th>기한</th><th>상태</th></tr></thead>
           <tbody>
             {list.length ? list.map((r) => <RiskRow key={r.id} r={r} pid={pid} t={t} />) : <tr><td colSpan={7} className="empty">등록된 이슈가 없어</td></tr>}

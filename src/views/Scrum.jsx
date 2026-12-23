@@ -224,12 +224,12 @@ function Person({ name, names, day, today, tasks, teams, own, onKick }) {
   return (
     <tr>
       <td className="ds-name"><Avatar name={name} withName size={24} />{onKick ? <DelIcon className="ds-kick" title="팀에서 내보내기" onDel={onKick} /> : null}</td>
-      <td>
+      <td className="ds-did" data-l="전날">
         {did.length ? <div className="ds-prev">{E.shortD(prev)}</div> : null}
         {did.map((x) => row(x))}
         {did.length ? null : <span className="ds-none">-</span>}
       </td>
-      <td>
+      <td className="ds-todo" data-l={day === today ? "오늘 할 일" : "할 일"}>
         {list.map(([x, late]) => row(x, late, !ro))}
         {ro ? (todo.length || left.length ? null : <span className="ds-none">-</span>) : <div className="ds-add">
           {teams.length > 1 ? <select value={pid} onChange={(e) => setPid(e.target.value)}>{teams.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select> : null}
@@ -237,7 +237,7 @@ function Person({ name, names, day, today, tasks, teams, own, onKick }) {
           <input type="date" value={due} min={day} title="마감일" aria-label="마감일" onChange={(e) => setDue(e.target.value)} />
         </div>}
       </td>
-      <td className="ds-note-td">
+      <td className="ds-note-td" data-l="비고">
         <div className="ds-note">
           <div className="ds-note-bg" aria-hidden="true">{marks}{"\n"}</div>
           <textarea ref={ta} value={note} aria-label="비고" readOnly={ro} onChange={typed} onBlur={() => { saveNote(); setTimeout(() => setAt(null), 150); }}

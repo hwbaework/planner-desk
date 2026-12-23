@@ -8,6 +8,9 @@ import { Icon } from "./ui.jsx";
 // 왼쪽 메뉴: 프로젝트 목록(빨간 숫자 = 위험 경고) + 화면 메뉴(경고 수·진행 중 수). 오프라인판 renderSide·renderTabs
 const TASK_KINDS = ["마감 지연", "테스트 대기"];
 
+// 좁은 화면(휴대폰): 메뉴는 옆에서 열리는 패널 (body.side-open, 여는 버튼은 상단바). 메뉴에서 무엇이든 고르면 닫힘 — 공간 탭·"…" 메뉴는 빼고
+const sideShut = (e) => { if (!e.target.closest(".side-space, .proj-more, .proj-menu")) document.body.classList.remove("side-open"); };
+
 export default function Side() {
   const { S } = useStore();
   const fold = !!S.ui.sideFold;
@@ -41,7 +44,8 @@ export default function Side() {
   );
 
   return (
-    <aside className="side" id="side">
+    <>
+    <aside className="side" id="side" onClick={sideShut}>
       <div className="seg side-space">{E.SPACES.map(([k, l]) => <button key={k} className={sp === k ? "on" : ""} onClick={() => E.selSpace(k)}>{l}</button>)}</div>
       <div className="proj-list">
         {projRow({ id: "all", name: sp ? "전체 보기" : "전체 보기 (PMO)", color: "", n: danger(null) })}
@@ -60,6 +64,8 @@ export default function Side() {
       <div className="side-foot"><AdminNav /><SideMe /></div>
       {menu ? <ProjMenu key={menu.id} {...menu} close={() => setMenu(null)} /> : null}
     </aside>
+    <div className="side-bg" onClick={sideShut}></div>
+    </>
   );
 }
 
