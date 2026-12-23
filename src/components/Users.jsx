@@ -74,7 +74,7 @@ export function Account() {
 // 로그인한 나 ({ id: 아이디, name: 이름, admin }). 한 번만 물어봄. 화면에 쓰는 내 이름은 name (아이디는 로그인용)
 let meP = null;
 const ME_EV = "pd-me";
-const takeMe = (m) => { E.setAccount(m?.name || m?.id, !!m?.admin, m?.feats || [], !!m?.owner); return m; };
+const takeMe = (m) => { E.setAccount(m?.name || m?.id, !!m?.admin, m?.feats || [], !!m?.owner, m?.ro || []); return m; };
 export function useMe() {
   const [me, setMe] = useState(null);
   useEffect(() => {
@@ -136,7 +136,7 @@ const rankOf = (r) => (r === "owner" ? 3 : r === "admin" ? 2 : 1);
 // 버튼은 제목 줄 오른쪽(삭제·추방은 이름 옆, 저장 맨 오른쪽). 모양은 누구나 같고, 고칠 수 있는지는 역할 규칙(ro)으로만
 function MemberForm({ init, projects, onSave, top, extra, ro }) {   // ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
   const edit = !!init, self = !!init?.me;
-  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: "", role: init?.role === "view" ? "edit" : init?.role || "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []), feats: init?.feats ?? [] }));
+  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: "", role: init?.role === "view" ? "edit" : init?.role || "edit", projects: init?.projects ?? (edit ? projects.map((p) => p.id) : []), feats: init?.feats ?? [], ro: init?.ro ?? [] }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const toggle = (id) => set("projects", v.projects.includes(id) ? v.projects.filter((x) => x !== id) : [...v.projects, id]);
   const all = rankOf(v.role) >= 2;   // 관리자 이상은 기능·프로젝트 모두
@@ -179,7 +179,12 @@ function MemberForm({ init, projects, onSave, top, extra, ro }) {   // ro = 보�
           <div key={k} className="perm-row">
             <span className="perm-k">{nm}</span>
             <button type="button" className={"chip" + (every ? " active" : "")} aria-pressed={every} onClick={() => set("projects", every ? v.projects.filter((id) => !ids.includes(id)) : [...new Set([...v.projects, ...ids])])}>모두</button>
-            {own.map((p) => { const on = v.projects.includes(p.id); return <button type="button" key={p.id} className={"chip" + (on ? " active" : "")} aria-pressed={on} onClick={() => toggle(p.id)}>{p.name}</button>; })}
+            {/* 고른 것마다 오른쪽 칸에서 고침(추가·수정·삭제) | 보기(보이기만)를 바꾼다 */}
+            {own.map((p) => { const on = v.projects.includes(p.id), ro = v.ro.includes(p.id); return (
+              <span key={p.id} className="perm-pair">
+                <button type="button" className={"chip" + (on ? " active" : "")} aria-pressed={on} onClick={() => toggle(p.id)}>{p.name}</button>
+                {on ? <button type="button" className={"chip perm-m" + (ro ? " ro" : "")} title={ro ? "보기: 보이기만 (누르면 고침)" : "고침: 추가·수정·삭제 (누르면 보기)"} onClick={() => set("ro", ro ? v.ro.filter((x) => x !== p.id) : [...v.ro, p.id])}>{ro ? "보기" : "고침"}</button> : null}
+              </span>); })}
           </div>) : null; })}
       </div>
       </div>
@@ -209,9 +214,10 @@ function UsersModal({ onCount }) {
   };
   const twice = (key, fn) => { if (ask !== key) return setAsk(key); setAsk(null); fn(); };
   const save = async (v, old) => {
+    const ro = (v.ro || []).filter((id) => v.projects.includes(id));   // 안 고른 것의 "보기"는 버림
     const body = old
-      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, projects: v.projects, feats: v.feats, disp: v.disp || v.name }
-      : { act: "add", name: v.name, pw: RESET_PW, role: v.role, projects: v.projects, feats: v.feats, disp: v.disp || v.name };
+      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, projects: v.projects, ro, feats: v.feats, disp: v.disp || v.name }
+      : { act: "add", name: v.name, pw: RESET_PW, role: v.role, projects: v.projects, ro, feats: v.feats, disp: v.disp || v.name };
     if (await post(body)) { setSel(v.name); E.toast(old ? "저장됨" : `${v.disp || v.name} 추가됨`); }
   };
   const users = d?.users || [];

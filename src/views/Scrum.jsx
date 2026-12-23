@@ -3,9 +3,7 @@ import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
 import { PageHead, Avatar, Icon, Raw, MonthJump, DelIcon, TypeIcon } from "../components/ui.jsx";
 import { useMe } from "../components/Users.jsx";
-import { openModal } from "../lib/modal.js";
 import { DdayChips } from "../components/Dday.jsx";
-import { Modal } from "../components/Modal.jsx";
 
 export const tabs = ["scrum"];
 
@@ -20,28 +18,6 @@ export const tabs = ["scrum"];
 //  체크 = 완료(제출)·다시 누르면 완료 취소.
 //  지난 날은 보기만 한다(추가·고치기·체크·삭제·비고 모두 막음). 오늘과 앞으로의 날만 적는다
 //  사람(줄) = 팀 정보 "팀원"(`p.people`, 아직 없으면 나) + 고른 날에 할 일이 걸려 있는 담당. 이름 옆 x(팀장·관리자, 두 번) = 팀에서 내보내기
-// 프로젝트 일정을 누르면: 팀장·관리자는 프로젝트에서 열 때와 같은 창(업무·일정 창, 산출물 창 — 그 자리에서 고침, 아래 Scrum 의 open),
-//  팀원은 오른쪽 옆 패널에 그 항목의 메모만 (보기만 — 어떤 일인지 적어 둔 것)
-//  업무 = 메모, 이슈 = 내용 / 원인 · 대응 방안, 산출물 = 메모
-function Peek({ kind, id }) {
-  const { S } = useStore();
-  const doc = kind === "doc", x = (doc ? S.docs : S.tasks).find((v) => v.id === id);
-  if (!x) return null;
-  const r = !doc && x.riskId ? S.risks.find((v) => v.id === x.riskId) : null;
-  const due = doc ? x.plan : x.due || x.start, memo = r ? [r.desc, r.plan].filter(Boolean).join("\n\n") : x.memo || "";
-  return (
-    <Modal title={E.projName(x.projectId)} side buttons={[{ l: "닫기", close: true }]}>
-      <div className="pp-view">
-        <div className="pp-h"><TypeIcon kind={doc ? "doc" : E.taskKind(x)} />{x.owner ? <Avatar name={x.owner} withName size={24} /> : null}{due ? <span className="muted small">{E.shortD(due)}</span> : null}</div>
-        <div className="pp-edit">
-          <input type="text" className="pp-ti" value={doc ? x.name : x.title} readOnly aria-label="이름" />
-          <textarea value={memo} readOnly aria-label="메모" />
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
 export default function Scrum() {
   useMe();   // 내 계정(이름·관리자)을 받은 뒤 다시 그림 — 받기 전에는 내 줄도 잠겨 보임
   const { S } = useStore();
@@ -57,13 +33,8 @@ export default function Scrum() {
   // 담당 프로젝트(팀 정보 "담당 프로젝트")의 업무·이슈·산출물: 달력(프로젝트 캘린더 모양) + 그날 표 위 한 줄 (사람 줄에는 넣지 않음)
   const teamsAll = (S.ui.pid !== "all" ? [E.proj(S.ui.pid)] : E.activeProjects()).filter(Boolean);
   const linked = new Set(teamsAll.flatMap((p) => p.projIds || []).filter((id) => { const q = E.proj(id); return q && !q.archived; }));
-  // 누르면: 그 프로젝트를 맡은 팀의 팀장·관리자는 프로젝트에서 열 때와 같은 창(E.openItem — 이슈를 처리하는 업무도 업무·일정 창), 팀원은 메모만 보기(Peek)
-  const open = (i) => (e) => {
-    e.stopPropagation();
-    const kind = i.kind === "doc" ? "doc" : "task";
-    if (teamsAll.some((p) => (p.projIds || []).includes(i.pid) && E.canTeam(p))) E.openItem(kind, i.id);
-    else openModal(Peek, { kind, id: i.id });
-  };
+  // 누르면: 프로젝트에서 열 때와 같은 창(E.openItem — 이슈를 처리하는 업무도 업무·일정 창). 그 프로젝트 권한이 "보기"면 잠긴 채 열림
+  const open = (i) => (e) => { e.stopPropagation(); E.openItem(i.kind === "doc" ? "doc" : "task", i.id); };
   const all = S.tasks.filter(E.inScope);   // 표의 줄 = 팀 할 일만. 담당 프로젝트 것은 사람 줄에 넣지 않고 달력·표 위 "프로젝트 일정"에 공통으로 보여 주기만
   const one = S.ui.pid !== "all" ? E.proj(S.ui.pid) : null;
   const teams = one ? [one] : E.activeProjects();
@@ -173,7 +144,7 @@ export default function Scrum() {
       <div className="card ds-tbl"><div className="tbl-wrap"><table className="t">
         {cw ? <colgroup><col style={{ width: cw[0] }} /><col style={{ width: cw[1] }} /><col /><col style={{ width: cw[2] }} /></colgroup> : null}
         <thead><tr><th>이름{rz(0)}</th><th>전날{rz(1)}</th><th>{day === t ? "오늘 할 일" : "할 일"}{rz(2)}</th><th>비고</th></tr></thead>
-        <tbody>{names.map((n) => <Person key={n + day} name={n} names={names} day={day} today={t} tasks={all} teams={teams} own={boss || n === E.myName()} onKick={kick && people.includes(n) ? () => kick(n) : null} />)}</tbody>
+        <tbody>{names.map((n) => <Person key={n + day} name={n} names={names} day={day} today={t} tasks={all} teams={teams} own={(boss || n === E.myName()) && teams.some((p) => E.canEdit(p.id))} onKick={kick && people.includes(n) ? () => kick(n) : null} />)}</tbody>
       </table></div></div></>
     </>
   );

@@ -72,7 +72,7 @@ function PostPanel({ pid, id }) {
     { l: "취소", close: true }, { l: "저장", cls: "primary", fn: save },
   ];
   return (
-    <Modal title={x ? E.projName(pid) : "글 추가"} side buttons={buttons}>
+    <Modal pid={pid} title={x ? E.projName(pid) : "글 추가"} side buttons={buttons}>
       <div className="pp-view">
         {x ? <div className="pp-h">{x.who ? <Avatar name={x.who} withName size={28} /> : null}<span className="muted small">{postTime(x)}</span><PinBtn x={x} /></div> : null}
         <div className="pp-edit">

@@ -49,7 +49,7 @@ function DocForm({ id, phaseId, status }) {
       ? { l: "완료 취소", cls: "left", title: "완료를 풀고 저장", fn: () => saveAs(false) }
       : { l: "완료", cls: "left ok", title: "완료로 바꿔 저장", fn: () => saveAs(true) }]);
   return (
-    <Modal title={id ? `산출물 · ${d.code ? d.code + " " : ""}${d.name}` : "산출물 추가"} wide buttons={formButtons(extraBtns, form.save)}>
+    <Modal pid={id ? d.projectId : null} title={id ? `산출물 · ${d.code ? d.code + " " : ""}${d.name}` : "산출물 추가"} wide buttons={formButtons(extraBtns, form.save)}>
       {/* 만들 때 창(업무·일정 창의 산출물 탭)과 같은 크기·배치 */}
       <FormBody form={form} fields={fields} cls="same-split" />
     </Modal>

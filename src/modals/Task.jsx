@@ -219,7 +219,7 @@ function TaskForm({ id, preset }) {
     .concat(id && nextName ? [{ l: "다음 →", title: E.flowNextTip(nextName), fn: () => saveThen(() => E.flowNext(x.id)) }] : []);
 
   return (
-    <Modal title={id ? <>{x.riskId ? "이슈" : "업무·일정"}{x.createdBy ? <span className="made-by">{x.createdBy} · {E.shortD(x.createdAt ? E.fmtD(new Date(x.createdAt)) : "")} 등록</span> : null}</> : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : fresh._recur ? "정기 업무 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={!id && newLog.length > 0}>
+    <Modal pid={id ? x.projectId : null} title={id ? <>{x.riskId ? "이슈" : "업무·일정"}{x.createdBy ? <span className="made-by">{x.createdBy} · {E.shortD(x.createdAt ? E.fmtD(new Date(x.createdAt)) : "")} 등록</span> : null}</> : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : fresh._recur ? "정기 업무 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={!id && newLog.length > 0}>
       <div className={`form-split log-split three${logFolded ? " folded" : ""}${noLog ? " no-log" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
         <div className="fs-main">
           {id || one ? null : <div className="seg add-type">{[["task", "업무"], ["issue", "이슈"], ["doc", "산출물"]].map(([k, l]) => (

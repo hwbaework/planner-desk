@@ -100,7 +100,7 @@ function ProjectForm({ id }) {
   };
   const buttons = can ? formButtons([...extraBtns, ...leave], save).map((b) => (b.fn === save && hand && hand === form.vals.lead ? { ...b, l: "한 번 더 누르면 팀장 변경" } : b)) : [...leave, { l: "닫기", close: true }];
   return (
-    <Modal title={`${kindName} ${id ? "정보" : "추가"}`} wide={isWide(fields)} side={!!id} buttons={buttons}>
+    <Modal pid={id || null} title={`${kindName} ${id ? "정보" : "추가"}`} wide={isWide(fields)} side={!!id} buttons={buttons}>
       {can ? <FormBody form={form} fields={live} /> : <div inert="" className="ro-form"><FormBody form={form} fields={live} /></div>}
     </Modal>
   );

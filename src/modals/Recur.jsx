@@ -48,7 +48,7 @@ function RecurForm({ id }) {
       : [{ l: "완료", cls: "left ok", title: "이 정기 업무를 끝내고 저장 (오늘 뒤로는 되풀이 안 함)", fn: () => saveEnd(true) }])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: () => form.submit(onSave) }]);
   return (
-    <Modal title={id ? "정기 업무" : "정기 업무 추가"} wide buttons={buttons} bodyRef={bodyRef}>
+    <Modal pid={id ? r.projectId : null} title={id ? "정기 업무" : "정기 업무 추가"} wide buttons={buttons} bodyRef={bodyRef}>
       <div className="form-split same-split" id="fForm">
         <div className="fs-main"><div className="form">{fields.filter((f) => !f.side).map((f) => form.cell(f))}</div></div>
         <div className="fs-side">{fields.filter((f) => f.side).map((f) => form.cell(f))}</div>

@@ -243,7 +243,7 @@ function activeProjects() { const sp = space(); return S.projects.filter((p) => 
 // 창의 "프로젝트" 셀렉트 목록 = 그 항목의 프로젝트와 같은 종류(프로젝트 | 팀)의 것 + 자기 프로젝트. 지금 공간과 다른 항목을 열어도(데일리 스크럼에서 연 담당 프로젝트 업무)
 //  자기 프로젝트가 목록에서 빠지지 않게 — 빠지면 첫 항목이 골라져 저장할 때 다른 곳으로 옮겨진다
 function projOpts(pid) {
-  const p = proj(pid), k = p ? kindOf(p) : space(), l = S.projects.filter((x) => !x.archived && kindOf(x) === k);
+  const p = proj(pid), k = p ? kindOf(p) : space(), l = S.projects.filter((x) => !x.archived && kindOf(x) === k && canEdit(x.id));   // "보기"만인 프로젝트로는 옮기거나 만들지 못함
   return (p && !l.includes(p) ? [p, ...l] : l).map((x) => [x.id, x.name]);
 }
 // 전체 보기에 들어가는 항목: 종료 안 된, 지금 공간의 프로젝트 것
@@ -344,7 +344,7 @@ const QUICK = [
   ["note", "메모·회의록", "회의록", () => { selTab("notes"); newNote(); }],
   ["proj", "프로젝트", "새 사업 등록", () => editProject()],
 ];
-function quickCreate(...a) { return window.__reactModals.quickCreate(...a); }
+function quickCreate(...a) { if (noAdd()) return; return window.__reactModals.quickCreate(...a); }
 
 // ───────────── 알림 ─────────────
 // 설정에서 알림을 켜면, 앱이 열려 있는 동안 '빨간 경고' 중 오늘 아직 알리지 않은 것을
@@ -730,7 +730,7 @@ function markDone(x, prevStatus) {
 const AUTO_LOG = /\(으\)로( 되돌림.*)?$|^협의 결정 → 기획으로$/;
 function logTask(x, type, text, at, extra) { if (!S.risks.includes(x) && (type === "status" || AUTO_LOG.test(text || ""))) return; x.log = x.log || []; x.log.push(Object.assign({ id: uid("l"), at: at || today(), ts: new Date().toISOString(), type, text }, extra || {})); }
 function setTask(id, k, v) { const x = S.tasks.find((t) => t.id === id); const prev = x.status; x[k] = v; x.updatedAt = new Date().toISOString(); if (k === "status") markDone(x, prev); commit(); if (k === "status" && v === "완료") toast("완료 처리"); }
-function editTask(...a) { return window.__reactModals.editTask(...a); }
+function editTask(...a) { if (noAdd(a[0])) return; return window.__reactModals.editTask(...a); }
 const ICO_EDIT = ico("edit");
 function recurLabel(r) { return r.freq === "monthly" ? `매월 ${r.day}일` : `매주 ${"일월화수목금토"[Number(r.day) || 0]}요일`; }
 function recurStep(r, d) {
@@ -764,7 +764,7 @@ function recurDates(r, from, to) {
 }
 // 다음 예정 = 오늘 이후 첫 회차 (정기 업무는 항목으로만: 완료 체크 없음)
 function recurNext(r) { return recurDates(r, today(), addDays(today(), 400))[0] || ""; }
-function editRecur(...a) { return window.__reactModals.editRecur(...a); }
+function editRecur(...a) { if (noAdd(a[0])) return; return window.__reactModals.editRecur(...a); }
 
 // 업무 번호: 프로젝트 ID 키 + T + 세 자리 (KAN-T001). 개발로 넘어가도 이 번호를 그대로 씀
 function nextTaskCode(pid) {
@@ -856,7 +856,12 @@ function moveDoc(id, beforeId, after) {
 let ACCOUNT = "";
 let ADMIN = false, OWNER = false;
 let FEATS = [];   // 기능 권한(새로 만들 수 있는 공간: project · team) — 관리자가 인원 관리에서 켜 줌, 관리자는 전부
-function setAccount(n, admin, feats, owner) { ACCOUNT = n || ""; if (admin !== undefined) ADMIN = !!admin; if (feats !== undefined) FEATS = feats || []; if (owner !== undefined) OWNER = !!owner; }
+function setAccount(n, admin, feats, owner, ro) { ACCOUNT = n || ""; if (admin !== undefined) ADMIN = !!admin; if (feats !== undefined) FEATS = feats || []; if (owner !== undefined) OWNER = !!owner; if (ro !== undefined) RO = new Set(ro || []); }
+// 보기 권한은 두 단계: 보기(보이기만) · 고침(추가·수정·삭제). "보기"만인 프로젝트·팀은 창이 잠긴 채 열리고(Modal 의 pid) 새로 추가하지 못한다. 서버도 막음
+let RO = new Set();
+const canEdit = (pid) => ADMIN || !RO.has(pid);
+const roHere = () => (S.ui.pid !== "all" ? !canEdit(S.ui.pid) : !activeProjects().some((p) => canEdit(p.id)));
+const noAdd = (id) => !id && roHere() && (toast("보기 권한만 있어 추가할 수 없어"), true);
 const canMake = (k) => ADMIN || FEATS.includes(k || "project");
 const isOwner = () => OWNER;   // 최고 관리자 (데일리 스크럼: 남의 줄까지 고치는 사람은 최고 관리자뿐)
 // 새로 만들 때의 구분: 지금 공간을 만들 수 있으면 그것, 아니면 만들 수 있는 다른 것
@@ -880,7 +885,7 @@ function setDocStatus(id, st) {
   if (st === "작성중" && prev === "완료") { d.approvedAt = ""; d.requestedAt = ""; }
   commit();
 }
-function editDoc(...a) { return window.__reactModals.editDoc(...a); }
+function editDoc(...a) { if (noAdd(a[0])) return; return window.__reactModals.editDoc(...a); }
 
 // ───────────── 이슈 · 리스크 대장 (RAID: 리스크·이슈·결정·가정) ─────────────
 function riskScore(r) { return { 상: 3, 중: 2, 하: 1 }[r.level] || 2; }
@@ -1098,7 +1103,7 @@ function badPeriod(x, k, v) {
 }
 function setWBS(id, k, v) { const w = S.wbs.find((x) => x.id === id); if (badPeriod(w, k, v)) return; w[k] = v; commit(); }
 const WBS_MAX_DEPTH = 4;
-function editWBS(...a) { return window.__reactModals.editWBS(...a); }
+function editWBS(...a) { if (noAdd(a[0])) return; return window.__reactModals.editWBS(...a); }
 
 function bindNoteEditor() {
   const ids = ["noteTitle", "noteProj", "noteDate", "noteContent"];
@@ -1193,4 +1198,4 @@ setTimeout(() => checkNotify(), 3000);
 setInterval(tick, 30 * 60 * 1000);
 
 
-export { isOwner, delAllWbs, taskKind, canMake, makeKind, teamLead, canTeam, navGroups, viewTab, SPACES, kindOf, space, spaceName, selSpace, inAll, moveProject, pref, setPrefs, delWork, openHref, moveDoc, delWbs, saveNote, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, projOpts, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goHome, persistUI, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, AUTO_LOG, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, delNote, editProject, openSettings, openHelp, toggleTheme, openReport, openItem, closeModal, lastTick, tick, boot, setStage, mergeHandoffs };
+export { canEdit, isOwner, delAllWbs, taskKind, canMake, makeKind, teamLead, canTeam, navGroups, viewTab, SPACES, kindOf, space, spaceName, selSpace, inAll, moveProject, pref, setPrefs, delWork, openHref, moveDoc, delWbs, saveNote, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, projOpts, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goHome, persistUI, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, AUTO_LOG, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, delNote, editProject, openSettings, openHelp, toggleTheme, openReport, openItem, closeModal, lastTick, tick, boot, setStage, mergeHandoffs };

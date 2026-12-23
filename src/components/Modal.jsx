@@ -17,8 +17,11 @@ export function ModalHost() {
 //  - twice: 지우기처럼 되돌리기 어려운 버튼. 처음 누르면 글이 "한 번 더 누르면 삭제"(또는 ask)로 바뀌고 한 번 더 눌러야 실행 (confirm 창 대신)
 //  - Ctrl+Enter: primary 버튼
 //  - dirty: 입력칸 말고도 고친 게 있으면 true (예: 업무 창 기록) → 닫을 때 같은 방식으로 한 번 알림
+//  - pid: 이 창이 다루는 항목의 프로젝트·팀. 그곳 권한이 "보기"뿐이면 칸이 잠긴 채 열리고 아래에는 "닫기"만 (E.canEdit)
 //  - side: 가운데 팝업 대신 오른쪽 옆 패널로 (이미 있는 업무·이슈를 열어 볼 때. 새로 만들기·설정은 팝업 그대로)
-export function Modal({ title, wide = false, side = false, buttons = [], children, bodyRef, dirty = false }) {
+export function Modal({ title, wide = false, side = false, buttons: all = [], children, bodyRef, dirty = false, pid = null }) {
+  const ro = !!pid && !E.canEdit(pid);
+  const buttons = ro ? [{ l: "닫기", close: true }] : all;
   const body = useRef(null), snap = useRef(null), warned = useRef(false);
   const ref = bodyRef || body;
   const [armed, setArmed] = useState(-1);
@@ -34,6 +37,11 @@ export function Modal({ title, wide = false, side = false, buttons = [], childre
     const t = setTimeout(() => (snap.current = values()), 60);
     return () => clearTimeout(t);
   }, []);
+  // 보기만: 글 칸은 읽기 전용(긴 메모는 스크롤), 나머지 칸·버튼은 끔. 그릴 때마다 (늦게 생기는 칸까지)
+  useEffect(() => {
+    if (!ro) return;
+    ref.current?.querySelectorAll("input, textarea, select, button").forEach((el) => { if (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && /^(text|search|url)$/.test(el.type))) el.readOnly = true; else el.disabled = true; });
+  });
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") { e.preventDefault(); tryClose(); }

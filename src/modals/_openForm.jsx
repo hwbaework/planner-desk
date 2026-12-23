@@ -101,7 +101,7 @@ export function OpenForm({ title, fields, obj, onSave, extraBtns = [], extra = n
 
   const side = fields.filter((f) => f.side);
   return (
-    <Modal title={title} wide={fields.length > 9 || side.length > 0} side={panel}
+    <Modal pid={obj?.id ? obj.projectId : null} title={title} wide={fields.length > 9 || side.length > 0} side={panel}
       buttons={[...extraBtns, { l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }]}>
       {side.length
         ? <>

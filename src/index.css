@@ -603,12 +603,12 @@ body.side-fold .side-space { display: none; }
 .ds-dday { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .ds-dday b, .ds-ddpop b { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--sub); color: var(--text); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ds-dday.today b, .ds-dday.week b, .ds-ddpop b.today { background: var(--text); color: var(--bg); }
-.ds-dday.late:not(:disabled) { border-color: var(--danger); color: var(--danger); background: var(--dangerw); }
+.ds-dday.late:not([aria-disabled=true]) { border-color: var(--danger); color: var(--danger); background: var(--dangerw); }
 .ds-dday.late b, .ds-ddpop b.late { background: var(--danger); color: #fff; }
 /* 모양은 버튼과 같게(높이 36px · 모서리 8px). 색은 지남 빨강 하나만 — 오늘·마감 임박은 검정 숫자 동그라미 (색이 많으면 눈이 아픔) */
-.ds-dday:not(:disabled):hover, .ds-dday.on { box-shadow: 0 0 0 1px currentColor; }
-.ds-dday:disabled { color: var(--faint); font-weight: 500; cursor: default; border-color: var(--line); }
-.ds-dday:disabled b { background: var(--sub); color: var(--faint); }
+.ds-dday:not([aria-disabled=true]):hover, .ds-dday.on { box-shadow: 0 0 0 1px currentColor; }
+.ds-dday[aria-disabled=true] { color: var(--faint); font-weight: 500; cursor: default; border-color: var(--line); }
+.ds-dday[aria-disabled=true] b { background: var(--sub); color: var(--faint); }
 .ds-ddn { font-size: 12px; font-weight: 600; }   /* 칸 안: 가장 급한 것의 디데이 (지남 = 가장 오래 지난 D+5, 마감 임박 = 가장 가까운 D-3) */
 .ds-ddbg { position: fixed; inset: 0; z-index: 40; }
 .ds-ddw:has(.ds-ddbg) .ds-dday { position: relative; z-index: 41; }   /* 펼친 동안에도 다른 칸을 바로 누를 수 있게 */
@@ -711,6 +711,12 @@ body.side-fold .side-space { display: none; }
 .perm-row .chip { font-weight: 500; }
 .perm-row .chip::before { content: "✓"; width: 12px; font-size: 12px; text-align: center; visibility: hidden; }
 .perm-row .chip.active::before { visibility: visible; }
+/* 고른 프로젝트·팀 칩 + 붙어 있는 고침 | 보기 칸 */
+.perm-pair { display: inline-flex; }
+.perm-pair .chip:not(:only-child):first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.perm-row .chip.perm-m { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; border-color: var(--text); }
+.perm-row .chip.perm-m::before { display: none; }
+.perm-row .chip.perm-m.ro { color: var(--dim); }
 /* 스크럼 표: 칸 사이 줄을 끌어 폭 바꾸기 (shadcn Resizable 손잡이 모양) */
 .ds-tbl table.t th { position: relative; }
 .ds-rz { position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; z-index: 2; cursor: col-resize; touch-action: none; }
