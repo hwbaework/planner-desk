@@ -179,7 +179,7 @@ export const keepPw = (id, pw) => madePw.set(id, { pw, at: Date.now() });
 export const pwOf = (u) => { const m = u && madePw.get(u.id); return m && !(u.seen > m.at) ? m.pw : ""; };
 // 그 사람에게 그대로 복사해 보낼 로그인 안내 = 팝업: "로그인 안내" 버튼을 누르거나, 새로 추가·초기화한 직후 한 번 저절로 뜬다.
 // 비밀번호는 서버에 해시만 있어 방금 만든 것만 글에 들어간다(다시 넣으려면 초기화)
-const guideText = (co, u) => { const pw = pwOf(u); return ["[플래너 데스크 로그인 안내]", co && "회사: " + co, "주소: " + location.origin, "아이디: " + u.id, "비밀번호: " + (pw || "처음 받은 비밀번호 (모르면 초기화를 요청해 주세요)"), pw && "들어간 뒤 비밀번호를 바꿔 주세요."].filter(Boolean).join("\n"); };
+const guideText = (co, u) => { const pw = pwOf(u); return ["[Planner Desk 로그인 안내]", co && "회사: " + co, "주소: " + location.origin, "아이디: " + u.id, "비밀번호: " + (pw || "처음 받은 비밀번호 (모르면 초기화를 요청해 주세요)"), pw && "들어간 뒤 비밀번호를 바꿔 주세요."].filter(Boolean).join("\n"); };
 function GuideModal({ co, us }) {
   return (
     <Modal title="로그인 안내" buttons={[{ l: "닫기", close: true }]}>

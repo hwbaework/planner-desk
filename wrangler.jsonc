@@ -1,5 +1,5 @@
 {
-  // 플래너 데스크 — Cloudflare 설정
+  // Planner Desk — Cloudflare 설정
   "name": "planner-desk",
   "main": "./worker/index.js",
   "compatibility_date": "2026-10-01",

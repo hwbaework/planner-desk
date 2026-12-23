@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  플래너 데스크 — 화면 로직(엔진). 화면·창은 React(src/views · src/modals)가 그리고 여기 함수를 부른다(E.이름).
+//  Planner Desk — 화면 로직(엔진). 화면·창은 React(src/views · src/modals)가 그리고 여기 함수를 부른다(E.이름).
 //  데이터의 주인은 store(src/lib/store.js)이고 서버에 저장된다.
 //  따로 둔 것: 날짜 함수 src/lib/date.js · 공휴일 src/lib/holidays.js · 방법론 단계 src/lib/phases.js · 주간보고 글 src/lib/report.js
 // ─────────────────────────────────────────────────────────────
@@ -364,7 +364,7 @@ function sendNotify(title, body) {
 }
 // 켤 때: 윈도우 알림 권한을 묻고, 어떻게 오는지 시험 알림을 하나 보냄
 function enableNotify() {
-  const test = () => { sendNotify("플래너 데스크 · 알림 켜짐", "확인할 것이 생기면 이렇게 알려 줍니다"); setTimeout(() => checkNotify(true), 1500); };
+  const test = () => { sendNotify("Planner Desk · 알림 켜짐", "확인할 것이 생기면 이렇게 알려 줍니다"); setTimeout(() => checkNotify(true), 1500); };
   if (!("Notification" in window) || Notification.permission !== "default") { test(); return; }
   Notification.requestPermission().then(test, test);
 }

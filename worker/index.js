@@ -1,4 +1,4 @@
-// 플래너 데스크 — 데이터 서버 (Cloudflare Worker + Durable Object(SQLite) + WebSocket)
+// Planner Desk — 데이터 서버 (Cloudflare Worker + Durable Object(SQLite) + WebSocket)
 //
 //  브라우저 ──WebSocket──▶ Worker ──▶ Durable Object (회사마다 하나: 첫 회사 "main", 나머지 "co:회사코드" — deskOf)
 //                                       ├ SQLite: items(종류, id, 내용, 순서), meta(설정·번호)
@@ -101,7 +101,7 @@ const esc = (t) => String(t || "").replace(/[<>&"]/g, "");
 function loginPage(wrong, id = "") {
   const msg = { off: "관리자가 막은 아이디입니다", coff: "사용이 중지된 회사입니다", kicked: "접속이 끊겼습니다. 다시 들어와 주세요" }[wrong] || (wrong ? "아이디나 비밀번호가 맞지 않습니다" : "");
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>플래너 데스크</title>${ICON_LINKS}${OG_TAGS}<style>
+<title>Planner Desk</title>${ICON_LINKS}${OG_TAGS}<style>
 /* 앱과 같은 shadcn/ui neutral: Card + Input(h-9) + Button(primary, h-9) */
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fafafa;font-family:'Pretendard','Malgun Gothic',sans-serif;color:#0a0a0a}
 form{background:#fff;border:1px solid #e5e5e5;border-radius:14px;padding:24px;width:min(340px,calc(100vw - 32px));box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,.05)}
@@ -116,7 +116,7 @@ button:hover{background:rgba(23,23,23,.9)}
 p{color:#e7000b;font-size:13px;margin:12px 0 0}
 @media(max-width:767px){input{font-size:16px}}
 </style></head><body><form method="post" action="/__login">
-<div class="brand"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/></svg></i><span><b>플래너 데스크</b><small>일정 관리</small></span></div>
+<div class="brand"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/></svg></i><span><b>Planner Desk</b><small>일정 관리</small></span></div>
 <input name="id" placeholder="아이디" maxlength="20" value="${esc(id)}" ${id ? "" : "autofocus"} autocomplete="username" aria-label="아이디" required>
 <input type="password" name="pw" placeholder="비밀번호" ${id ? "autofocus" : ""} autocomplete="current-password" aria-label="비밀번호">
 <button>들어가기</button>${msg ? `<p>${msg}</p>` : ""}
@@ -174,7 +174,7 @@ const ICON_PATHS = new Set(["/favicon.svg", "/favicon.ico", "/apple-touch-icon.p
 const ICON_LINKS = '<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">';
 // 카카오톡·슬랙 등에 주소를 보내면 뜨는 미리보기 카드. 로그인 전에 받는 화면이 로그인 화면이라 여기에만 넣는다 (이미지는 전체 주소여야 함)
 const SITE = "https://planner-desk.pairworks.net";
-const OG_TAGS = [["type", "website"], ["site_name", "플래너 데스크"], ["title", "플래너 데스크"], ["description", "캘린더와 타임라인으로 보는 일정 관리"], ["url", SITE + "/"],
+const OG_TAGS = [["type", "website"], ["site_name", "Planner Desk"], ["title", "Planner Desk"], ["description", "캘린더와 타임라인으로 보는 일정 관리"], ["url", SITE + "/"],
   ["image", SITE + "/og.png"], ["image:width", "1200"], ["image:height", "630"], ["locale", "ko_KR"]]
   .map(([k, v]) => `<meta property="og:${k}" content="${v}">`).join("") + '<meta name="twitter:card" content="summary_large_image">';
 export default {

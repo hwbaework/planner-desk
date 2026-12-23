@@ -35,7 +35,7 @@ export default function Ops() {
       <header className="top">
         <div className="brand" onClick={() => go("dash")} title="대시보드">
           <img src="/favicon.svg" alt="" />
-          <b className="brand-t">플래너 데스크</b>
+          <b className="brand-t">Planner Desk</b>
         </div>
         <button className="btn ghost icon side-open-btn" onClick={() => document.body.classList.toggle("side-open")} title="메뉴" aria-label="메뉴"><Icon n="menu" /></button>
         <div className="spacer"></div>

@@ -15,7 +15,7 @@ export default function TopBar() {
       {/* shadcn Sidebar 머리처럼: 검정 네모 로고 + 이름 (오늘 날짜는 두지 않음) */}
       <div className="brand" onClick={() => E.goHome()} title="전체 보기">
         <img src="/favicon.svg" alt="" />
-        <b className="brand-t">플래너 데스크</b>
+        <b className="brand-t">Planner Desk</b>
       </div>
       {/* 좁은 화면(휴대폰)에서만 보임: 왼쪽 메뉴를 옆에서 여닫음 (shadcn Sidebar 의 모바일 = 옆 패널) */}
       <button className="btn ghost icon side-open-btn" onClick={() => document.body.classList.toggle("side-open")} title="메뉴" aria-label="메뉴"><Icon n="menu" /></button>
