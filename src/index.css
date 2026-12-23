@@ -857,7 +857,7 @@ table.t th.doc-ck, table.t td.doc-ck { text-align: center; }
 @media (max-width: 900px) {
   /* 왼쪽 메뉴 = 옆에서 열리는 패널 (shadcn Sidebar 의 모바일). 여는 버튼은 상단바 맨 왼쪽 */
   .side-open-btn { display: inline-flex; order: -1; flex: none; }
-  .side { display: none; position: fixed; z-index: 90; top: 0; left: 0; bottom: 0; width: min(288px, calc(100vw - 48px)); height: auto; box-shadow: var(--shadow-lg); }
+  .side { display: none; position: fixed; z-index: 90; top: 0; left: 0; bottom: 0; width: min(288px, calc(100vw - 48px)); height: auto; align-self: stretch; box-shadow: var(--shadow-lg); }   /* align-self: 격자 안이라 start 면 메뉴 길이만큼만 내려옴(메뉴가 짧은 팀·운영자) */
   body.side-open { overflow: hidden; }
   body.side-open .side { display: flex; }
   body.side-open .side-bg { display: block; position: fixed; inset: 0; z-index: 89; background: rgba(0,0,0,.5); }
@@ -918,6 +918,9 @@ table.t th.doc-ck, table.t td.doc-ck { text-align: center; }
   .proj-more { display: inline-flex; }
   .doc-t tr .doc-del:not(.on), .gt-name .gt-act, .msg-act { visibility: visible; }
   .ds-row .ds-del, .ds-name .ds-kick, .flow-board .col-del, #toasts .toast-x { opacity: 1; }
+  /* 스크럼 체크: 16px 는 손가락으로 못 맞혀 옆 글 칸이 눌림(자판만 뜸) — 24px 로 키우고 누르는 자리는 그 둘레 8px 까지 */
+  .ds-row input[type=checkbox] { position: relative; width: 24px; height: 24px; }
+  .ds-row input[type=checkbox]::after { content: ""; position: absolute; inset: -8px; }
   .gsearch .kbd-group { display: none; }   /* 키보드가 없는 기기: 단축키 표시(Ctrl K) 숨김 */
 }
 
@@ -940,6 +943,10 @@ table.t th.doc-ck, table.t td.doc-ck { text-align: center; }
   .card-b .sb-wrap .sb:last-child { padding-bottom: 0; }
   /* 달력: 휴일 이름이 한 글자씩 세로로 꺾이지 않게 날짜 아래 한 줄 */
   .cal .hol { display: block; margin-left: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* 스크럼 달력: 휴일 칸만 한 줄 늘면 여러 날 막대가 그 칸에서 한 칸 내려가 끊겨 보임 — 휴일이 있는 달력은 모든 칸에 그 줄 자리를 둠 */
+  .cal.ds-cal .day { position: relative; }
+  .cal.ds-cal:has(.hol) .num { margin-bottom: 20px; }
+  .cal.ds-cal .hol { position: absolute; left: 4px; right: 4px; top: 32px; line-height: 16px; }
   /* 보드: 칸 하나가 화면의 대부분을 차지하고 옆으로 넘김 (칸이 110px 로 좁아져 카드가 찌그러졌음). 칸 수는 화면이 인라인으로 정해서 !important */
   .board.flow-board { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: 256px; scroll-snap-type: x proximity; }
   .flow-board .col { scroll-snap-align: start; }
@@ -965,6 +972,11 @@ table.t th.doc-ck, table.t td.doc-ck { text-align: center; }
   .tcards.rk-t tr, .tcards.doc-t tr { padding: 8px 12px; }
   .doc-t td:last-child { margin-left: auto; }
   /* 창 아래 버튼 줄: 한 줄에 들어오게 (업무 창에서 "다음 →"만 아래로 떨어졌음) */
+  /* 인원 관리 계정 칸 머리: 이름은 한 줄, 버튼은 그 아래 줄 (이름이 한 글자씩 세로로 꺾이고 "저장"이 잘렸음) */
+  .um-dh { flex-wrap: wrap; }
+  .um-dh .um-dt { flex: 1 1 calc(100% - 48px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .um-dh .um-sp { display: none; }
+  .um-dh .btn:last-child { margin-left: auto; }
   .modal-f { padding: 12px 16px; }
   .modal-f .btn { padding: 0 12px; }
   /* 주간보고 창: 주간 간트가 낮아야 글 칸이 보임 */

@@ -72,6 +72,6 @@ export function printReport(text, title) {
     h1{font-size:19px;border-bottom:1px solid #e5e5e5;padding-bottom:8px;margin:0 0 16px}h2{font-size:15px;margin:20px 0 8px;color:#0a0a0a}
     h3{font-size:13.5px;margin:12px 0 4px}.l2{padding-left:16px;position:relative}.l2:before{content:"-";position:absolute;left:4px}
     .l3{padding-left:30px;color:#737373}@page{margin:16mm}</style></head><body>${body}
-    <div style="margin-top:24px;font-size:11px;color:#737373">Planner Desk · ${new Date().toLocaleString("ko-KR")}</div></body></html>`);
+    <div style="margin-top:24px;font-size:11px;color:#737373">플래너 데스크 · ${new Date().toLocaleString("ko-KR")}</div></body></html>`);
   w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
 }
