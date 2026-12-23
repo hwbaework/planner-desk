@@ -135,19 +135,12 @@ function Nav() {
 }
 
 // 본문 위 경로: 프로젝트 / 전체 보기(또는 프로젝트 이름) / 화면 이름
-const SEP = <Icon n="right" className="sep" />;
+// 화면 위 경로 줄(홈 > 프로젝트 > 화면)은 없앴다: 어느 프로젝트·화면인지는 왼쪽 메뉴와 화면 제목이 알려 준다. 메뉴 접기 버튼만 남는다
 export function Crumbs() {
   const { S } = useStore();
-  const pid = S.ui.pid === "all" ? null : S.ui.pid;
-  const label = Object.fromEntries(E.TABS);
   return (
-    <nav className="tabs" id="tabs">
+    <nav className="tabs bare" id="tabs">
       <button className="ico-btn side-fold-btn" onClick={() => E.toggleSide()} title={S.ui.sideFold ? "메뉴 펴기" : "메뉴 접기"} aria-label="메뉴 접기·펴기"><Icon n={S.ui.sideFold ? "right" : "left"} /></button>
-      <span className="crumb home" onClick={E.goHome} title="전체 보기">
-        <Icon n="home" />
-      </span>{SEP}
-      <span className="crumb" onClick={() => E.selTab("dash")}>{pid ? E.projName(pid) : "전체"}</span>{SEP}
-      <b>{label[E.viewTab()] || ""}</b>
     </nav>
   );
 }

@@ -192,7 +192,7 @@ export class Desk extends DurableObject {
       DROP TABLE IF EXISTS blocked;
       CREATE TABLE IF NOT EXISTS admin (k INTEGER PRIMARY KEY CHECK (k = 1), name TEXT, salt TEXT, hash TEXT);
     `);
-    for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT", "disp TEXT", "feats TEXT", "ro TEXT", "grp TEXT", "own TEXT"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
+    for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT", "disp TEXT", "feats TEXT", "ro TEXT", "grp TEXT", "own TEXT", "dept TEXT", "title TEXT"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
     try { this.sql.exec("ALTER TABLE admin ADD COLUMN disp TEXT"); } catch {}
     // 최고 관리자가 아무도 없으면(처음 한 번) 예전 처음 관리자(admin 표, 없으면 기본 아이디)를 members 표의 최고 관리자로 옮긴다.
     //  비밀번호가 없으면 비상 비밀번호로 들어와서 인원 관리에서 새 비밀번호를 정한다. admin 표는 지우지 않음
@@ -357,7 +357,9 @@ export class Desk extends DurableObject {
   // 관리자 화면에서 바꾸기. 틀리면 오류 문구를 던짐
   // 인원 고치기. 규칙은 역할로만: 최고 관리자는 모두, 관리자는 나보다 낮은 역할(회원)만 고치고 같은 역할 이상은 보기만.
   //  역할 바꾸기·관리자 이상 만들기는 최고 관리자만. 최고 관리자는 늘 한 명 이상(마지막 한 명은 내리거나 막거나 지울 수 없음)
-  async memberEdit({ act, name, newName, pw, role, disp, grp }, me = {}) {
+  async memberEdit({ act, name, newName, pw, role, disp, grp, dept, title }, me = {}) {
+    // 소속·직급: 보여 주기만 하는 글(권한과 상관없음). 관리자가 인원 관리에서 적는다
+    const setJob = (n) => { if (dept !== undefined) this.sql.exec("UPDATE members SET dept = ? WHERE name = ?", cleanName(dept) || null, n); if (title !== undefined) this.sql.exec("UPDATE members SET title = ? WHERE name = ?", cleanName(title) || null, n); };
     name = cleanName(name);
     const m = [...this.sql.exec("SELECT name, role, active FROM members WHERE name = ?", name)][0];
     const owner = me.sid === "local" || !!me.owner;
@@ -375,6 +377,7 @@ export class Desk extends DurableObject {
       const salt = newSalt();
       this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", name, salt, await pwHash(pw, salt), Date.now(), roleV, "[]", cleanName(disp) || null);
       this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", grpV, name);
+      setJob(name);
       this.syncMember(name);
       return;
     }
@@ -391,6 +394,7 @@ export class Desk extends DurableObject {
       if (roleChange) this.sql.exec("UPDATE members SET role = ? WHERE name = ?", roleV, name);
       if (grp !== undefined || roleChange) { this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", grp === undefined && !admin ? "default" : grpV, name); this.syncMember(name); }
       if (disp !== undefined) this.setDisp(name, disp);
+      setJob(name);
       if (pw) {
         checkPw(pw);
         const salt = newSalt();
@@ -450,9 +454,9 @@ export class Desk extends DurableObject {
     for (const ws of this.liveSockets(skip)) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
     const top = me.sid === "local" || !!me.owner;
     const by = {};
-    for (const m of this.sql.exec("SELECT name, active, role, projects, disp, ro, grp FROM members ORDER BY created").toArray()) {
+    for (const m of this.sql.exec("SELECT name, active, role, projects, disp, ro, grp, dept, title FROM members ORDER BY created").toArray()) {
       const role = m.role === "owner" && !top ? "admin" : m.role || "edit";
-      by[m.name] = { id: m.name, name: m.disp || m.name, admin: role === "admin" || role === "owner", active: !!m.active, role, projects: m.projects ? JSON.parse(m.projects) : null, ro: roOf(m.ro), grp: m.grp || "", windows: 0, seen: 0, me: false };
+      by[m.name] = { id: m.name, name: m.disp || m.name, admin: role === "admin" || role === "owner", active: !!m.active, role, projects: m.projects ? JSON.parse(m.projects) : null, ro: roOf(m.ro), grp: m.grp || "", dept: m.dept || "", title: m.title || "", windows: 0, seen: 0, me: false };
     }
     for (const r of this.sql.exec("SELECT sid, uid, seen FROM sessions WHERE exp > ?", Date.now()).toArray()) {
       const u = by[r.uid];
@@ -497,7 +501,8 @@ export class Desk extends DurableObject {
           } else this.setDisp(uid, b.name);
         } catch (e) { return json({ error: e.message }, 400); }
       }
-      return json({ id: uid, name: uid ? this.dispOf(uid) : "", admin: !!me.admin, owner: !!me.owner, ro: me.admin ? [] : [...(this.access(me).ro || [])] });
+      const job = (uid && [...this.sql.exec("SELECT dept, title FROM members WHERE name = ?", uid)][0]) || {};
+      return json({ id: uid, name: uid ? this.dispOf(uid) : "", dept: job.dept || "", title: job.title || "", admin: !!me.admin, owner: !!me.owner, ro: me.admin ? [] : [...(this.access(me).ro || [])] });
     }
 
     // 관리자만: 인원 목록 · 추가 · 수정 · 막기/풀기 · 삭제

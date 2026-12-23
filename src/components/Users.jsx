@@ -58,7 +58,7 @@ export function Account() {
       <button className="me-btn" title={me.name || me.id} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}><Avatar name={me.name || me.id} size={28} /></button>
       {open ? (
         <div className="sel-pop proj-menu me-menu" role="menu">
-          <div className="me-h"><Avatar name={me.name || me.id} size={32} /><div><b>{me.name || me.id}</b><span>{me.id}</span></div></div>
+          <div className="me-h"><Avatar name={me.name || me.id} size={32} /><b>{me.name || me.id}</b></div>
           <div className="sel-sep"></div>
           <div className="sel-it" role="menuitem" onClick={go(() => E.openSettings())}><Icon n="settings" />설정</div>
           <div className="sel-it" role="menuitem" onClick={go(() => E.toggleTheme())}><Icon n="contrast" />{dark ? "라이트 모드" : "다크 모드"}</div>
@@ -110,7 +110,10 @@ export async function changeMyPw(pw, newPw) {
 }
 
 // 왼쪽 메뉴 맨 아래: 관리자만 보는 메뉴 (인원 관리 · 휴지통)
-// 왼쪽 메뉴 맨 아래 내 정보 줄: 동그라미 + 이름·아이디(누르면 설정) + 오른쪽 로그아웃. 상단의 내 이름 동그라미(Account)와 같이 둔다
+// 왼쪽 메뉴 맨 아래 내 정보 줄: 동그라미 + 이름·그 아래 소속 · 직급(누르면 설정) + 오른쪽 로그아웃. 상단의 내 이름 동그라미(Account)와 같이 둔다
+// 소속 · 직급 한 줄 (이름 아래 작은 글). 둘 다 비면 빈 글
+export const jobOf = (u) => [u?.dept, u?.title].filter(Boolean).join(" · ");
+
 export function SideMe() {
   const me = useMe();
   useStore();
@@ -119,7 +122,7 @@ export function SideMe() {
     <div className="side-me">
       <button type="button" className="side-me-b" title="설정" onClick={() => E.openSettings()}>
         <Avatar name={me.name || me.id} size={32} />
-        <span className="side-me-t"><b>{me.name || me.id}</b><span>{me.id}</span></span>
+        <span className="side-me-t"><b>{me.name || me.id}</b>{jobOf(me) ? <span>{jobOf(me)}</span> : null}</span>
       </button>
       <button type="button" className="ico-btn side-me-out" title="로그아웃" aria-label="로그아웃" onClick={() => { clearLocal(); location.href = "/__logout"; }}><Icon n="logout" /></button>
     </div>
@@ -183,7 +186,7 @@ const uniq = (a) => [...new Set(a)];
 // 버튼은 제목 줄 오른쪽(삭제·추방은 이름 옆, 저장 맨 오른쪽). 모양은 누구나 같고, 고칠 수 있는지는 역할 규칙(ro)으로만
 function MemberForm({ init, groups, onSave, top, extra, ro }) {   // ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
   const edit = !!init, self = !!init?.me;
-  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: "", role: init?.role === "view" ? "edit" : init?.role || "edit", grp: init?.grp || "default" }));
+  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: "", role: init?.role === "view" ? "edit" : init?.role || "edit", grp: init?.grp || "default", dept: init?.dept || "", title: init?.title || "" }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const all = rankOf(v.role) >= 2;   // 관리자 이상은 기능·프로젝트 모두
   return (
@@ -211,6 +214,9 @@ function MemberForm({ init, groups, onSave, top, extra, ro }) {   // ro = 보기
               {(top ? ["owner", "admin"] : all ? [v.role] : []).map((r) => <option key={r} value={"@" + r}>{ROLE_NAME[r]}</option>)}
               {top || !all ? <>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</> : null}
             </select></div>
+          {/* 소속·직급: 보여 주기만 하는 글(이름 아래). 권한과 상관없다 */}
+          <div><label>소속</label><input type="text" maxLength={20} value={v.dept} onChange={(e) => set("dept", e.target.value)} /></div>
+          <div><label>직급</label><input type="text" maxLength={20} value={v.title} onChange={(e) => set("title", e.target.value)} /></div>
         </div>
       </div>
       </div>
@@ -291,8 +297,8 @@ export function UsersView() {
   const twice = (key, fn) => { if (ask !== key) return setAsk(key); setAsk(null); fn(); };
   const save = async (v, old) => {
     const body = old
-      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, grp: v.grp, disp: v.disp || v.name }
-      : { act: "add", name: v.name, pw: RESET_PW, role: v.role, grp: v.grp, disp: v.disp || v.name };
+      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, grp: v.grp, disp: v.disp || v.name, dept: v.dept, title: v.title }
+      : { act: "add", name: v.name, pw: RESET_PW, role: v.role, grp: v.grp, disp: v.disp || v.name, dept: v.dept, title: v.title };
     if (await post(body)) { setSel(v.name); E.toast(old ? "저장됨" : `${v.disp || v.name} 추가됨`); }
   };
   const saveG = async (v, id) => {

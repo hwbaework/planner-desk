@@ -2,7 +2,7 @@ import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { PageHead, Avatar } from "../components/ui.jsx";
 import { useStore } from "../lib/store.js";
-import { useMe, renameMe, changeMyPw } from "../components/Users.jsx";
+import { useMe, renameMe, changeMyPw, jobOf } from "../components/Users.jsx";
 
 // 설정 화면 (팝업이 아니라 화면 하나 — 내 이름 동그라미 메뉴·왼쪽 메뉴 맨 아래 내 정보 줄에서 엶, engine.js 의 openSettings → 탭 "settings")
 export const tabs = ["settings"];
@@ -36,14 +36,14 @@ function MyPw() {
   );
 }
 
-// 설정 화면: 맨 위 내 프로필(동그라미 · 이름 · 아이디 · 권한) + 카드 두 줄(내 정보 | 비밀번호, 화면 | 백업). 카드 안은 줄(이름 | 값)만
+// 설정 화면: 맨 위 내 프로필(동그라미 · 이름 — 아이디·권한은 붙이지 않는다) + 카드 두 줄(내 정보 | 비밀번호, 화면 | 백업). 카드 안은 줄(이름 | 값)만
 // 글자 크기·테마·알림은 고르는 즉시 적용(이 브라우저에만, E.setPrefs) — 저장 버튼 없음. 이름은 칸을 벗어날 때, 비밀번호는 "비밀번호 변경"
 export default function SettingsView() {
   const me = useMe();
   const { S } = useStore();
   const [sure, setSure] = useState(false);
   if (!me) return null;
-  const admin = !!me.admin, owner = !!me.owner;
+  const owner = !!me.owner;
   const prefs = () => ({ fontScale: E.pref("fontScale"), theme: E.pref("theme"), desktopNotify: E.pref("desktopNotify") });
   const put = (k) => (e) => {
     const turnOn = k === "desktopNotify" && e.target.value === "on" && E.pref("desktopNotify") !== "on";
@@ -51,19 +51,20 @@ export default function SettingsView() {
     if (turnOn) E.enableNotify();
   };
   const sel = (k, l, opts) => <div className="set-row"><label>{l}</label><select value={String(E.pref(k))} onChange={put(k)}>{opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></div>;
-  // 백업 불러오기 = 백업 파일(.json)로 모든 데이터를 통째로 바꿈 → 최고 관리자만 (서버도 막음), 두 번 눌러야 파일을 고름
+  // 백업(내보내기·불러오기)은 최고 관리자만 보인다 — 내보내기는 데이터를 파일로 들고 나가는 길이라. 불러오기 = 백업 파일(.json)로 모든 데이터를 통째로 바꿈 → 최고 관리자만 (서버도 막음), 두 번 눌러야 파일을 고름
   const load = () => { if (!sure) { setSure(true); setTimeout(() => setSure(false), 4000); return; } setSure(false); E.$("importFile").click(); };
-  const nm = me.name || me.id || "", role = owner ? "최고 관리자" : admin ? "관리자" : "회원";
+  const nm = me.name || me.id || "";
   return (
     <>
       <PageHead title="설정" actions={<button type="button" className="btn" onClick={() => E.openHelp()}>사용 안내</button>} />
-      <div className="set-me"><Avatar name={nm} size={48} /><div><b>{nm}</b><span>{me.id} · {role}</span></div></div>
+      <div className="set-me"><Avatar name={nm} size={48} /><div><b>{nm}</b>{jobOf(me) ? <span>{jobOf(me)}</span> : null}</div></div>
       <div className="set">
         <div className="card">
           <div className="card-h"><h3>내 정보</h3></div>
           <div className="set-row"><label>이름</label><MyName name={nm} /></div>
           <div className="set-row"><label>아이디</label><span>{me.id}</span></div>
-          <div className="set-row"><label>권한</label><span>{role}</span></div>
+          {me.dept ? <div className="set-row"><label>소속</label><span>{me.dept}</span></div> : null}
+          {me.title ? <div className="set-row"><label>직급</label><span>{me.title}</span></div> : null}
         </div>
         <MyPw />
         <div className="card">
@@ -72,13 +73,15 @@ export default function SettingsView() {
           {sel("theme", "테마", [["light", "화이트"], ["dark", "다크"]])}
           {sel("desktopNotify", "알림", [["off", "끄기"], ["on", "켜기"]])}
         </div>
-        <div className="card">
-          <div className="card-h"><h3>백업</h3></div>
-          <div className="set-row">
-            <button type="button" className="btn" onClick={() => E.download(E.fileName("json", E.projShortNames(), "업무관리 데이터"), JSON.stringify(S, null, 1), "application/json")}>백업 내보내기</button>
-            {owner ? <button type="button" className={"btn" + (sure ? " danger" : "")} onClick={load}>{sure ? "한 번 더 누르면 파일 고르기 (지금 데이터를 바꿈)" : "백업 불러오기"}</button> : null}
+        {owner ? (
+          <div className="card">
+            <div className="card-h"><h3>백업</h3></div>
+            <div className="set-row">
+              <button type="button" className="btn" onClick={() => E.download(E.fileName("json", E.projShortNames(), "업무관리 데이터"), JSON.stringify(S, null, 1), "application/json")}>백업 내보내기</button>
+              <button type="button" className={"btn" + (sure ? " danger" : "")} onClick={load}>{sure ? "한 번 더 누르면 파일 고르기 (지금 데이터를 바꿈)" : "백업 불러오기"}</button>
+            </div>
           </div>
-        </div>
+        ) : null}
       </div>
     </>
   );
