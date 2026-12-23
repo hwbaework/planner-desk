@@ -308,6 +308,18 @@ export class Desk extends DurableObject {
       if (!Array.isArray(st.reportForms) && [...this.sql.exec("SELECT 1 FROM items WHERE col = 'projects' LIMIT 1")].length) this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('settings', ?)", JSON.stringify({ ...st, reportForms: OLD_FORMS }));
       this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('forms1', '1')");
     });
+    // 쓰던 회사의 양식은 이미 있던 프로젝트에도 그대로: 예전에는 프로젝트가 전체 보기 목록을 물려받아 보였으므로, 처음 한 번 그 목록을 프로젝트마다 복사한다(그 뒤로는 따로).
+    //  샘플부터 시작한 새 회사는 해당 없음. 그새 샘플에 덧붙여 쓴 프로젝트는 쓰던 양식 뒤에 그대로 붙임
+    if (![...this.sql.exec("SELECT 1 FROM meta WHERE key = 'forms2'")].length) ctx.storage.transactionSync(() => {
+      const l = (JSON.parse([...this.sql.exec("SELECT data FROM meta WHERE key = 'settings'")][0]?.data || "null") || {}).reportForms;
+      if (Array.isArray(l) && l.length && !l.some((f) => f.id === "sample")) for (const r of this.sql.exec("SELECT id, data FROM items WHERE col = 'projects'").toArray()) {
+        const p = JSON.parse(r.data), own = Array.isArray(p.reportForms) ? p.reportForms : null;
+        if (p.kind === "team" || (own && !own.some((f) => f.id === "sample"))) continue;   // 이미 자기 양식이 있으면 그대로
+        p.reportForms = [...l, ...(own || []).filter((f) => !(f.id === "sample" && f.l === "샘플"))];
+        this.sql.exec("UPDATE items SET data = ? WHERE col = 'projects' AND id = ?", JSON.stringify(p), r.id);
+      }
+      this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('forms2', '1')");
+    });
     // 예전에 이름 글자로 저장한 사람은 처음 한 번 아이디로 옮긴다 (같은 이름이 여럿이거나 계정이 없는 이름은 글자 그대로)
     if (![...this.sql.exec("SELECT 1 FROM meta WHERE key = 'names1'")].length) ctx.storage.transactionSync(() => { this.linkNames(); this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('names1', '1')"); });
     // 아이디(name) = 로그인할 때 쓰는 값, 이름(disp) = 화면에 보이는 값. 이름이 비면 아이디를 그대로 보임

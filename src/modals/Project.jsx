@@ -6,6 +6,7 @@ import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { useForm, FormBody, isWide, formButtons } from "./kit/form.jsx";
 import { Gone } from "./Task.jsx";
+import { startForms } from "../lib/forms.js";
 
 // 프로젝트 추가·정보 
 export const opens = ["editProject"];
@@ -70,7 +71,7 @@ function ProjectForm({ id }) {
     if (id) Object.assign(p, v);
     if (keyChanged) { E.wbsAutoIds(id); const nk = E.wbsIdPrefix(id); S.tasks.filter((x) => x.projectId === id && /-T\d+$/.test(x.code || "")).forEach((x) => (x.code = x.code.replace(/^.*-T(\d+)$/, `${nk}-T$1`))); }
     else if (!id) {
-      const np = Object.assign({ id: E.uid("p"), color: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] }, v);
+      const np = Object.assign({ id: E.uid("p"), color: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] }, v.kind === "team" ? {} : startForms(), v);
       S.projects.push(np); S.ui.pid = np.id; S.ui.space = E.kindOf(np);
     }
     E.commit();
