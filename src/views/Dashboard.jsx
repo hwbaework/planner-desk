@@ -32,7 +32,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHead title={`전체 ${E.spaceName()} 현황`}
-        actions={E.canMake(E.space()) ? <button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />{E.spaceName()} 추가</button> : null} />
+        actions={<button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />{E.spaceName()} 추가</button>} />
       <Watch pid={pid} />
       <div className="grid2 mt-[16px]">
         <div className="card"><div className="card-h"><h3>다가오는 일정</h3><div className="actions"><IconBtn icon="calendar" title="캘린더 보기" onClick={() => selTab("cal")} /></div></div><UpcomingList pid={pid} n={30} /></div>

@@ -36,7 +36,7 @@ function TrashModal() {
   const n = items?.length || 0;
   return (
     <Modal title={`휴지통${n ? " · " + n : ""}`} wide buttons={[
-      ...(n ? [{ l: sure === "all" ? "한 번 더 누르면 전부 삭제" : "비우기", cls: "left danger", fn: twice("all", empty) }] : []),
+      ...(n && E.isOwner() ? [{ l: sure === "all" ? "한 번 더 누르면 전부 삭제" : "비우기", cls: "left danger", fn: twice("all", empty) }] : []),
       { l: "닫기", close: true },
     ]}>
       {!items ? <div className="empty">불러오는 중</div> : !n ? <div className="empty">비어 있어</div> : (
@@ -50,7 +50,7 @@ function TrashModal() {
                   <td className="nowrap small muted">{it.by} · {when(it.at)}</td>
                   <td className="nowrap" style={{ textAlign: "right" }}>
                     {GONE.includes(it.col) ? null : <><button className="btn sm" onClick={() => restore(it)}>되살리기</button>{" "}</>}
-                    <button className="btn sm danger" onClick={twice(key, () => purge(it))}>{sure === key ? "한 번 더 누르면 삭제" : "완전 삭제"}</button>
+                    {E.isOwner() ? <button className="btn sm danger" onClick={twice(key, () => purge(it))}>{sure === key ? "한 번 더 누르면 삭제" : "완전 삭제"}</button> : null}
                   </td>
                 </tr>
               );

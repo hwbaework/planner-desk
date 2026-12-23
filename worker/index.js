@@ -9,10 +9,8 @@
 import { DurableObject } from "cloudflare:workers";
 
 // 화면의 상태(S)에서 배열로 들고 있는 항목 종류. 이 밖의 값(설정·번호)은 meta에 통째로 저장
-// 기능 권한 = 새로 만들 수 있는 공간(프로젝트 · 팀). 관리자가 인원 관리에서 켜 줌. 칸이 빈 예전 계정은 지금처럼 프로젝트만
-export const FEATS = ["project", "team"];
+// 프로젝트·팀 만들기는 누구나 한다(만든 사람에게 그 권한이 붙음). 예전 "기능 권한"(members.feats · groups.feats)은 쓰지 않는다 — 칸은 남겨 둠
 const roOf = (v) => { try { const a = v ? JSON.parse(v) : []; return Array.isArray(a) ? a.filter((x) => typeof x === "string") : []; } catch { return []; } };
-const featsOf = (v) => { try { const a = v == null ? ["project"] : JSON.parse(v); return Array.isArray(a) ? FEATS.filter((f) => a.includes(f)) : ["project"]; } catch { return ["project"]; } };
 export const COLS = ["projects", "tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"];
 const META = ["v", "updatedAt", "settings", "seq"];
 
@@ -201,7 +199,7 @@ export class Desk extends DurableObject {
     if (![...this.sql.exec("SELECT 1 FROM members WHERE role = 'owner'")].length) {
       const a = this.adminRow(), nm = a?.name || ADMIN_NAME;
       if ([...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nm)].length) this.sql.exec("UPDATE members SET role = 'owner', active = 1 WHERE name = ?", nm);
-      else this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp, feats) VALUES (?, ?, ?, 1, 0, 'owner', NULL, ?, ?)", nm, a?.salt || "", a?.hash || "", a?.disp || null, JSON.stringify(FEATS));
+      else this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, 0, 'owner', NULL, ?)", nm, a?.salt || "", a?.hash || "", a?.disp || null);
     }
     // 권한 묶음(groups): 관리자가 권한(기능 권한 · 프로젝트/팀 · 보기만인 것)을 정해 두고 거기에 사람을 넣는다(members.grp, 한 사람 = 묶음 하나).
     //  회원의 권한 = 묶음 권한 + 자기가 만든 프로젝트·팀(members.own). 계산한 값은 예전처럼 members.projects·ro·feats 에 적어 둔다(syncMember) — access() 는 그대로.
@@ -209,14 +207,14 @@ export class Desk extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT, projects TEXT, ro TEXT, feats TEXT, created INTEGER)");
     if (![...this.sql.exec("SELECT 1 FROM meta WHERE key = 'groups1'")].length) {
       const allIds = this.sql.exec("SELECT id FROM items WHERE col = 'projects'").toArray().map((r) => r.id), by = {};
-      for (const m of this.sql.exec("SELECT name, role, projects, ro, feats FROM members WHERE grp IS NULL ORDER BY created").toArray()) {
+      for (const m of this.sql.exec("SELECT name, role, projects, ro FROM members WHERE grp IS NULL ORDER BY created").toArray()) {
         if (m.role === "owner" || m.role === "admin") continue;
-        const pj = m.projects ? roOf(m.projects) : allIds, ro = roOf(m.ro).filter((x) => pj.includes(x)), ft = featsOf(m.feats);
-        if (!pj.length && !ft.length) continue;   // 아무 권한도 없던 사람은 묶음 없이 둠
-        const sig = JSON.stringify([[...pj].sort(), [...ro].sort(), ft]);
+        const pj = m.projects ? roOf(m.projects) : allIds, ro = roOf(m.ro).filter((x) => pj.includes(x));
+        if (!pj.length) continue;   // 아무 권한도 없던 사람은 묶음 없이 둠
+        const sig = JSON.stringify([[...pj].sort(), [...ro].sort()]);
         if (!by[sig]) {
           by[sig] = "g" + Date.now().toString(36) + Object.keys(by).length;
-          this.sql.exec("INSERT INTO groups (id, name, projects, ro, feats, created) VALUES (?, ?, ?, ?, ?, ?)", by[sig], "권한 " + Object.keys(by).length, JSON.stringify(pj), JSON.stringify(ro), JSON.stringify(ft), Date.now() + Object.keys(by).length);
+          this.sql.exec("INSERT INTO groups (id, name, projects, ro, created) VALUES (?, ?, ?, ?, ?)", by[sig], "권한 " + Object.keys(by).length, JSON.stringify(pj), JSON.stringify(ro), Date.now() + Object.keys(by).length);
         }
         this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", by[sig], m.name);
       }
@@ -240,11 +238,11 @@ export class Desk extends DurableObject {
   //  (role "view" = 보기만, projects null = 전부: 지금 화면에선 안 쓰지만 서버는 지원)
   access(me) {
     if (!me || me.admin) return { key: "*", admin: true, owner: !me || !!me.owner, all: true, edit: true, uid: me?.uid };
-    const m = [...this.sql.exec("SELECT role, projects, active, feats, ro FROM members WHERE name = ?", me.uid)][0];
-    if (!m || !m.active) return { key: "x", all: false, edit: false, set: new Set(), feats: [] };
+    const m = [...this.sql.exec("SELECT role, projects, active, ro FROM members WHERE name = ?", me.uid)][0];
+    if (!m || !m.active) return { key: "x", all: false, edit: false, set: new Set() };
     const list = m.projects ? JSON.parse(m.projects) : null;
     // ro = 보기 권한 가운데 "보기"만인 프로젝트·팀 (보이기는 하고 고치기는 서버가 막음). 나머지는 "고침"(추가·수정·삭제)
-    return { key: m.role + ":" + (m.projects || "*") + ":" + (m.ro || ""), uid: me.uid, all: !list, edit: m.role !== "view", set: new Set(list || []), ro: new Set(roOf(m.ro)), feats: featsOf(m.feats) };
+    return { key: m.role + ":" + (m.projects || "*") + ":" + (m.ro || ""), uid: me.uid, all: !list, edit: m.role !== "view", set: new Set(list || []), ro: new Set(roOf(m.ro)) };
   }
   accessOfWs(ws) {
     const sid = this.ctx.getTags(ws)[0];
@@ -282,29 +280,24 @@ export class Desk extends DurableObject {
     if (acc.all) return [];
     // 새 프로젝트 (서버에 아직 없는 것) 는 만든 사람 몫
     const made = ops.filter((op) => op.col === "projects" && op.t === "put" && !this.itemOf("projects", op.id)).map((op) => op.id);
-    // 새 프로젝트·팀은 관리자가 인원 관리 "기능 권한"에서 켜 준 것만 만든다
-    for (const op of ops) if (made.includes(op.id) && !(acc.feats || []).includes(op.data?.kind === "team" ? "team" : "project")) throw new Error(op.data?.kind === "team" ? "팀을 만들 권한이 없습니다" : "프로젝트를 만들 권한이 없습니다");
     const mine = { ...acc, set: new Set([...acc.set, ...made]) };
     for (const op of ops) {
       const old = this.itemOf(op.col, op.id);
-      // 구분(프로젝트 | 팀)을 바꾸는 것도 그 종류를 만들 권한이 있어야 (팀을 만든 뒤 프로젝트로 바꾸는 길을 막음)
-      if (old && op.col === "projects" && op.t === "put" && (old.kind || "") !== (op.data?.kind || "") && !(acc.feats || []).includes(op.data?.kind === "team" ? "team" : "project"))
-        throw new Error(op.data?.kind === "team" ? "팀으로 바꿀 권한이 없습니다" : "프로젝트로 바꿀 권한이 없습니다");
       if (old && !this.sees(mine, op.col, old)) throw new Error("권한이 없는 프로젝트입니다");
       if (op.t === "put" && !this.sees(mine, op.col, op.data)) throw new Error("권한이 없는 프로젝트입니다");
     }
     return made;
   }
   // 권한 묶음 목록 · 그 사람의 권한을 묶음에서 다시 계산(묶음 권한 + 자기가 만든 것) · 묶음 저장/삭제
-  groups() { return this.sql.exec("SELECT id, name, projects, ro, feats FROM groups ORDER BY created").toArray().map((g) => ({ id: g.id, name: g.name || "", projects: roOf(g.projects), ro: roOf(g.ro), feats: featsOf(g.feats || "[]") })); }
+  groups() { return this.sql.exec("SELECT id, name, projects, ro FROM groups ORDER BY created").toArray().map((g) => ({ id: g.id, name: g.name || "", projects: roOf(g.projects), ro: roOf(g.ro) })); }
   syncMember(name) {
     const m = [...this.sql.exec("SELECT grp, own FROM members WHERE name = ?", name)][0];
     if (!m) return;
     const g = m.grp && this.groups().find((x) => x.id === m.grp), own = roOf(m.own);
-    this.sql.exec("UPDATE members SET projects = ?, ro = ?, feats = ? WHERE name = ?", JSON.stringify([...new Set([...(g ? g.projects : []), ...own])]), JSON.stringify(g ? g.ro.filter((x) => !own.includes(x)) : []), JSON.stringify(g ? g.feats : []), name);
+    this.sql.exec("UPDATE members SET projects = ?, ro = ? WHERE name = ?", JSON.stringify([...new Set([...(g ? g.projects : []), ...own])]), JSON.stringify(g ? g.ro.filter((x) => !own.includes(x)) : []), name);
     this.resendTo(name);
   }
-  groupEdit({ act, id, name, projects, ro, feats, people }) {
+  groupEdit({ act, id, name, projects, ro, people }) {
     const list = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === "string") : []);
     id = String(id || "");
     const inIt = () => this.sql.exec("SELECT name FROM members WHERE grp = ?", id).toArray().map((r) => r.name);
@@ -318,9 +311,9 @@ export class Desk extends DurableObject {
     }
     name = String(name || "").trim().slice(0, 40);
     if (!name) throw new Error("권한 이름을 넣어 주세요");
-    const pj = list(projects), rv = list(ro).filter((x) => pj.includes(x)), ft = FEATS.filter((f) => list(feats).includes(f));
-    if (id && [...this.sql.exec("SELECT 1 FROM groups WHERE id = ?", id)].length) this.sql.exec("UPDATE groups SET name = ?, projects = ?, ro = ?, feats = ? WHERE id = ?", name, JSON.stringify(pj), JSON.stringify(rv), JSON.stringify(ft), id);
-    else { id = "g" + Date.now().toString(36); this.sql.exec("INSERT INTO groups (id, name, projects, ro, feats, created) VALUES (?, ?, ?, ?, ?, ?)", id, name, JSON.stringify(pj), JSON.stringify(rv), JSON.stringify(ft), Date.now()); }
+    const pj = list(projects), rv = list(ro).filter((x) => pj.includes(x));
+    if (id && [...this.sql.exec("SELECT 1 FROM groups WHERE id = ?", id)].length) this.sql.exec("UPDATE groups SET name = ?, projects = ?, ro = ? WHERE id = ?", name, JSON.stringify(pj), JSON.stringify(rv), id);
+    else { id = "g" + Date.now().toString(36); this.sql.exec("INSERT INTO groups (id, name, projects, ro, created) VALUES (?, ?, ?, ?, ?)", id, name, JSON.stringify(pj), JSON.stringify(rv), Date.now()); }
     const was = inIt(), now = people === undefined ? was : list(people);
     for (const n of was) if (!now.includes(n)) this.sql.exec("UPDATE members SET grp = 'default' WHERE name = ?", n);   // 뺀 사람은 기본 권한으로
     for (const n of now) this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", id, n);
@@ -380,7 +373,7 @@ export class Desk extends DurableObject {
       if (rank(roleV) >= 2 && !owner) throw new Error("관리자는 최고 관리자만 만들 수 있습니다");
       if (m) throw new Error("이미 있는 아이디입니다");
       const salt = newSalt();
-      this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp, feats) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)", name, salt, await pwHash(pw, salt), Date.now(), roleV, "[]", cleanName(disp) || null, "[]");
+      this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", name, salt, await pwHash(pw, salt), Date.now(), roleV, "[]", cleanName(disp) || null);
       this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", grpV, name);
       this.syncMember(name);
       return;
@@ -457,9 +450,9 @@ export class Desk extends DurableObject {
     for (const ws of this.liveSockets(skip)) for (const t of this.ctx.getTags(ws)) online[t] = (online[t] || 0) + 1;
     const top = me.sid === "local" || !!me.owner;
     const by = {};
-    for (const m of this.sql.exec("SELECT name, active, role, projects, disp, feats, ro, grp FROM members ORDER BY created").toArray()) {
+    for (const m of this.sql.exec("SELECT name, active, role, projects, disp, ro, grp FROM members ORDER BY created").toArray()) {
       const role = m.role === "owner" && !top ? "admin" : m.role || "edit";
-      by[m.name] = { id: m.name, name: m.disp || m.name, admin: role === "admin" || role === "owner", active: !!m.active, role, projects: m.projects ? JSON.parse(m.projects) : null, ro: roOf(m.ro), feats: featsOf(m.feats), grp: m.grp || "", windows: 0, seen: 0, me: false };
+      by[m.name] = { id: m.name, name: m.disp || m.name, admin: role === "admin" || role === "owner", active: !!m.active, role, projects: m.projects ? JSON.parse(m.projects) : null, ro: roOf(m.ro), grp: m.grp || "", windows: 0, seen: 0, me: false };
     }
     for (const r of this.sql.exec("SELECT sid, uid, seen FROM sessions WHERE exp > ?", Date.now()).toArray()) {
       const u = by[r.uid];
@@ -492,9 +485,19 @@ export class Desk extends DurableObject {
       const uid = me.uid || "";
       if (request.method === "POST") {
         const b = await request.json().catch(() => ({}));
-        try { this.setDisp(uid, b.name); } catch (e) { return json({ error: e.message }, 400); }
+        try {
+          // 내 비밀번호 바꾸기(설정 화면): 지금 비밀번호가 맞아야 바뀐다. 내 다른 창(다른 브라우저)의 로그인은 끊고 이 창은 그대로
+          if (b.newPw !== undefined) {
+            if (!uid || (await this.memberCheck(uid, String(b.pw || ""))) === "") throw new Error("지금 비밀번호가 맞지 않습니다");
+            const pw = String(b.newPw || "");
+            if (pw.length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요");
+            const salt = newSalt();
+            this.sql.exec("UPDATE members SET salt = ?, hash = ? WHERE name = ?", salt, await pwHash(pw, salt), uid);
+            this.sql.exec("DELETE FROM sessions WHERE uid = ? AND sid != ?", uid, String(me.sid || ""));
+          } else this.setDisp(uid, b.name);
+        } catch (e) { return json({ error: e.message }, 400); }
       }
-      return json({ id: uid, name: uid ? this.dispOf(uid) : "", admin: !!me.admin, owner: !!me.owner, feats: me.admin ? FEATS : this.access(me).feats || [], ro: me.admin ? [] : [...(this.access(me).ro || [])] });
+      return json({ id: uid, name: uid ? this.dispOf(uid) : "", admin: !!me.admin, owner: !!me.owner, ro: me.admin ? [] : [...(this.access(me).ro || [])] });
     }
 
     // 관리자만: 인원 목록 · 추가 · 수정 · 막기/풀기 · 삭제
@@ -512,6 +515,8 @@ export class Desk extends DurableObject {
       if (!me.admin) return json({ error: "관리자만 할 수 있습니다" }, 403);
       if (request.method === "POST") {
         const b = await request.json().catch(() => ({}));
+        // 완전 삭제(하나·전부 비우기)는 최고 관리자만 — 관리자는 보고 되살리기만 (지운 것을 휴지통에서 되살릴 수 있다는 안전장치를 관리자가 없애지 못하게)
+        if ((b.act === "empty" || b.act === "purge") && !(me.sid === "local" || me.owner)) return json({ error: "완전 삭제는 최고 관리자만 할 수 있습니다" }, 403);
         if (b.act === "empty") this.sql.exec("DELETE FROM trash");
         if (b.act === "purge") this.sql.exec("DELETE FROM trash WHERE col = ? AND id = ?", String(b.col || ""), String(b.id || ""));
       }

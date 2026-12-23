@@ -73,7 +73,7 @@ export function Account() {
 // 로그인한 나 ({ id: 아이디, name: 이름, admin }). 한 번만 물어봄. 화면에 쓰는 내 이름은 name (아이디는 로그인용)
 let meP = null;
 const ME_EV = "pd-me";
-const takeMe = (m) => { E.setAccount(m?.name || m?.id, !!m?.admin, m?.feats || [], !!m?.owner, m?.ro || []); return m; };
+const takeMe = (m) => { E.setAccount(m?.name || m?.id, !!m?.admin, !!m?.owner, m?.ro || []); return m; };
 export function useMe() {
   const [me, setMe] = useState(null);
   useEffect(() => {
@@ -84,7 +84,7 @@ export function useMe() {
   }, []);
   return me;
 }
-// 역할·기능 권한이 바뀌면 서버가 데이터를 통째로 다시 보낸다: 그때 내 계정(관리자·만들 수 있는 것)도 다시 받아 메뉴·버튼이 새로고침 없이 새 권한을 따르게
+// 역할·권한이 바뀌면 서버가 데이터를 통째로 다시 보낸다: 그때 내 계정(관리자·보기만인 곳)도 다시 받아 메뉴·버튼이 새로고침 없이 새 권한을 따르게
 onRemote((kind, snap) => {
   if (!snap || !meP) return;   // 처음 받을 때는 useMe 가 물어봄
   fetch("/api/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((m) => {
@@ -101,7 +101,31 @@ export async function renameMe(name) {
   meP = Promise.resolve(takeMe(j)); window.dispatchEvent(new Event(ME_EV)); E.toast("이름을 바꿨어"); return true;
 }
 
+// 내 비밀번호 바꾸기 (설정 화면): 지금 비밀번호가 맞아야 서버가 바꿈
+export async function changeMyPw(pw, newPw) {
+  const r = await fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pw, newPw }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { E.toast(j.error || "실패"); return false; }
+  E.toast("비밀번호를 바꿨어"); return true;
+}
+
 // 왼쪽 메뉴 맨 아래: 관리자만 보는 메뉴 (인원 관리 · 휴지통)
+// 왼쪽 메뉴 맨 아래 내 정보 줄: 동그라미 + 이름·아이디(누르면 설정) + 오른쪽 로그아웃. 상단의 내 이름 동그라미(Account)와 같이 둔다
+export function SideMe() {
+  const me = useMe();
+  useStore();
+  if (!me || !me.id) return null;
+  return (
+    <div className="side-me">
+      <button type="button" className="side-me-b" title="설정" onClick={() => E.openSettings()}>
+        <Avatar name={me.name || me.id} size={32} />
+        <span className="side-me-t"><b>{me.name || me.id}</b><span>{me.id}</span></span>
+      </button>
+      <button type="button" className="ico-btn side-me-out" title="로그아웃" aria-label="로그아웃" onClick={() => { clearLocal(); location.href = "/__logout"; }}><Icon n="logout" /></button>
+    </div>
+  );
+}
+
 export function AdminNav() {
   useStore();
   const me = useMe();
@@ -194,10 +218,10 @@ function MemberForm({ init, groups, onSave, top, extra, ro }) {   // ro = 보기
   );
 }
 
-// 권한 묶음 상세: 이름 · 기능 권한(새로 만들 수 있는 것) · 프로젝트/팀(줄마다 보기 | 전체) · 사람(이 권한을 받는 회원, 한 사람 = 묶음 하나).
+// 권한 묶음 상세: 이름 · 프로젝트/팀(줄마다 보기 | 전체) · 사람(이 권한을 받는 회원, 한 사람 = 묶음 하나).
 // 관리자가 권한을 먼저 정하고 거기에 사람을 넣는다. 사람마다 따로 권한을 주지 않는다
 function GroupForm({ init, projects, users, onSave, extra }) {
-  const [v, setV] = useState(() => ({ name: init?.name || "", feats: init?.feats ?? [], projects: init?.projects ?? [], ro: init?.ro ?? [], people: init ? users.filter((u) => u.grp === init.id).map((u) => u.id) : [] }));
+  const [v, setV] = useState(() => ({ name: init?.name || "", projects: init?.projects ?? [], ro: init?.ro ?? [], people: init ? users.filter((u) => u.grp === init.id).map((u) => u.id) : [] }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const lv = (id) => (!v.projects.includes(id) ? "" : v.ro.includes(id) ? "ro" : "rw");
   const put = (ids, L) => setV((o) => ({ ...o, projects: L ? uniq([...o.projects, ...ids]) : o.projects.filter((x) => !ids.includes(x)), ro: L === "ro" ? uniq([...o.ro, ...ids]) : o.ro.filter((x) => !ids.includes(x)) }));
@@ -209,11 +233,9 @@ function GroupForm({ init, projects, users, onSave, extra }) {
         <span className="um-sp" />
         <button type="button" className="btn primary" onClick={() => onSave(v)}>{init ? "저장" : "추가"}</button>
       </div>
-      <div className="um-sec um-two">
-        <div><div className="um-h">이름</div>
-          <input type="text" className="um-grp" maxLength={40} value={v.name} onChange={(e) => set("name", e.target.value)} /></div>
-        <div><div className="um-h">기능 권한</div>
-        <div className="perm-row">{[["project", "프로젝트 만들기"], ["team", "팀 만들기"]].map(([k, nm]) => { const on = v.feats.includes(k); return <button type="button" key={k} className={"chip" + (on ? " active" : "")} aria-pressed={on} onClick={() => set("feats", on ? v.feats.filter((x) => x !== k) : [...v.feats, k])}>{nm}</button>; })}</div></div>
+      <div className="um-sec">
+        <div className="um-h">이름</div>
+        <input type="text" className="um-grp" maxLength={40} value={v.name} onChange={(e) => set("name", e.target.value)} />
       </div>
       <Levels lv={lv} put={put} groups={E.SPACES.map(([k, nm]) => ({ k, nm, items: projects.filter((p) => E.kindOf(p) === k) }))} />
       <div className="um-sec">

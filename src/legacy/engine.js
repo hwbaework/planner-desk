@@ -224,8 +224,8 @@ const SPACES = [["", "프로젝트"], ["team", "팀"]];
 const kindOf = (p) => p?.kind || "";
 function space() {
   const cur = S.ui.pid !== "all" && proj(S.ui.pid); if (cur && !cur.archived) return (S.ui.space = kindOf(cur));
-  const want = S.ui.space || "", live = S.projects.filter((p) => !p.archived);
-  return !ADMIN && !canMake(want || "project") && live.length && !live.some((p) => kindOf(p) === want) ? kindOf(live[0]) : want;   // 그 공간을 만들 수 있는 사람도 빈 공간을 고름   // 관리자는 빈 공간도 고를 수 있다(팀을 처음 만들 때)
+  const want = S.ui.space || "";
+  return want;   // 빈 공간도 고를 수 있다(누구나 프로젝트·팀을 만든다)
 }
 const spaceName = (k = space()) => (SPACES.find((x) => x[0] === k) || SPACES[0])[1];
 // 공간마다 메뉴가 다르다: 프로젝트 = 아래 NAV_GROUPS(대시보드·캘린더·업무 …), 팀 = 데일리 스크럼 하나.
@@ -233,6 +233,7 @@ const spaceName = (k = space()) => (SPACES.find((x) => x[0] === k) || SPACES[0])
 const SPACE_NAV = { team: [["팀", ["scrum"]]] };
 function navGroups() { return SPACE_NAV[space()] || NAV_GROUPS; }
 function viewTab() {
+  if (S.ui.tab === "settings") return "settings";   // 설정: 누구나, 공간과 상관없는 화면
   if (S.ui.tab === "users") return ADMIN ? "users" : (SPACE_NAV[space()] ? SPACE_NAV[space()][0][1][0] : "dash");   // 인원 관리(관리자만): 공간과 상관없는 화면
   const t = S.ui.tab === "start" ? "dash" : S.ui.tab;   // 예전 처음 화면(start)은 없앴다
   const own = SPACE_NAV[space()], keys = (own || []).flatMap((g) => g[1]);
@@ -240,7 +241,8 @@ function viewTab() {
   return Object.values(SPACE_NAV).some((g) => g.some((x) => x[1].includes(t))) ? "dash" : t;
 }
 // 인원 관리 화면에 있다가 프로젝트·팀·공간을 고르면 보던 화면으로 돌아간다(안 그러면 인원 관리에 그대로 남음)
-function leaveUsers() { if (S.ui.tab === "users") S.ui.tab = S.ui.tabBack || "dash"; }
+const OFF_NAV = ["users", "settings"];   // 메뉴(공간·프로젝트)와 상관없는 화면: 프로젝트·팀·공간을 고르면 보던 화면으로 나간다
+function leaveUsers() { if (OFF_NAV.includes(S.ui.tab)) S.ui.tab = S.ui.tabBack || "dash"; }
 function selSpace(k) { leaveUsers(); S.ui.space = k; S.ui.pid = "all"; persistUI(); render(); }
 function activeProjects() { const sp = space(); return S.projects.filter((p) => !p.archived && kindOf(p) === sp); }
 // 창의 "프로젝트" 셀렉트 목록 = 그 항목의 프로젝트와 같은 종류(프로젝트 | 팀)의 것 + 자기 프로젝트. 지금 공간과 다른 항목을 열어도(데일리 스크럼에서 연 담당 프로젝트 업무)
@@ -324,7 +326,7 @@ const NAV_GROUPS = [["한눈에", ["dash", "cal", "timeline"]], ["관리", ["tas
 const NAV_ALERT = { risks: ["risk"], tasks: ["task"], docs: ["doc"] };   // computeAlerts 가 내는 종류(업무·산출물·이슈)만
 function selProject(id) { leaveUsers(); S.ui.pid = id; persistUI(); render(); }
 function selTab(k) {
-  if (k === "users" && S.ui.tab !== "users") S.ui.tabBack = S.ui.tab;
+  if (OFF_NAV.includes(k) && !OFF_NAV.includes(S.ui.tab)) S.ui.tabBack = S.ui.tab;
   if (k === "wbs") { k = "timeline"; S.ui.tlKinds.wbs = 1; }   // 기능정의서·화면·TC 화면은 없앰   // WBS 화면은 타임라인(WBS) 하나로 합침
   S.ui.tab = k === "ho" || k === "data" || k === "board" ? "tasks" : k; persistUI(); render();
 }
@@ -859,17 +861,13 @@ function moveDoc(id, beforeId, after) {
 // 내 이름 = 로그인한 계정 이름(설정에 따로 적지 않음). 예전 설정값은 계정을 모를 때만
 let ACCOUNT = "";
 let ADMIN = false, OWNER = false;
-let FEATS = [];   // 기능 권한(새로 만들 수 있는 공간: project · team) — 관리자가 인원 관리에서 켜 줌, 관리자는 전부
-function setAccount(n, admin, feats, owner, ro) { ACCOUNT = n || ""; if (admin !== undefined) ADMIN = !!admin; if (feats !== undefined) FEATS = feats || []; if (owner !== undefined) OWNER = !!owner; if (ro !== undefined) RO = new Set(ro || []); }
+function setAccount(n, admin, owner, ro) { ACCOUNT = n || ""; if (admin !== undefined) ADMIN = !!admin; if (owner !== undefined) OWNER = !!owner; if (ro !== undefined) RO = new Set(ro || []); }
 // 보기 권한은 두 단계: 보기(보이기만) · 고침(추가·수정·삭제). "보기"만인 프로젝트·팀은 창이 잠긴 채 열리고(Modal 의 pid) 새로 추가하지 못한다. 서버도 막음
 let RO = new Set();
 const canEdit = (pid) => ADMIN || !RO.has(pid);
 const roHere = () => (S.ui.pid !== "all" ? !canEdit(S.ui.pid) : !activeProjects().some((p) => canEdit(p.id)));
 const noAdd = (id) => !id && roHere() && (toast("보기 권한만 있어 추가할 수 없어"), true);
-const canMake = (k) => ADMIN || FEATS.includes(k || "project");
 const isOwner = () => OWNER;   // 최고 관리자 (데일리 스크럼: 남의 줄까지 고치는 사람은 최고 관리자뿐)
-// 새로 만들 때의 구분: 지금 공간을 만들 수 있으면 그것, 아니면 만들 수 있는 다른 것
-const makeKind = () => (canMake(space() || "project") ? space() : SPACES.map((x) => x[0]).find((k) => canMake(k || "project")) ?? null);
 // 팀장 = 팀을 만든 사람(`lead`, 예전 팀은 첫 팀원). 팀 정보·팀원·종료·삭제는 팀장과 관리자만 (프로젝트는 지금처럼 누구나)
 function teamLead(p) { return (p && (p.lead || (p.people || [])[0])) || ""; }
 function canTeam(p) { return !p || kindOf(p) !== "team" || ADMIN || !teamLead(p) || teamLead(p) === ACCOUNT; }
@@ -1141,8 +1139,8 @@ function newNote(...a) { return window.__reactModals.newNote(...a); }
 function delNote(id) { S.notes = S.notes.filter((n) => n.id !== id); commit(); toast("메모를 삭제했어", true); }
 
 // ───────────── 프로젝트 / 설정 / 보고 ─────────────
-function editProject(...a) { if (!a[0] && makeKind() === null) return toast("프로젝트·팀을 만들 권한이 없어. 관리자에게 받아야 해"); return window.__reactModals.editProject(...a); }
-function openSettings(...a) { return window.__reactModals.openSettings(...a); }
+function editProject(...a) { return window.__reactModals.editProject(...a); }
+function openSettings() { selTab("settings"); }
 function openHelp(...a) { return window.__reactModals.openHelp(...a); }
 // 내 화면 설정(테마·글자 크기·알림 켜기)은 이 브라우저에만 둔다 (S.ui). 모두가 같이 쓰는 settings 에 두면 한 사람이 바꿀 때 다른 사람 화면도 바뀜.
 //  아직 안 정했으면 예전 공용 값(settings)을 따른다
@@ -1202,4 +1200,4 @@ setTimeout(() => checkNotify(), 3000);
 setInterval(tick, 30 * 60 * 1000);
 
 
-export { canEdit, isOwner, delAllWbs, taskKind, canMake, makeKind, teamLead, canTeam, navGroups, viewTab, SPACES, kindOf, space, spaceName, selSpace, inAll, moveProject, pref, setPrefs, delWork, openHref, moveDoc, delWbs, saveNote, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, projOpts, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goHome, persistUI, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, AUTO_LOG, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, delNote, editProject, openSettings, openHelp, toggleTheme, openReport, openItem, closeModal, lastTick, tick, boot, setStage, mergeHandoffs };
+export { canEdit, isOwner, delAllWbs, taskKind, teamLead, canTeam, navGroups, viewTab, SPACES, kindOf, space, spaceName, selSpace, inAll, moveProject, pref, setPrefs, delWork, openHref, moveDoc, delWbs, saveNote, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, projOpts, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goHome, persistUI, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, AUTO_LOG, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, delNote, editProject, openSettings, openHelp, toggleTheme, openReport, openItem, closeModal, lastTick, tick, boot, setStage, mergeHandoffs };

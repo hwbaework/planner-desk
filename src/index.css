@@ -124,7 +124,20 @@
 
 /* 왼쪽 메뉴 맨 아래: 관리자만 보는 메뉴 */
 .side { display: flex; flex-direction: column; }
-.side-admin { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+.side-foot { margin-top: auto; }
+.side-admin { padding-top: 12px; border-top: 1px solid var(--line); }
+/* 메뉴 맨 아래 내 정보 줄: 동그라미 + 이름·아이디(누르면 설정) | 로그아웃 */
+.side-me { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.side-me-b { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 4px; border: 0; border-radius: var(--r-md); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.side-me-b:hover { background: var(--hover, #f5f5f5); }
+.side-me-t { display: flex; flex-direction: column; min-width: 0; line-height: 16px; }
+.side-me-t b, .side-me-t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-me-t b { font-size: 14px; font-weight: 600; line-height: 20px; }
+.side-me-t span { font-size: 12px; color: var(--dim); }
+.side-me-out { flex: none; }
+body.side-fold .side-me { flex-direction: column; }
+body.side-fold .side-me-t { display: none; }
+body.side-fold .side-me-b { flex: none; padding: 0; }
 .side-admin-h { padding: 4px 12px; font-size: 11.5px; font-weight: 600; color: var(--faint); }
 
 /* 프로젝트 표시: Lucide folder 선 아이콘을 프로젝트 색으로 (메뉴 아이콘과 같은 16px). 전체 보기는 회색 */
@@ -283,22 +296,6 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); b
 .flow-board .step-plus svg { width: 16px; height: 16px; }
 .flow-board .step-plus-open { align-self: start; display: flex; flex-direction: column; gap: 8px; }
 .flow-board .step-plus-open input { height: 32px; }
-
-/* 설정 > 업무 흐름 단계: 고정 단계는 secondary 배지, 추가한 단계는 outline 배지 + x */
-.flow-steps { display: flex; flex-direction: column; gap: 12px; }
-.flow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.flow-item { display: inline-flex; align-items: center; gap: 4px; color: var(--dim); }
-.flow-item .badge { background: var(--sub); color: var(--text); border: 1px solid transparent; }
-.flow-item .badge.flow-own { background: transparent; border-color: var(--line2); padding-right: 4px; }
-.flow-item .badge.flow-own { cursor: grab; }
-.flow-item .badge.dragging { opacity: .4; }
-.flow-item .badge.danger { border-color: var(--danger); color: var(--danger); }
-.flow-item .badge button { display: inline-flex; border: 0; background: none; padding: 0; color: inherit; cursor: pointer; opacity: .6; }
-.flow-item .badge button:hover { opacity: 1; }
-.flow-item svg { width: 16px; height: 16px; }
-.flow-add { display: flex; gap: 8px; align-items: center; }
-.flow-add select { width: auto; }
-.flow-add input { flex: 1; }
 
 /* Card: rounded-xl border bg-card shadow-sm, 안쪽 좌우 여백 16px, 제목 font-semibold */
 .card, .mx, .cal, .sb { border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel); box-shadow: var(--shadow); }
@@ -735,11 +732,14 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .cal.ds-cal.ds-week .day { min-height: 88px; }
 /* 인원 관리: 왼쪽 사람 목록 | 오른쪽 고른 사람 상세 */
 /* 인원 관리 = 화면 하나(팝업 아님). 4등분(위 사람: 목록 | 계정 · 아래 권한: 목록 | 내용)이 화면 높이를 나눠 채운다(내용에 따라 커졌다 작아졌다 하지 않음) */
-.um-pg { display: flex; flex-direction: column; height: calc(100vh - 176px); min-height: 600px; }
-/* 여백은 적게(칸 안에 칸 안에 여백을 겹치지 않는다): 목록은 한 줄에 한 사람(32px), 칸 머리 44px, 묶음 여백 12px. 남는 높이는 사람 쪽이 쓴다 */
-.um { display: grid; grid-template-columns: 320px 1fr; gap: 12px; }
-.um-p { flex: 1; min-height: 200px; }
-.um-g { flex: 0 0 352px; margin-top: 12px; }
+/* 배치: 딱 4등분 — 위 = 사람(목록 | 계정), 아래 = 권한(목록 | 내용). 위아래 같은 높이, 왼쪽 목록 폭도 같게 */
+.um-pg { display: grid; grid-template-columns: 320px 1fr; grid-template-rows: auto 1fr 1fr; gap: 12px; height: calc(100vh - 176px); min-height: 720px; }
+.um-pg > .page-head { grid-column: 1 / -1; margin-bottom: 0; }
+.um { display: contents; }
+.um-p > .um-l { grid-column: 1; grid-row: 2; }
+.um-p > .um-r { grid-column: 2; grid-row: 2; }
+.um-g > .um-l { grid-column: 1; grid-row: 3; }
+.um-g > .um-r { grid-column: 2; grid-row: 3; }
 .um-p .um-grid { grid-template-columns: repeat(4, 1fr); }
 .um-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .um-two .perm-row { margin-top: 0; }
@@ -772,8 +772,9 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .um-dh { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; min-height: 44px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 1; }
 .um-dt { font-size: 14px; }
 .um-x { display: flex; gap: 8px; margin-left: 8px; }
-.um-sec { padding: 12px; border-bottom: 1px solid var(--line); }
-.um-sec:last-child { border-bottom: 0; }
+/* 칸 안을 줄로 또 나누지 않는다(칸이 많아 보임): 묶음은 여백으로만 */
+.um-sec { padding: 12px 12px 0; }
+.um-sec:last-child { padding-bottom: 12px; }
 .um-h { font-weight: 600; font-size: 12px; color: var(--dim); margin-bottom: 4px; }
 .um-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 .um-grid > div { display: flex; flex-direction: column; min-width: 0; }
@@ -826,3 +827,16 @@ table.t th.doc-ck, table.t td.doc-ck { text-align: center; }
 .sf-text { padding: 0; background: none; border-radius: 0; }
 .sf-text.editing { padding: 8px; border-radius: var(--r-md); }
 #noteContent, #noteContent:focus { border: 0; box-shadow: none; padding: 0; background: none; outline: none; }
+
+/* 설정 화면: 맨 위 내 프로필 + 카드 두 줄(화면 폭을 채움). 카드 안은 줄(이름 | 값)만 — 상자를 겹치지 않는다 */
+.set-me { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.set-me div { display: flex; flex-direction: column; min-width: 0; }
+.set-me b { font-size: 16px; font-weight: 600; line-height: 24px; }
+.set-me span { font-size: 12px; color: var(--dim); line-height: 16px; }
+.set { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.set > .card { margin: 0; }
+.set-row { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.set-row:last-child { border-bottom: 0; }
+.set-row > label { flex: none; width: 120px; margin: 0; color: var(--dim); font-size: 14px; }
+.set-row > input, .set-row > select { flex: 1; min-width: 0; }
+@media (max-width: 960px) { .set { grid-template-columns: 1fr; } }

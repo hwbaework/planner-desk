@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { deleteProject } from "../modals/Project.jsx";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
-import { AdminNav, useMe } from "./Users.jsx";
+import { AdminNav, SideMe, useMe } from "./Users.jsx";
 import { Icon } from "./ui.jsx";
 
 // 왼쪽 메뉴: 프로젝트 목록(빨간 숫자 = 위험 경고) + 화면 메뉴(경고 수·진행 중 수). 오프라인판 renderSide·renderTabs
@@ -14,7 +14,7 @@ export default function Side() {
   const all = E.computeAlerts(null);
   const danger = (pid) => all.filter((a) => (pid ? a.pid === pid : true) && a.level === "danger").length;
   const sp = E.space(), spName = E.spaceName(sp);
-  const me = useMe(), tabsOn = new Set([...S.projects.map(E.kindOf), ...E.SPACES.map((x) => x[0]).filter((k) => E.canMake(k))]).size > 1;   // 탭: 볼 것·만들 수 있는 것이 두 종류일 때 (관리자는 늘) — me 는 계정이 오면 다시 그리려고   // 탭: 프로젝트·팀이 둘 다 있을 때, 관리자는 늘(팀을 처음 만들 수 있게)
+  useMe();   // 계정이 오면 다시 그리려고
   const archived = S.projects.filter((p) => p.archived && E.kindOf(p) === sp);
   // 프로젝트 메뉴 = shadcn Sidebar 의 SidebarMenuAction(…) + DropdownMenu. "…" 를 누르거나 오른쪽 버튼으로 열림, 두 번 누르면 프로젝트 정보
   const [menu, setMenu] = useState(null);   // { id, x, y }
@@ -33,7 +33,7 @@ export default function Side() {
   };
   // (컴포넌트가 아니라 그리는 함수: 끄는 동안 다시 그려도 줄이 새로 만들어지지 않게)
   const projRow = ({ id, name, color, n }) => (
-    <div key={id} className={`proj ${id === "all" ? "proj-all " : ""}${sp ? "team " : ""}${S.ui.pid === id && S.ui.tab !== "users" ? "active" : ""}${menu?.id === id ? " menu-on" : ""}${drop?.id === id ? (drop.after ? " drop-after" : " drop-before") : ""}`} title={name} onClick={() => E.selProject(id)} {...dnd(id)}
+    <div key={id} className={`proj ${id === "all" ? "proj-all " : ""}${sp ? "team " : ""}${S.ui.pid === id && !["users", "settings"].includes(S.ui.tab) ? "active" : ""}${menu?.id === id ? " menu-on" : ""}${drop?.id === id ? (drop.after ? " drop-after" : " drop-before") : ""}`} title={name} onClick={() => E.selProject(id)} {...dnd(id)}
       onDoubleClick={id !== "all" ? () => E.editProject(id) : undefined} onContextMenu={id !== "all" ? (e) => openMenu(e, id) : undefined}>
       <span className="dot" style={color ? { background: color } : undefined}></span><span className="nm">{name}</span>{n ? <span className="cnt">{n}</span> : null}
       {id !== "all" && <More id={id} />}
@@ -42,12 +42,11 @@ export default function Side() {
 
   return (
     <aside className="side" id="side">
-      {tabsOn ? <div className="seg side-space">{E.SPACES.map(([k, l]) => <button key={k} className={sp === k ? "on" : ""} onClick={() => E.selSpace(k)}>{l}</button>)}</div> : null}
-      {tabsOn ? null : <h3 className="side-h"><span className="side-h-t">{spName}</span></h3>}
+      <div className="seg side-space">{E.SPACES.map(([k, l]) => <button key={k} className={sp === k ? "on" : ""} onClick={() => E.selSpace(k)}>{l}</button>)}</div>
       <div className="proj-list">
         {projRow({ id: "all", name: sp ? "전체 보기" : "전체 보기 (PMO)", color: "", n: danger(null) })}
         {E.activeProjects().map((p) => projRow({ id: p.id, name: p.name, color: p.color, n: danger(p.id) }))}
-        {E.canMake(sp) ? <button className="btn sm add" onClick={() => E.editProject()} title={`${spName} 추가`}><Icon n="add" /><span>{spName} 추가</span></button> : null}
+        <button className="btn sm add" onClick={() => E.editProject()} title={`${spName} 추가`}><Icon n="add" /><span>{spName} 추가</span></button>
       </div>
       {archived.length > 0 && (
         <div className="archived">
@@ -58,7 +57,7 @@ export default function Side() {
         </div>
       )}
       <Nav />
-      <AdminNav />
+      <div className="side-foot"><AdminNav /><SideMe /></div>
       {menu ? <ProjMenu key={menu.id} {...menu} close={() => setMenu(null)} /> : null}
     </aside>
   );
