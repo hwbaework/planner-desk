@@ -5,6 +5,7 @@ import * as E from "../legacy/engine.js";
 import { Crumbs } from "../components/Side.jsx";
 import { Account, SideMe } from "../components/Users.jsx";
 import { Icon } from "../components/ui.jsx";
+import { ModalHost } from "../components/Modal.jsx";
 import Toast from "../components/Toast.jsx";
 import { call, OPS } from "./api.js";
 import Dash from "./Dash.jsx";
@@ -54,6 +55,7 @@ export default function Ops() {
           {data ? <V key={tab + at.n} items={data.items} ops={data.ops} take={take} go={go} at={at} /> : null}
         </main>
       </div>
+      <ModalHost />
       <Toast />
     </>
   );

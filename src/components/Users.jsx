@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore, clearLocal, onRemote } from "../lib/store.js";
 import { openTrash } from "./Trash.jsx";
+import { Modal } from "./Modal.jsx";
+import { openModal } from "../lib/modal.js";
 import { Avatar, Icon, PageHead } from "./ui.jsx";
 import { People } from "../modals/kit/form.jsx";
 
@@ -169,16 +171,24 @@ export const cleanId = (t) => String(t || "").replace(/[^A-Za-z0-9ㄱ-ㅎㅏ-ㅣ
 
 // 처음 비밀번호·초기화 비밀번호는 저절로 만든다(헷갈리는 글자 0·1·i·l·o 는 뺌). 서버에는 해시만 있어 저장한 직후의 로그인 안내에서만 보인다
 export const newPw = () => { const s = "abcdefghjkmnpqrstuvwxyz23456789"; return [...crypto.getRandomValues(new Uint8Array(10))].map((n) => s[n % s.length]).join(""); };
-export const guideText = (co, id, pw) => ["[Planner Desk 로그인 안내]", co && "회사: " + co, "주소: " + location.origin, "아이디: " + id, "비밀번호: " + pw, "들어간 뒤 설정에서 비밀번호를 바꿔 주세요."].filter(Boolean).join("\n");
-// 그 사람에게 줄 로그인 안내 + 복사 (사람 추가·비밀번호 초기화·회사 추가 직후)
-export function Guide({ text }) {
-  return text ? (
-    <div className="um-sec">
-      <div className="um-h">로그인 안내</div>
-      <pre className="co-guide">{text}</pre>
-      <button type="button" className="btn" onClick={() => E.copyText(text)}><Icon n="copy" />복사</button>
-    </div>) : null;
+// 이 창에서 방금 만든 비밀번호(추가·초기화). 새로 고치거나 그 사람이 들어오면 잊는다 — 다른 곳에 남기지 않음
+const madePw = new Map();
+export const keepPw = (id, pw) => madePw.set(id, { pw, at: Date.now() });
+export const pwOf = (u) => { const m = u && madePw.get(u.id); return m && !(u.seen > m.at) ? m.pw : ""; };
+// 그 사람에게 그대로 복사해 보낼 로그인 안내 = 팝업: "로그인 안내" 버튼을 누르거나, 새로 추가·초기화한 직후 한 번 저절로 뜬다.
+// 비밀번호는 서버에 해시만 있어 방금 만든 것만 글에 들어간다(다시 넣으려면 초기화)
+const guideText = (co, u) => { const pw = pwOf(u); return ["[Planner Desk 로그인 안내]", co && "회사: " + co, "주소: " + location.origin, "아이디: " + u.id, "비밀번호: " + (pw || "처음 받은 비밀번호 (모르면 초기화를 요청해 주세요)"), pw && "들어간 뒤 비밀번호를 바꿔 주세요."].filter(Boolean).join("\n"); };
+function GuideModal({ co, us }) {
+  return (
+    <Modal title="로그인 안내" buttons={[{ l: "닫기", close: true }]}>
+      {us.map((u) => (
+        <div key={u.id}>
+          <div className="um-h co-h">{u.name || u.id}<button type="button" className="btn sm" onClick={() => E.copyText(guideText(co, u))}><Icon n="copy" />복사</button></div>
+          <pre className="co-guide">{guideText(co, u)}</pre>
+        </div>))}
+    </Modal>);
 }
+export const openGuide = (co, us) => openModal(GuideModal, { co, us });
 
 // 역할: 최고 관리자(owner, 최고 관리자에게만 이렇게 보임) · 관리자(admin) · 회원(edit)
 const ROLE_NAME = { owner: "최고 관리자", admin: "관리자", edit: "회원", view: "회원" };
@@ -209,7 +219,7 @@ const uniq = (a) => [...new Set(a)];
 
 // 인원 관리 오른쪽 = 고른 사람 상세: 계정(아이디·이름·역할·비밀번호) · 권한(권한 묶음 하나를 고름 — 권한 내용은 "권한" 쪽에서 정함).
 // 버튼은 제목 줄 오른쪽(삭제·추방은 이름 옆, 저장 맨 오른쪽). 모양은 누구나 같고, 고칠 수 있는지는 역할 규칙(ro)으로만
-export function MemberForm({ init, groups, onSave, top, extra, ro, pre, guide, plain, outer }) {   // outer = 운영자가 보는 회사 사람: 그 회사의 권한은 안 보이고 최고 관리자인지만, plain = 계정 칸만(운영자: 권한·소속·직급 없음), guide = 방금 만든 비밀번호 안내, pre = 맨 앞 칸(운영자의 인원 관리: 회사), ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
+export function MemberForm({ init, groups, onSave, top, extra, ro, pre, co, plain, outer }) {   // outer = 운영자가 보는 회사 사람: 그 회사의 권한은 안 보이고 최고 관리자인지만, plain = 계정 칸만(운영자: 권한·소속·직급 없음), co = 로그인 안내에 적을 회사 이름, pre = 맨 앞 칸(운영자의 인원 관리: 회사), ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
   const edit = !!init, self = !!init?.me;
   const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: init ? "" : newPw(), role: init?.role === "view" ? "edit" : init?.role || "edit", grp: init?.grp || "default", dept: init?.dept || "", title: init?.title || "" }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
@@ -221,10 +231,10 @@ export function MemberForm({ init, groups, onSave, top, extra, ro, pre, guide, p
         <b className="um-dt">{rankOf(init?.role) >= 3 ? <span className="crown" title={ROLE_NAME[init.role]}><Icon n="crown" /></span> : null}{edit ? init.name || init.id : plain ? "운영자 추가" : "사람 추가"}</b>
         {extra}
         <span className="um-sp" />
+        {edit && !self && !ro ? <button type="button" className="btn" onClick={() => openGuide(co, [init])}>로그인 안내</button> : null}
         {ro ? null : <button type="button" className="btn primary" onClick={() => onSave(v)}>{edit ? "저장" : "추가"}</button>}
       </div>
-      <Guide text={guide} />
-      <div inert={ro ? "" : undefined}>
+      <div inert={!!ro}>
       <div className="um-sec">
         <div className="um-grid">
           {pre}
@@ -291,7 +301,7 @@ function FixedForm({ role, users, top, onSave }) {
         {top ? <button type="button" className="btn primary" onClick={() => onSave(people)}>저장</button> : null}
       </div>
       <div className="um-sec"><div className="um-h">권한</div><div className="um-all">{FIXED[role]}</div></div>
-      <div className="um-sec" inert={top ? undefined : ""}>
+      <div className="um-sec" inert={!top}>
         <div className="um-h">사람</div>
         <People vals={people} opts={users.map((u) => [u.id, u.name || u.id])} ph="이름" onChange={setPeople} />
       </div>
@@ -307,7 +317,6 @@ export function UsersView() {
   const [over, setOver] = useState(null);   // 사람을 끌어다 놓으려는 권한 묶음
   const [gid, setGid] = useState(null);     // 고른 권한 묶음 | "new"
   const me = useMe();
-  const [guide, setGuide] = useState(null);   // 방금 추가·초기화한 사람의 로그인 안내 { id, text }
   const [q, setQ] = useState("");
   const [ask, setAsk] = useState(null);     // 두 번 눌러야 하는 버튼 ("off:이름", "del:이름")
   const show = (x) => { if (x) setD(x); };
@@ -328,7 +337,7 @@ export function UsersView() {
     const body = old
       ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, grp: v.grp, disp: v.disp || v.name, dept: v.dept, title: v.title }
       : { act: "add", name: v.name, pw: v.pw, role: v.role, grp: v.grp, disp: v.disp || v.name, dept: v.dept, title: v.title };
-    if (await post(body)) { setGuide(v.pw && old !== meU?.id ? { id: v.name, text: guideText(me?.coName, v.name, v.pw) } : null); setSel(v.name); E.toast(old ? "저장됨" : `${v.disp || v.name} 추가됨`); }
+    if (await post(body)) { setSel(v.name); E.toast(old ? "저장됨" : `${v.disp || v.name} 추가됨`); if (v.pw && old !== meU?.id) { keepPw(v.name, v.pw); openGuide(me?.coName, [{ id: v.name, name: v.disp }]); } }
   };
   const saveG = async (v, id) => {
     const had = (d?.groups || []).map((g) => g.id);
@@ -387,7 +396,7 @@ export function UsersView() {
         <div className="um-r">
           {sel === "new" ? <MemberForm key="new" top={top} groups={groups} onSave={(v) => save(v)} />
           : cur ? (mayEdit(cur)
-            ? <MemberForm key={cur.id + ":" + cur.role + cur.grp + (guide?.id === cur.id ? guide.text : "")} guide={guide?.id === cur.id ? guide.text : null} top={top} init={cur} groups={groups} onSave={(v) => save(v, cur.id)} extra={extra(cur)} />
+            ? <MemberForm key={cur.id + ":" + cur.role + cur.grp + pwOf(cur)} co={me?.coName} top={top} init={cur} groups={groups} onSave={(v) => save(v, cur.id)} extra={extra(cur)} />
             : <MemberForm key={cur.id + ":" + cur.grp} top={top} init={cur} groups={groups} ro />)
           : null}
         </div>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { Icon, PageHead, Avatar } from "../components/ui.jsx";
-import { changeMyPw, guideText, jobOf, MemberForm, renameMe } from "../components/Users.jsx";
+import { changeMyPw, jobOf, keepPw, MemberForm, openGuide, pwOf, renameMe } from "../components/Users.jsx";
 import { call, coName, OPS, opsCo } from "./api.js";
 import { seenSt } from "./Companies.jsx";
 
@@ -43,13 +43,12 @@ export default function People({ items: cos, ops, take, at }) {
   const [sel, setSel] = useState(at.uid ? (at.uid === "new" ? "new" : at.co + "|" + at.uid) : null);
   const [q, setQ] = useState("");
   const [ask, setAsk] = useState(null);
-  const [guide, setGuide] = useState(null);   // 방금 추가·초기화한 사람의 로그인 안내 { key, text }
   const [addTo, setAddTo] = useState(at.co ?? cos[0]?.code ?? "");
   const hit = (u) => !q || [u.name, u.id, u.dept, u.title].join(" ").toLowerCase().includes(q.toLowerCase());
   const all = items.flatMap((c) => c.people.map((u) => ({ ...u, c, key: c.code + "|" + u.id })));
   const cur = sel === "new" ? null : all.find((u) => u.key === sel) || all.find((u) => u.c.code === (at.co ?? cos[0]?.code));
   const send = async (code, body) => { const d = await call(code === OPS ? { act: "ops", body } : { act: "member", code, body }); if (d) take(d); return !!d; };
-  const done = (code, v, msg) => { const key = code + "|" + v.name; setGuide(v.pw ? { key, text: guideText(cos.find((c) => c.code === code)?.name, v.name, v.pw) } : null); setSel(key); E.toast(msg); };
+  const done = (code, v, msg) => { setSel(code + "|" + v.name); E.toast(msg); if (v.pw) { keepPw(v.name, v.pw); openGuide(code === OPS ? "" : cos.find((c) => c.code === code)?.name, [{ id: v.name, name: v.disp }]); } };
   const add = async (v) => {
     if (await send(addTo, { act: "add", name: v.name, pw: v.pw, role: v.role, disp: v.disp || v.name, dept: v.dept, title: v.title })) done(addTo, v, `${v.disp || v.name} 추가됨`);
   };
@@ -81,7 +80,6 @@ export default function People({ items: cos, ops, take, at }) {
       ...rest.filter((u) => !u.dept).map((u) => person(u, 1)),   // 소속을 안 적은 사람은 회사 바로 아래
       ...depts.flatMap((d) => { const k = c.code + "/" + d, l = rest.filter((u) => u.dept === d); return [fold(k, 1, null, d, l.length), ...(open(k) ? l.map((u) => person(u, 2)) : [])]; })];
   });
-  const g = guide && guide.key === cur?.key ? guide.text : null;
   return (
     <div className="co-pg um-p">
       <PageHead title="인원 관리" />
@@ -94,7 +92,7 @@ export default function People({ items: cos, ops, take, at }) {
       <div className="um-r">
         {sel === "new" ? <MemberForm key={"new" + addTo} plain={addTo === OPS} outer onSave={add} pre={<div><label>회사</label><select value={addTo} onChange={(e) => setAddTo(e.target.value)}>{items.map((c) => <option key={c.code} value={c.code}>{coName(c)}</option>)}</select></div>} />
           : cur?.me ? <Mine key={cur.key} u={cur} reload={() => call().then(take)} />
-          : cur ? <MemberForm plain={cur.c.code === OPS} key={cur.key + ":" + cur.role + (g || "")} guide={g} outer init={cur} onSave={save} pre={<div><label>회사</label><input type="text" value={coName(cur.c)} readOnly /></div>}
+          : cur ? <MemberForm plain={cur.c.code === OPS} key={cur.key + ":" + cur.role + pwOf(cur)} co={cur.c.code === OPS ? "" : cur.c.name} outer init={cur} onSave={save} pre={<div><label>회사</label><input type="text" value={coName(cur.c)} readOnly /></div>}
               extra={cur.fixed ? null : <div className="um-x" onMouseLeave={() => setAsk(null)}>
                 <button type="button" className="btn danger" onClick={twice("del", async () => { if (await send(cur.c.code, { act: "del", name: cur.id })) setSel(null); })}>{ask === "del" ? "한 번 더 누르면 삭제" : "삭제"}</button>
                 {cur.active ? <button type="button" className="btn" onClick={twice("off", () => send(cur.c.code, { act: "off", name: cur.id }))}>{ask === "off" ? "한 번 더 누르면 추방" : "추방"}</button>
