@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { WhoLink } from "../components/Who.jsx";
 import { useStore } from "../lib/store.js";
 import * as E from "../legacy/engine.js";
 import { PageHead, Avatar, Icon, Raw, MonthJump, DelIcon, TypeIcon } from "../components/ui.jsx";
@@ -35,7 +36,7 @@ export default function Scrum() {
   const linked = new Set(teamsAll.flatMap((p) => p.projIds || []).filter((id) => { const q = E.proj(id); return q && !q.archived; }));
   // 누르면: 프로젝트에서 열 때와 같은 창(E.openItem — 이슈를 처리하는 업무도 업무·일정 창). 그 프로젝트 권한이 "보기"면 잠긴 채 열림
   const open = (i) => (e) => { e.stopPropagation(); E.openItem(i.kind === "doc" ? "doc" : "task", i.id); };
-  const all = S.tasks.filter(E.inScope);   // 표의 줄 = 팀 할 일만. 담당 프로젝트 것은 사람 줄에 넣지 않고 달력·표 위 "프로젝트 일정"에 공통으로 보여 주기만
+  const all = S.tasks.filter((x) => E.inScope({ projectId: E.teamOf(x) }));   // 표의 줄 = 팀 할 일만. 담당 프로젝트 것은 사람 줄에 넣지 않고 달력·표 위 "프로젝트 일정"에 공통으로 보여 주기만
   const one = S.ui.pid !== "all" ? E.proj(S.ui.pid) : null;
   const teams = one ? [one] : E.activeProjects();
   const people = teams.flatMap((p) => p.people || []);
@@ -58,14 +59,14 @@ export default function Scrum() {
   const span = (x) => (late(x) ? [t, t] : [from(x) > x.due ? x.due : from(x), x.due]);
   //  달력: 팀 할 일은 막대·블록(담당 동그라미), 담당 프로젝트에서 온 것은 **프로젝트 캘린더와 같은 모양**(종류 아이콘 + 이름 알약, 마감일 칸 하나, 지난 것 빨강 — `calItems` 그대로, 담당이 누구든)
   const shown = all.filter((x) => x.owner).map((x) => (x.due ? x : { ...x, due: x.start || "", noDue: true })).filter((x) => x.due).map((x) => ({ x, a: span(x)[0], b: span(x)[1] }));
-  const pills = {};
+  const pills = {}, inRow = new Set(all.filter((x) => x.owner).map((x) => x.id));   // 스크럼에서 적고 프로젝트를 고른 할 일은 사람 줄에 있으므로 공통 줄·알약에 또 넣지 않음
   const pillsOf = (d) => pills[d] || [];
-  if (linked.size) E.calItems(days[0], days[days.length - 1], [...linked], { task: 1, doc: 1 }).forEach((i) => (pills[i.date] = pills[i.date] || []).push(i));
+  if (linked.size) E.calItems(days[0], days[days.length - 1], [...linked], { task: 1, doc: 1 }).filter((i) => !inRow.has(i.id)).forEach((i) => (pills[i.date] = pills[i.date] || []).push(i));
   //  그날 표 위 공통 한 줄: 담당 프로젝트의 일정 가운데 그날 걸려 있는 것(시작~마감 사이, 시작일이 없으면 마감 7일 전부터 — 언제까지인지 날짜가 붙음) + 오늘 표에는 마감이 지났는데 안 끝난 것(빨강) — 누구 줄에도 넣지 않음
   const projAll = linked.size ? [...S.tasks.filter((x) => linked.has(x.projectId)).map((x) => ({ id: x.id, kind: E.taskKind(x), title: x.title, pid: x.projectId, start: x.start || "", due: x.due || "", owner: x.owner || "", done: x.status === "완료" })),
     ...S.docs.filter((d) => linked.has(d.projectId) && d.plan && d.status !== "해당없음").map((d) => ({ id: d.id, kind: "doc", title: d.name, pid: d.projectId, start: "", due: d.plan, owner: d.owner || "", done: d.status === "완료" }))] : [];
   //   마감일이 없는 업무는 지연이 아니다: 시작한 뒤로 끝낼 때까지 날짜 없이 보임 (시작일을 마감일처럼 빨갛게 세지 않음 — 대시보드 "마감 지연"과 같은 기준)
-  const projDay = projAll.map((i) => ({ ...i, late: !i.done && !!i.due && i.due < t }))
+  const projDay = projAll.filter((i) => !inRow.has(i.id)).map((i) => ({ ...i, late: !i.done && !!i.due && i.due < t }))
     .filter((i) => (i.late ? day >= t : i.due ? (i.start || E.addDays(i.due, -7)) <= day && i.due >= day && !(i.done && i.due !== day) : !i.done && i.start && i.start <= day && day >= t))
     .sort((a, b) => b.late - a.late || (a.due || "9").localeCompare(b.due || "9"));
   // 디데이(제목 줄 오른쪽 숫자 셋, components/Dday.jsx) = 담당 프로젝트의 안 끝난 업무·이슈·산출물만. 스크럼에서 적은 팀 할 일은 세지 않는다(그날그날 할 일이지 마감을 챙길 일정이 아님)
@@ -97,7 +98,7 @@ export default function Scrum() {
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); document.body.classList.add("ds-resizing");
   };
   const rz = (i) => <i className="ds-rz" title="끌어서 칸 폭 바꾸기" onPointerDown={grab(i)} onDoubleClick={() => { setCw(null); delete S.ui.dsCols; E.persistUI(); }} />;
-  const tint = (x) => ({ "--c": E.proj(x.projectId)?.color || "var(--dim)" });
+  const tint = (x) => ({ "--c": E.proj(E.teamOf(x))?.color || "var(--dim)" });
   const move = (n) => {
     if (view === "week") return setAt(E.addDays(at, n * 7));
     const v = E.fmtD(new Date(y, m - 1 + n, 1)); setAt(v.slice(0, 7) === t.slice(0, 7) ? t : v);
@@ -170,6 +171,8 @@ function Person({ name, names, day, today, tasks, teams, own, onKick }) {
   const [pid, setPid] = useState(E.S.ui.pid !== "all" ? E.S.ui.pid : teams[0]?.id || "");
   const [text, setText] = useState("");
   const [due, setDue] = useState(day);
+  // 할 일을 쓸 때는 프로젝트를 고르지 않는다. 적힌 것을 프로젝트에 연결할지는 팀장(과 관리자)만 줄 끝에서 정한다
+  const projs = E.S.projects.filter((p) => !p.archived && !E.kindOf(p) && E.canEdit(p.id));
   const mine = tasks.filter((x) => x.owner === name);
   const ro = day < today || !own;   // 지난 날·남의 줄은 보기만
   const prev = prevDay(mine, day);
@@ -222,7 +225,12 @@ function Person({ name, names, day, today, tasks, teams, own, onKick }) {
           {!late && x.due > day ? "~" : ""}{E.shortD(x.due)}
           {grip ? <input type="date" value={x.due || ""} min={day} aria-label="마감일" onChange={(e) => { const v = e.target.value; if (!v || v === x.due || v < day) return; x.due = v; if ((x.start || "") > v) x.start = v; x.updatedAt = new Date().toISOString(); E.commit(); }} /> : null}
         </label>
-        {teams.length > 1 ? <span className="ds-p">{E.projName(x.projectId)}</span> : null}
+        {teams.length > 1 ? <span className="ds-p">{E.projName(E.teamOf(x))}</span> : null}
+        {day < today || !E.canTeam(E.proj(E.teamOf(x))) || x.riskId || !(x.teamId ? E.proj(x.projectId) : projs.length) ? (x.teamId && E.proj(x.projectId) ? <span className="ds-p">{E.projName(x.projectId)}</span> : null)
+          : <select className="ds-ps" title="프로젝트에 연결" aria-label="프로젝트에 연결" value={x.teamId ? x.projectId : ""} onChange={(e) => E.linkProj(x, e.target.value)}>
+              <option value="">{x.teamId ? "연결 안 함" : "프로젝트 연결"}</option>
+              {[...(x.teamId && !projs.some((p) => p.id === x.projectId) ? [E.proj(x.projectId)] : []), ...projs].map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>}
         {x.createdBy && x.createdBy !== x.owner ? <span className="ds-p" title={`${x.createdBy}이(가) 기록`}>{x.createdBy} 기록</span> : null}
         {ro ? null : <DelIcon className="ds-del" onDel={() => E.delWork("task", x.id)} />}
       </div>
@@ -230,7 +238,7 @@ function Person({ name, names, day, today, tasks, teams, own, onKick }) {
   };
   return (
     <tr>
-      <td className="ds-name"><Avatar name={name} withName size={24} />{onKick ? <DelIcon className="ds-kick" title="팀에서 내보내기" onDel={onKick} /> : null}</td>
+      <td className="ds-name"><Avatar name={name} withName size={24} /><WhoLink name={name} />{onKick ? <DelIcon className="ds-kick" title="팀에서 내보내기" onDel={onKick} /> : null}</td>
       <td className="ds-did" data-l="전날">
         {did.length ? <div className="ds-prev">{E.shortD(prev)}</div> : null}
         {did.map((x) => row(x))}

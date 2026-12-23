@@ -169,11 +169,10 @@ export function AdminNav() {
 // 아이디 칸: 특수문자·띄어쓰기는 적히지 않는다 (영문·한글·숫자만, 서버 checkId 와 같은 규칙)
 export const cleanId = (t) => String(t || "").replace(/[^A-Za-z0-9ㄱ-ㅎㅏ-ㅣ가-힣]/g, "");
 
-// 처음 비밀번호·초기화 비밀번호는 저절로 만든다(헷갈리는 글자 0·1·i·l·o 는 뺌). 서버에는 해시만 있어 저장한 직후의 로그인 안내에서만 보인다
-export const RESET_PW = "a123456789";   // "초기화"하면 늘 이 값 (새 계정은 아래 newPw 로 저절로 만듦)
+// 서버에는 해시만 있어 저장한 직후의 로그인 안내에서만 보인다
+export const RESET_PW = "a123456789";   // 새 계정의 처음 비밀번호와 "초기화"한 비밀번호는 늘 이 값
 // Ctrl+Enter = 커서가 있는 칸 묶음의 저장·추가 버튼 (팝업의 Ctrl+Enter 와 같게, 인원 관리·회사 관리·내 계정이 같이 씀)
 export const ctrlSave = (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.repeat && !window.__reactModalOpen) { e.preventDefault(); e.currentTarget.querySelector(".um-dh .btn.primary")?.click(); } };
-export const newPw = () => { const s = "abcdefghjkmnpqrstuvwxyz23456789"; return [...crypto.getRandomValues(new Uint8Array(10))].map((n) => s[n % s.length]).join(""); };
 // 이 창에서 방금 만든 비밀번호(추가·초기화). 새로 고치거나 그 사람이 들어오면 잊는다 — 다른 곳에 남기지 않음
 const madePw = new Map();
 export const keepPw = (id, pw) => madePw.set(id, { pw, at: Date.now() });
@@ -200,19 +199,19 @@ const rankOf = (r) => (r === "owner" ? 3 : r === "admin" ? 2 : 1);
 // 권한 = 칸 하나에 프로젝트 줄 · 팀 줄. 줄마다 보기 | 전체(.seg)를 한 번 고르면 그 줄에 준 것 전부에 적용(프로젝트마다 따로 고르지 않는다).
 // 준 것만 칩으로 보이고(팀 정보 "팀원" 칸과 같은 People) 이름을 적어 넣고 x 로 뺀다. 다 준 줄은 "○○ 모두" 칩 하나. lv(id) = "" 없음 | "ro" 보기 | "rw" 전체
 function Levels({ groups, lv, put }) {
-  const [mode, setMode] = useState(() => Object.fromEntries(groups.map((g) => { const on = g.items.filter((x) => lv(x.id)); return [g.k, on.length && on.every((x) => lv(x.id) === "ro") ? "ro" : "rw"]; })));
+  const [mode, setMode] = useState(() => Object.fromEntries(groups.map((g) => { const on = [{ id: g.k === "team" ? "*team" : "*" }, ...g.items].filter((x) => lv(x.id)); return [g.k, on.length && on.every((x) => lv(x.id) === "ro") ? "ro" : "rw"]; })));
   return (
     <div className="um-sec">
       <div className="um-h">권한</div>
-      {groups.map((g) => { if (!g.items.length) return null;
-        const L = mode[g.k], on = g.items.filter((x) => lv(x.id)).map((x) => x.id), every = g.items.length > 1 && on.length === g.items.length;
-        const vals = every ? ["*"] : on, ids = (v) => (v === "*" ? g.items.map((x) => x.id) : [v]);
+      {groups.map((g) => { const star = g.k === "team" ? "*team" : "*";   // 모두 = 나중에 만든 것까지
+        const L = mode[g.k], on = g.items.filter((x) => lv(x.id)).map((x) => x.id), every = !!lv(star);
+        const vals = every ? [star] : on;
         return (
           <div key={g.k} className="perm-line">
             <span className="perm-k">{g.nm}</span>
-            <div className="seg">{[["ro", "보기", "보이기만"], ["rw", "전체", "추가·수정·삭제"]].map(([k, l, tip]) => <button type="button" key={k} title={tip} className={L === k ? "on" : ""} onClick={() => { setMode((o) => ({ ...o, [g.k]: k })); if (on.length) put(on, k); }}>{l}</button>)}</div>
-            <People vals={vals} opts={[...(g.items.length > 1 ? [["*", g.nm + " 모두"]] : []), ...g.items.map((x) => [x.id, x.name])]} ph="이름" onChange={(nv) => {
-              const out = vals.filter((v) => !nv.includes(v)).flatMap(ids), add = nv.filter((v) => !vals.includes(v)).flatMap(ids);
+            <div className="seg">{[["ro", "보기", "보이기만"], ["rw", "전체", "추가·수정·삭제"]].map(([k, l, tip]) => <button type="button" key={k} title={tip} className={L === k ? "on" : ""} onClick={() => { setMode((o) => ({ ...o, [g.k]: k })); if (vals.length) put(vals, k); }}>{l}</button>)}</div>
+            <People vals={vals} opts={[[star, g.nm + " 모두"], ...(every ? [] : g.items.map((x) => [x.id, x.name]))]} ph="이름" onChange={(nv) => {
+              const add = nv.filter((v) => !vals.includes(v)), out = add.includes(star) ? on : vals.filter((v) => !nv.includes(v));
               if (out.length) put(out, ""); if (add.length) put(add, L);
             }} />
           </div>); })}
@@ -224,7 +223,7 @@ const uniq = (a) => [...new Set(a)];
 // 버튼은 제목 줄 오른쪽(삭제·추방은 이름 옆, 저장 맨 오른쪽). 모양은 누구나 같고, 고칠 수 있는지는 역할 규칙(ro)으로만
 export function MemberForm({ init, groups, onSave, top, extra, ro, pre, co, plain, outer, loose = [] }) {   // outer = 운영자가 보는 회사 사람: 그 회사의 권한은 안 보이고 최고 관리자인지만, plain = 계정 칸만(운영자: 권한·소속·직급 없음), co = 로그인 안내에 적을 회사 이름, pre = 맨 앞 칸(운영자의 인원 관리: 회사), ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
   const edit = !!init, self = !!init?.me;
-  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: init ? "" : newPw(), role: init?.role === "view" ? "edit" : init?.role || "edit", grp: init?.grp || "default", dept: init?.dept || "", title: init?.title || "", old: "" }));
+  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: init ? "" : RESET_PW, role: init?.role === "view" ? "edit" : init?.role || "edit", grp: init ? init.grp || "" : groups[0]?.id || "", dept: init?.dept || "", title: init?.title || "", old: "" }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const all = rankOf(v.role) >= 2;   // 관리자 이상은 기능·프로젝트 모두
   return (
@@ -243,14 +242,14 @@ export function MemberForm({ init, groups, onSave, top, extra, ro, pre, co, plai
           {pre}
           <div><label>아이디</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", cleanId(e.target.value))} autoComplete="off" /></div>
           <div><label>이름</label><input type="text" maxLength={20} value={v.disp} placeholder={v.name} onChange={(e) => set("disp", e.target.value)} /></div>
-          {/* 비밀번호: 새 사람은 저절로 만든 값으로, 남은 "초기화"를 누르고 저장하면 새로 만든 값으로. 나 자신은 새 비밀번호를 직접 적음 */}
+          {/* 비밀번호: 새 사람도 남의 "초기화"도 늘 RESET_PW. 나 자신은 새 비밀번호를 직접 적음 */}
           {self ? <div><label>새 비밀번호</label><input type="text" value={v.pw} onChange={(e) => set("pw", e.target.value)} autoComplete="off" /></div>
           : <div><label>비밀번호</label>
             {edit ? <button type="button" className="btn" aria-pressed={!!v.pw} onClick={() => set("pw", v.pw ? "" : RESET_PW)}>{v.pw ? `초기화: ${v.pw}` : "초기화"}</button>
               : <input type="text" value={v.pw} readOnly />}</div>}
-          {/* 권한 하나만 고른다: 최고 관리자 · 관리자(고정 권한, 최고 관리자만 줌) · 권한 묶음 · 없음. 역할 칸은 따로 없다(저장값은 role + grp 그대로) */}
+          {/* 권한 하나만 고른다: 최고 관리자 · 관리자(고정 권한, 최고 관리자만 줌) · 권한 묶음. 역할 칸은 따로 없다(저장값은 role + grp 그대로) */}
           {plain ? null : <>{outer ? <div><label>권한</label><div className="seg">{[["edit", "일반"], ["owner", "최고 관리자"]].map(([k, l]) => <button type="button" key={k} aria-pressed={(v.role === "owner") === (k === "owner")} className={(v.role === "owner") === (k === "owner") ? "on" : ""} onClick={() => set("role", k)}>{l}</button>)}</div></div> : <div><label>권한</label>
-            <select value={all ? "@" + v.role : v.grp} onChange={(e) => { const x = e.target.value; setV((o) => (x[0] === "@" ? { ...o, role: x.slice(1), grp: "default" } : { ...o, role: "edit", grp: x })); }}>
+            <select value={all ? "@" + v.role : v.grp} onChange={(e) => { const x = e.target.value; setV((o) => (x[0] === "@" ? { ...o, role: x.slice(1), grp: "" } : { ...o, role: "edit", grp: x })); }}>
               {(top ? ["owner", "admin"] : all ? [v.role] : []).map((r) => <option key={r} value={"@" + r}>{ROLE_NAME[r]}</option>)}
               {top || !all ? <>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</> : null}
             </select></div>}
@@ -265,6 +264,9 @@ export function MemberForm({ init, groups, onSave, top, extra, ro, pre, co, plai
     </div>
   );
 }
+
+// 사람은 늘 권한 하나를 갖는다: 이미 들어 있는 사람은 여기서 빼지 못하고 다른 권한에 넣으면 저절로 빠진다
+const keepIn = (had, now) => { const out = had.filter((u) => !now.includes(u.id)); if (out.length) E.toast(`${out[0].name || out[0].id}: 옮길 권한에 넣으면 여기서 빠져`); return [...out.map((u) => u.id), ...now]; };
 
 // 권한 묶음 상세: 이름 · 프로젝트/팀(줄마다 보기 | 전체) · 사람(이 권한을 받는 회원, 한 사람 = 묶음 하나).
 // 관리자가 권한을 먼저 정하고 거기에 사람을 넣는다. 사람마다 따로 권한을 주지 않는다
@@ -288,13 +290,13 @@ function GroupForm({ init, projects, users, onSave, extra }) {
       <Levels lv={lv} put={put} groups={E.SPACES.map(([k, nm]) => ({ k, nm, items: projects.filter((p) => E.kindOf(p) === k) }))} />
       <div className="um-sec">
         <div className="um-h">사람</div>
-        <People vals={v.people} opts={users.filter((u) => rankOf(u.role) < 2).map((u) => [u.id, u.name || u.id])} ph="이름" onChange={(x) => set("people", x)} />
+        <People vals={v.people} opts={users.filter((u) => rankOf(u.role) < 2).map((u) => [u.id, u.name || u.id])} ph="이름" onChange={(x) => set("people", keepIn(users.filter((u) => u.grp === init?.id), x))} />
       </div>
     </div>
   );
 }
 
-// 고정 권한(최고 관리자 · 관리자) 내용: 권한은 정해져 있고(고치지 않음) 사람만 넣고 뺀다 — 최고 관리자만. 뺀 사람은 기본 권한으로
+// 고정 권한(최고 관리자 · 관리자) 내용: 권한은 정해져 있고(고치지 않음) 사람만 넣고 뺀다 — 최고 관리자만. 빼려면 다른 권한에 넣는다
 const FIXED = { owner: "모든 프로젝트·팀 · 인원 관리 · 휴지통 · 업무 흐름 단계 · 백업 불러오기 · 관리자 정하기", admin: "모든 프로젝트·팀 · 인원 관리(회원만) · 휴지통 · 업무 흐름 단계" };
 function FixedForm({ role, users, top, onSave }) {
   const [people, setPeople] = useState(() => users.filter((u) => u.role === role).map((u) => u.id));
@@ -308,7 +310,7 @@ function FixedForm({ role, users, top, onSave }) {
       <div className="um-sec"><div className="um-h">권한</div><div className="um-all">{FIXED[role]}</div></div>
       <div className="um-sec" inert={!top}>
         <div className="um-h">사람</div>
-        <People vals={people} opts={users.map((u) => [u.id, u.name || u.id])} ph="이름" onChange={setPeople} />
+        <People vals={people} opts={users.map((u) => [u.id, u.name || u.id])} ph="이름" onChange={(x) => setPeople(keepIn(users.filter((u) => u.role === role), x))} />
       </div>
     </div>
   );
@@ -357,8 +359,8 @@ export function UsersView() {
   const fixed = top ? ["owner", "admin"] : ["admin"];   // 고정 권한 줄 (최고 관리자 줄은 최고 관리자에게만)
   const fx = gid && gid[0] === "@" && fixed.includes(gid.slice(1)) ? gid.slice(1) : null;
   const curG = gid === "new" || fx ? null : groups.find((g) => g.id === gid) || (gid ? null : groups[0]);
-  const saveFixed = async (role, people) => {   // 넣은 사람은 그 역할로, 뺀 사람은 회원(기본 권한)으로
-    for (const u of users) { const on = people.includes(u.id), was = u.role === role; if (on !== was && !await post({ act: "edit", name: u.id, role: on ? role : "edit", grp: "" })) return; }
+  const saveFixed = async (role, people) => {   // 넣은 사람은 그 역할로 (빼는 것은 다른 권한에 넣는 것)
+    for (const u of users) { if (people.includes(u.id) && u.role !== role && !await post({ act: "edit", name: u.id, role, grp: "" })) return; }
     E.toast("저장됨");
   };
   const dropOn = async (e, key, name) => {   // 사람 줄을 끌어다 권한 줄에 놓음
@@ -392,7 +394,7 @@ export function UsersView() {
               <div key={u.id} className={"um-row" + (cur && sel !== "new" && cur.id === u.id ? " on" : "")} draggable={!u.me && mayEdit(u)} onDragStart={(e) => e.dataTransfer.setData("text/plain", u.id)}
                 onClick={() => { setSel(u.id); setGid(rankOf(u.role) >= 2 ? "@" + u.role : u.grp || gid); }}>
                 <Avatar name={u.name || u.id} />
-                <span className="um-nm"><b>{rankOf(u.role) >= 3 ? <span className="crown" title={ROLE_NAME[u.role]}><Icon n="crown" /></span> : null}{u.name || u.id}</b><span className="muted small">{rankOf(u.role) >= 2 ? ROLE_NAME[u.role] : groups.find((g) => g.id === u.grp)?.name || "기본"}</span></span>
+                <span className="um-nm"><b>{rankOf(u.role) >= 3 ? <span className="crown" title={ROLE_NAME[u.role]}><Icon n="crown" /></span> : null}{u.name || u.id}</b><span className="muted small">{rankOf(u.role) >= 2 ? ROLE_NAME[u.role] : groups.find((g) => g.id === u.grp)?.name || ""}</span></span>
                 {st(u)}
               </div>
             ))}
@@ -429,7 +431,7 @@ export function UsersView() {
           {fx ? <FixedForm key={fx + ":" + users.filter((u) => u.role === fx).map((u) => u.id).join()} role={fx} users={users} top={top} onSave={(pp) => saveFixed(fx, pp)} />
           : gid === "new" ? <GroupForm key="new" projects={S.projects} users={users} onSave={(v) => saveG(v)} />
           : curG ? <GroupForm key={curG.id + ":" + users.filter((u) => u.grp === curG.id).map((u) => u.id).join()} init={curG} projects={S.projects} users={users} onSave={(v) => saveG(v, curG.id)}
-              extra={curG.id === "default" ? null : <div className="um-x" onMouseLeave={() => setAsk(null)}><button type="button" className="btn danger" onClick={() => twice("gdel:" + curG.id, async () => { if (await post({ act: "gdel", id: curG.id })) setGid(null); })}>{ask === "gdel:" + curG.id ? "한 번 더 누르면 삭제" : "삭제"}</button></div>} />
+              extra={<div className="um-x" onMouseLeave={() => setAsk(null)}><button type="button" className="btn danger" onClick={() => twice("gdel:" + curG.id, async () => { if (await post({ act: "gdel", id: curG.id })) setGid(null); })}>{ask === "gdel:" + curG.id ? "한 번 더 누르면 삭제" : "삭제"}</button></div>} />
           : null}
         </div>
       </div>

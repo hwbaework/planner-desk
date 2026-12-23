@@ -19,7 +19,6 @@ const META = ["v", "updatedAt", "settings", "seq"];
 //  - 모두 아이디 + 비밀번호 (members 표, 비밀번호는 해시로만 저장). 계정은 관리자가 인원 관리에서 만든다.
 //  - 역할 = 최고 관리자(owner, 여러 명) · 관리자(admin) · 회원(edit). 권한은 역할로만 정한다(특정 계정을 따로 다루지 않음).
 //  - 비상 로그인 = 최고 관리자 아이디 + 비상 비밀번호(시크릿 ADMIN_PASSWORD, `npx wrangler secret put ADMIN_PASSWORD`).
-//    예전 "처음 관리자"(admin 표)는 처음 한 번 members 표의 최고 관리자로 옮긴다(admin 표는 지우지 않고 남김).
 //  맞으면 30일짜리 쿠키(세션 번호 + 서명)를 준다. 세션은 서버(sessions 표)에 남아서
 //  관리자가 막거나 지우거나 비밀번호를 바꾸면 그 사람 세션을 지우고 열린 창도 끊는다.
 //  틀려도 잠그지 않는다(틀릴 때마다 1초 늦추기만).
@@ -28,7 +27,7 @@ const COOKIE = "pd_auth";
 const SESSION_DAYS = 30;
 const TRASH_DAYS = 30;        // 휴지통에 두는 날 수 (지나면 자동으로 비움)
 const OPS_NAME = "admin";     // 처음 운영자 아이디 (운영자 = 회사와 그 사람들만 관리하는 계정, 여러 명, 첫 회사 저장소의 members 표에 role 'ops')
-const ADMIN_NAME = "관리자";   // 예전 처음 관리자 아이디 기본값 (admin 표가 비었을 때 최고 관리자 아이디)
+const ADMIN_NAME = "관리자";   // 최고 관리자가 아무도 없는 새 저장소에 처음 만드는 최고 관리자 아이디
 const enc = new TextEncoder();
 
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" })[c]);
@@ -258,17 +257,11 @@ export class Desk extends DurableObject {
         role TEXT DEFAULT 'edit', projects TEXT);
       DROP TABLE IF EXISTS fails;
       DROP TABLE IF EXISTS blocked;
-      CREATE TABLE IF NOT EXISTS admin (k INTEGER PRIMARY KEY CHECK (k = 1), name TEXT, salt TEXT, hash TEXT);
+      DROP TABLE IF EXISTS admin;
     `);
     for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT", "disp TEXT", "feats TEXT", "ro TEXT", "grp TEXT", "own TEXT", "dept TEXT", "title TEXT", "seen INTEGER"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
-    try { this.sql.exec("ALTER TABLE admin ADD COLUMN disp TEXT"); } catch {}
-    // 최고 관리자가 아무도 없으면(처음 한 번) 예전 처음 관리자(admin 표, 없으면 기본 아이디)를 members 표의 최고 관리자로 옮긴다.
-    //  비밀번호가 없으면 비상 비밀번호로 들어와서 인원 관리에서 새 비밀번호를 정한다. admin 표는 지우지 않음
-    if (![...this.sql.exec("SELECT 1 FROM members WHERE role = 'owner'")].length) {
-      const a = this.adminRow(), nm = a?.name || ADMIN_NAME;
-      if ([...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nm)].length) this.sql.exec("UPDATE members SET role = 'owner', active = 1 WHERE name = ?", nm);
-      else this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, 0, 'owner', NULL, ?)", nm, a?.salt || "", a?.hash || "", a?.disp || null);
-    }
+    // 최고 관리자가 아무도 없으면(새 저장소) 기본 아이디로 하나 만든다. 비밀번호가 없으므로 비상 비밀번호로 들어와서 새 비밀번호를 정한다
+    if (![...this.sql.exec("SELECT 1 FROM members WHERE role = 'owner'")].length) this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role) VALUES (?, '', '', 1, 0, 'owner') ON CONFLICT(name) DO UPDATE SET role = 'owner', active = 1", ADMIN_NAME);
     // 권한 묶음(groups): 관리자가 권한(기능 권한 · 프로젝트/팀 · 보기만인 것)을 정해 두고 거기에 사람을 넣는다(members.grp, 한 사람 = 묶음 하나).
     //  회원의 권한 = 묶음 권한 + 자기가 만든 프로젝트·팀(members.own). 계산한 값은 예전처럼 members.projects·ro·feats 에 적어 둔다(syncMember) — access() 는 그대로.
     //  처음 한 번: 사람마다 따로 주던 권한을 같은 권한끼리 묶음("권한 1" …)으로 옮긴다(권한 값은 안 바뀜).
@@ -298,10 +291,17 @@ export class Desk extends DurableObject {
       this.sql.exec("UPDATE items SET data = json_remove(data, '$.noteId') WHERE col = 'tasks' AND json_type(data, '$.noteId') IS NOT NULL");
       this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('notes0', '1')");
     });
-    // 기본 권한(id "default"): 늘 있고 못 지운다. 새로 온 사람·묶음에서 빠진 사람·묶음이 지워진 사람은 여기로 온다("권한 없음"인 사람은 없다).
-    //  내용(기능 권한·프로젝트·팀)은 관리자가 정한다(처음엔 비어 있음).
-    if (![...this.sql.exec("SELECT 1 FROM groups WHERE id = 'default'")].length) this.sql.exec("INSERT INTO groups (id, name, projects, ro, feats, created) VALUES ('default', '기본', '[]', '[]', '[]', 0)");
-    this.sql.exec("UPDATE members SET grp = 'default' WHERE grp IS NULL AND (role IS NULL OR role NOT IN ('ops', 'owner', 'admin'))");
+    // 처음 들어 있는 권한 둘: 프로젝트 기본(프로젝트 모두) · 팀 기본(팀 모두). 한 번만 넣는 보통 권한이라 이름 바꾸기·고치기·지우기 모두 다른 권한과 같다(지우면 다시 생기지 않음).
+    //  예전 "기본"은 사람도 내용도 없으면 지우고, 있으면 내용 그대로 둔다(있던 사람의 권한이 넓어지지 않게)
+    if (![...this.sql.exec("SELECT 1 FROM meta WHERE key = 'groups3'")].length) ctx.storage.transactionSync(() => {
+      this.sql.exec("DELETE FROM groups WHERE id = 'team0' AND projects = '[]' AND id NOT IN (SELECT grp FROM members WHERE grp IS NOT NULL)");
+      this.sql.exec("INSERT OR IGNORE INTO groups (id, name, projects, ro, created) VALUES ('default', '기본', '[]', '[]', 0)");
+      this.sql.exec("UPDATE members SET grp = 'default' WHERE grp IS NULL AND (role IS NULL OR role NOT IN ('ops', 'owner', 'admin'))");
+      this.sql.exec("UPDATE groups SET name = '기본' WHERE id = 'default' AND name = '프로젝트 기본'");
+      this.sql.exec("DELETE FROM groups WHERE id = 'default' AND projects = '[]' AND id NOT IN (SELECT grp FROM members WHERE grp IS NOT NULL)");
+      this.sql.exec("INSERT OR IGNORE INTO groups (id, name, projects, ro, created) VALUES ('projAll', '프로젝트 기본', '[\"*\"]', '[]', -2), ('teamAll', '팀 기본', '[\"*team\"]', '[]', -1)");
+      this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('groups3', '1')");
+    });
     // 보고 양식은 이제 처음에 샘플 하나만 보인다: 이미 쓰던 회사가 안 고친 채 보던 예전 기본 목록은 처음 한 번 "전체 보기" 목록으로 남긴다 (새 회사는 샘플부터)
     if (![...this.sql.exec("SELECT 1 FROM meta WHERE key = 'forms1'")].length) ctx.storage.transactionSync(() => {
       const st = JSON.parse([...this.sql.exec("SELECT data FROM meta WHERE key = 'settings'")][0]?.data || "null") || {};
@@ -344,7 +344,7 @@ export class Desk extends DurableObject {
     if (acc.all) return true;
     if (!item) return false;
     if (col !== "projects" && !item.projectId) return true;   // 프로젝트 없는 항목은 모두에게
-    return acc.set.has(col === "projects" ? item.id : item.projectId);
+    return acc.set.has(col === "projects" ? item.id : item.projectId) || (col === "tasks" && acc.set.has(item.teamId));   // teamId = 스크럼에서 적고 프로젝트를 고른 할 일: 팀에서도 보임
   }
   itemOf(col, id) {
     const r = [...this.sql.exec("SELECT data FROM items WHERE col = ? AND id = ?", col, id)][0];
@@ -360,7 +360,7 @@ export class Desk extends DurableObject {
     const ops = (m.ops || []).filter((op) => op.t !== "meta");
     // "보기"만인 프로젝트·팀과 거기 속한 항목은 고칠 수 없다 (추가·수정·삭제·다른 곳에서 옮겨 넣기 모두)
     if (acc.ro?.size) {
-      const locked = (col, x) => !!x && acc.ro.has(col === "projects" ? x.id : x.projectId);
+      const locked = (col, x) => !!x && (acc.ro.has(col === "projects" ? x.id : x.projectId) || (col === "tasks" && !acc.set.has(x.projectId) && acc.ro.has(x.teamId)));
       for (const op of ops) if (locked(op.col, this.itemOf(op.col, op.id)) || (op.t === "put" && locked(op.col, op.data))) throw new Error("보기 권한만 있어 고칠 수 없습니다");
     }
     if (acc.all) return [];
@@ -371,28 +371,44 @@ export class Desk extends DurableObject {
       const old = this.itemOf(op.col, op.id);
       if (old && !this.sees(mine, op.col, old)) throw new Error("권한이 없는 프로젝트입니다");
       if (op.t === "put" && !this.sees(mine, op.col, op.data)) throw new Error("권한이 없는 프로젝트입니다");
+      // 새로 넣거나 옮기는 곳은 둘 다(프로젝트·팀) 권한이 있어야 한다 — 팀 권한만으로 못 보는 프로젝트에 넣지 못하게
+      if (op.t === "put" && op.col === "tasks") for (const k of ["projectId", "teamId"]) if (op.data[k] && op.data[k] !== old?.[k] && !mine.set.has(op.data[k])) throw new Error("권한이 없는 프로젝트입니다");
     }
     return made;
   }
   // 권한 묶음 목록 · 그 사람의 권한을 묶음에서 다시 계산(묶음 권한 + 자기가 만든 것) · 묶음 저장/삭제
   groups() { return this.sql.exec("SELECT id, name, projects, ro FROM groups ORDER BY created").toArray().map((g) => ({ id: g.id, name: g.name || "", projects: roOf(g.projects), ro: roOf(g.ro) })); }
-  syncMember(name) {
+  syncMember(name, send = true) {
     const m = [...this.sql.exec("SELECT grp, own FROM members WHERE name = ?", name)][0];
     if (!m) return;
     const g = m.grp && this.groups().find((x) => x.id === m.grp), own = roOf(m.own);
-    this.sql.exec("UPDATE members SET projects = ?, ro = ? WHERE name = ?", JSON.stringify([...new Set([...(g ? g.projects : []), ...own])]), JSON.stringify(g ? g.ro.filter((x) => !own.includes(x)) : []), name);
-    this.resendTo(name);
+    this.sql.exec("UPDATE members SET projects = ?, ro = ? WHERE name = ?", JSON.stringify([...new Set([...(g ? this.spread(g.projects) : []), ...own])]), JSON.stringify(g ? this.spread(g.ro).filter((x) => !own.includes(x)) : []), name);
+    if (send) this.resendTo(name);
+  }
+  // 묶음의 "모두" 펼치기: "*" = 프로젝트 모두, "*team" = 팀 모두 (나중에 만든 것도 — 프로젝트가 바뀔 때마다 syncAll)
+  spread(list) {
+    if (!list.includes("*") && !list.includes("*team")) return list;
+    const all = this.sql.exec("SELECT id, json_extract(data, '$.kind') AS kind FROM items WHERE col = 'projects'").toArray();
+    return [...new Set(list.flatMap((x) => (x === "*" || x === "*team" ? all.filter((p) => (p.kind === "team") === (x === "*team")).map((p) => p.id) : [x])))];
+  }
+  // 프로젝트·팀이 새로 생기거나 지워지거나 구분이 바뀐 뒤: "모두"인 권한의 사람을 다시 맞춘다. 보이는 것이 달라진 사람을 돌려줌(그 창에 다시 보냄)
+  syncAll() {
+    const star = this.groups().filter((g) => g.projects.some((x) => x[0] === "*")).map((g) => g.id), out = [];
+    if (!star.length) return out;
+    const sig = (n) => { const m = [...this.sql.exec("SELECT projects, ro FROM members WHERE name = ?", n)][0]; return JSON.stringify([roOf(m.projects).sort(), roOf(m.ro).sort()]); };
+    for (const { name } of this.sql.exec("SELECT name, grp FROM members WHERE grp IS NOT NULL").toArray().filter((m) => star.includes(m.grp))) {
+      const was = sig(name); this.syncMember(name, false); if (sig(name) !== was) out.push(name);
+    }
+    return out;
   }
   groupEdit({ act, id, name, projects, ro, people }) {
     const list = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === "string") : []);
     id = String(id || "");
     const inIt = () => this.sql.exec("SELECT name FROM members WHERE grp = ?", id).toArray().map((r) => r.name);
     if (act === "gdel") {
-      if (id === "default") throw new Error("기본 권한은 지울 수 없습니다");
-      const was = inIt();
-      this.sql.exec("UPDATE members SET grp = 'default' WHERE grp = ?", id);
+      if (inIt().length) throw new Error("들어 있는 사람을 먼저 다른 권한으로 옮겨 주세요");   // 사람은 늘 권한 하나를 갖는다(권한 없는 사람은 없음)
+      if (this.groups().length <= 1) throw new Error("권한은 하나 이상 있어야 합니다");
       this.sql.exec("DELETE FROM groups WHERE id = ?", id);
-      was.forEach((n) => this.syncMember(n));
       return;
     }
     name = String(name || "").trim().slice(0, 40);
@@ -400,8 +416,7 @@ export class Desk extends DurableObject {
     const pj = list(projects), rv = list(ro).filter((x) => pj.includes(x));
     if (id && [...this.sql.exec("SELECT 1 FROM groups WHERE id = ?", id)].length) this.sql.exec("UPDATE groups SET name = ?, projects = ?, ro = ? WHERE id = ?", name, JSON.stringify(pj), JSON.stringify(rv), id);
     else { id = "g" + Date.now().toString(36); this.sql.exec("INSERT INTO groups (id, name, projects, ro, created) VALUES (?, ?, ?, ?, ?)", id, name, JSON.stringify(pj), JSON.stringify(rv), Date.now()); }
-    const was = inIt(), now = people === undefined ? was : list(people);
-    for (const n of was) if (!now.includes(n)) this.sql.exec("UPDATE members SET grp = 'default' WHERE name = ?", n);   // 뺀 사람은 기본 권한으로
+    const was = inIt(), now = [...new Set([...was, ...list(people)])];   // 여기서는 넣기만 한다. 빼는 것 = 다른 권한에 넣는 것
     for (const n of now) this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", id, n);
     new Set([...was, ...now]).forEach((n) => this.syncMember(n));
   }
@@ -415,8 +430,8 @@ export class Desk extends DurableObject {
   }
 
   // ── 관리자 계정 (이름·비밀번호를 화면에서 바꾼 경우) ──
-  adminRow() { return [...this.sql.exec("SELECT name, salt, hash, disp FROM admin WHERE k = 1")][0] || null; }
-  adminName() { return this.adminRow()?.name || ADMIN_NAME; }
+  // 내 PC(npm run dev, 로그인 없이 열림)의 창은 첫 최고 관리자로 본다
+  localUid() { return [...this.sql.exec("SELECT name FROM members WHERE role = 'owner' AND active = 1 ORDER BY created")][0]?.name || ADMIN_NAME; }
   // 화면에 보이는 이름 (아이디 → 이름, 비면 아이디)
   dispOf(uid) { return [...this.sql.exec("SELECT disp FROM members WHERE name = ?", uid)][0]?.disp || uid; }
   setDisp(uid, v) {
@@ -615,7 +630,7 @@ export class Desk extends DurableObject {
     const checkPw = (p) => { if (String(p || "").length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요"); };
     const roleV = role === "owner" ? "owner" : role === "admin" ? "admin" : role === "view" ? "view" : "edit";
     const admin = rank(act === "edit" && role === undefined ? m?.role : roleV) >= 2;
-    const grpV = admin ? null : grp && [...this.sql.exec("SELECT 1 FROM groups WHERE id = ?", String(grp))].length ? String(grp) : "default";   // 권한 묶음 (관리자 이상은 없음, 회원은 안 고르면 기본 권한)
+    const grpV = admin ? null : grp && [...this.sql.exec("SELECT 1 FROM groups WHERE id = ?", String(grp))].length ? String(grp) : this.groups()[0]?.id || null;   // 권한 묶음 (관리자 이상은 없음, 안 고르면(운영자가 추가·내림) 목록의 첫 권한)
     if (act === "add") {
       checkId(name); checkPw(pw);
       if (rank(roleV) >= 2 && !owner) throw new Error("관리자는 최고 관리자만 만들 수 있습니다");
@@ -642,7 +657,7 @@ export class Desk extends DurableObject {
       if (nn !== name && [...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nn)].length) throw new Error("이미 있는 아이디입니다");
       if (nn !== name) await checkFree(nn);
       if (roleChange) this.sql.exec("UPDATE members SET role = ? WHERE name = ?", roleV, name);
-      if (grp !== undefined || roleChange) { this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", grp === undefined && !admin ? "default" : grpV, name); this.syncMember(name); }
+      if (grp !== undefined || roleChange) { this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", grpV, name); this.syncMember(name); }
       if (disp !== undefined) this.setDisp(name, disp);
       setJob(name);
       if (pw) {
@@ -725,7 +740,7 @@ export class Desk extends DurableObject {
   sendPresence(skip) {
     const users = this.users({ sid: "" }, skip).users;
     const live = this.liveSockets(skip);
-    const local = users.find((u) => u.id === this.adminName());   // 내 PC(npm run dev)의 창 = 예전 처음 관리자 아이디
+    const local = users.find((u) => u.id === this.localUid());   // 내 PC(npm run dev)의 창
     if (local && live.some((ws) => this.ctx.getTags(ws).includes("local"))) local.windows++;
     const msg = JSON.stringify({ type: "presence", users: users.filter((u) => u.windows > 0).map((u) => ({ id: u.id, name: u.name })) });
     for (const ws of live) try { ws.send(msg); } catch {}
@@ -735,7 +750,7 @@ export class Desk extends DurableObject {
     const url = new URL(request.url);
     let me = {};
     try { me = JSON.parse(decodeURIComponent(request.headers.get("X-PD-Session") || "") || "{}"); } catch {}
-    if (me.sid === "local") me = { ...me, uid: this.adminName(), admin: true, owner: true };   // 내 PC: 최고 관리자
+    if (me.sid === "local") me = { ...me, uid: this.localUid(), admin: true, owner: true };   // 내 PC: 최고 관리자
     const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
     // 운영자는 회사 관리와 자기 계정(이름·비밀번호)만: 데이터·인원·휴지통 길은 모두 막는다
@@ -787,8 +802,16 @@ export class Desk extends DurableObject {
     }
 
     // 누구나: 담당으로 고를 우리 회사 사람 (이름·소속·직급만, 추방한 사람은 빼고)
+    //  POST { old, to } (관리자): 계정과 안 이어진 이름을 그 사람(아이디) 것으로
     if (url.pathname === "/api/people") {
-      return json({ people: this.sql.exec("SELECT name, disp, dept, title FROM members WHERE role IS NOT 'ops' AND active = 1").toArray().map((m) => ({ name: m.disp || m.name, dept: m.dept || "", title: m.title || "" })).sort((a, b) => a.name.localeCompare(b.name, "ko")) });
+      if (request.method === "POST") {
+        if (!me.admin) return json({ error: "관리자만 할 수 있습니다" }, 403);
+        const b = await request.json().catch(() => ({})), old = String(b.old || ""), to = String(b.to || "");
+        if (!this.names().has(to)) return json({ error: "없는 사람입니다" }, 400);
+        if (!this.loose().includes(old)) return json({ error: "이미 이어진 이름입니다" }, 400);
+        this.linkTo(to, old);
+      }
+      return json({ people: this.sql.exec("SELECT name, disp, dept, title FROM members WHERE role IS NOT 'ops' AND active = 1").toArray().map((m) => ({ ...(me.admin ? { id: m.name } : {}), name: m.disp || m.name, dept: m.dept || "", title: m.title || "" })).sort((a, b) => a.name.localeCompare(b.name, "ko")) });
     }
 
     // 관리자만: 휴지통 (지운 항목 목록 · 완전 삭제 · 비우기). 되살리기는 화면이 그 항목을 다시 저장하면 여기서 빠진다
@@ -876,23 +899,26 @@ export class Desk extends DurableObject {
     const acc = this.accessOfWs(ws);
     try {
       const made = this.checkWrite(acc, m);
+      let moved = [];
       // 한 번에 온 변경은 전부 저장되거나 전부 안 되거나
       this.ctx.storage.transactionSync(() => {
         if (m.type === "replace") this.replace(m.state || {});
         else { const names = this.names(); for (const op of m.ops || []) {
           if (op.t === "meta" && op.key === "settings") op.data = this.mergeSettings(acc, op.data);
-          this.apply(op, acc.uid || this.adminName(), names);
+          this.apply(op, acc.uid || this.localUid(), names);
         } }
         if (made.length) {   // 만든 사람에게 권한이 붙는다: 묶음과 별개로 그 사람 것(own)
           this.sql.exec("UPDATE members SET projects = ? WHERE name = ?", JSON.stringify([...acc.set, ...made]), acc.uid);
           const own = roOf([...this.sql.exec("SELECT own FROM members WHERE name = ?", acc.uid)][0]?.own);
           this.sql.exec("UPDATE members SET own = ? WHERE name = ?", JSON.stringify([...new Set([...own, ...made])]), acc.uid);
         }
+        if (m.type === "replace" || (m.ops || []).some((op) => op.col === "projects")) moved = this.syncAll();
       });
       ws.send(JSON.stringify({ type: "ack", reqId: m.reqId }));
       // 다른 창에는 바뀐 것만 (통째로 바꾼 경우는 전체)
       if (m.type === "replace") this.broadcast({ type: "snapshot" }, ws);
       else this.broadcast({ type: "ops", ops: m.ops }, ws);
+      moved.forEach((n) => this.resendTo(n));
     } catch (e) {
       ws.send(JSON.stringify({ type: "error", reqId: m.reqId, message: e.message }));
       ws.send(JSON.stringify({ type: "snapshot", state: this.state(acc) }));

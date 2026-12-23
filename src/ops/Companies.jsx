@@ -1,14 +1,14 @@
 import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { Icon, PageHead, Avatar } from "../components/ui.jsx";
-import { ago, cleanId, ctrlSave, jobOf, keepPw, newPw, openGuide } from "../components/Users.jsx";
+import { ago, cleanId, ctrlSave, jobOf, keepPw, openGuide, RESET_PW } from "../components/Users.jsx";
 import { call, coName, OPS, opsCo, sizeText, usage } from "./api.js";
 
 // 회사 관리 (운영자만): 회사마다 데이터가 통째로 따로다. 왼쪽 = 회사 목록, 오른쪽 = 고른 회사.
 // 회사 추가 = 회사 + 첫 최고 관리자를 한 번에 → 그 사람에게 줄 로그인 안내 팝업이 뜸(복사) → 그 사람이 들어오면 "시작 전"이 풀림
 
 function NewForm({ take, done }) {
-  const [v, setV] = useState(() => ({ name: "", id: "", disp: "", pw: newPw() }));
+  const [v, setV] = useState(() => ({ name: "", id: "", disp: "", pw: RESET_PW }));
   const set = (k) => (e) => setV((o) => ({ ...o, [k]: k === "id" ? cleanId(e.target.value) : e.target.value }));
   const [busy, setBusy] = useState(false);
   const add = async () => {
