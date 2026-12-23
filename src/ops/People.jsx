@@ -43,13 +43,15 @@ export default function People({ items: cos, ops, take, at }) {
   const [sel, setSel] = useState(at.uid ? (at.uid === "new" ? "new" : at.co + "|" + at.uid) : null);
   const [q, setQ] = useState("");
   const [ask, setAsk] = useState(null);
-  const [addTo, setAddTo] = useState(at.co ?? cos[0]?.code ?? "");
+  // 사람을 넣을 회사: 보고 있던 회사(회사 줄·사람 줄을 누른 곳)가 골라져 있다. 운영자 계정을 보다가 누르면 null = 아직 안 고름(고르기 전에는 추가 안 됨)
+  const [addTo, setAddTo] = useState(at.co === OPS && at.uid !== "new" ? null : at.co ?? cos[0]?.code ?? null);
   const hit = (u) => !q || [u.name, u.id, u.dept, u.title].join(" ").toLowerCase().includes(q.toLowerCase());
   const all = items.flatMap((c) => c.people.map((u) => ({ ...u, c, key: c.code + "|" + u.id })));
   const cur = sel === "new" ? null : all.find((u) => u.key === sel) || all.find((u) => u.c.code === (at.co ?? cos[0]?.code));
   const send = async (code, body) => { const d = await call(code === OPS ? { act: "ops", body } : { act: "member", code, body }); if (d) take(d); return !!d; };
   const done = (code, v, msg) => { setSel(code + "|" + v.name); E.toast(msg); if (v.pw) { keepPw(v.name, v.pw); openGuide(code === OPS ? "" : cos.find((c) => c.code === code)?.name, [{ id: v.name, name: v.disp }]); } };
   const add = async (v) => {
+    if (addTo === null) return E.toast("회사를 골라 줘");
     if (await send(addTo, { act: "add", name: v.name, pw: v.pw, role: v.role, disp: v.disp || v.name, dept: v.dept, title: v.title })) done(addTo, v, `${v.disp || v.name} 추가됨`);
   };
   const save = async (v) => {
@@ -59,12 +61,12 @@ export default function People({ items: cos, ops, take, at }) {
   const flip = (k) => setShut((o) => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n; });
   const open = (k) => !!q || !shut.has(k);   // 찾는 동안은 다 펴서 보임
   const fold = (k, lv, icon, name, n, extra) => (
-    <div key={k} className={"um-row tr-" + lv} role="button" aria-expanded={open(k)} onClick={() => flip(k)}>
+    <div key={k} className={"um-row tr-" + lv} role="button" aria-expanded={open(k)} onClick={() => { flip(k); if (lv === 0) setAddTo(k); }}>
       <span className="co-ic"><Icon n={open(k) ? "down" : "right"} /></span>{icon ? <span className="co-ic"><Icon n={icon} /></span> : null}
       <span className="um-nm"><b>{name}</b></span>{extra}<span className="um-st">{n}명</span>
     </div>);
   const person = (u, lv) => (
-    <div key={u.key} className={"um-row tr-" + lv + (cur?.key === u.key ? " on" : "")} onClick={() => setSel(u.key)}>
+    <div key={u.key} className={"um-row tr-" + lv + (cur?.key === u.key ? " on" : "")} onClick={() => { setSel(u.key); setAddTo(u.c.code === OPS ? null : u.c.code); }}>
       <Avatar name={u.name} />
       <span className="um-nm"><b>{u.name}</b><span className="muted small">{(u.role === "owner" ? jobOf(u) : u.title) || u.id}</span></span>
       {seenSt(u)}
@@ -85,12 +87,12 @@ export default function People({ items: cos, ops, take, at }) {
       <PageHead title="인원 관리" />
       <div className="um-l">
         <div className="um-lh"><b>사람</b><span className="sub">{all.filter((u) => u.c.code !== OPS).length}명</span><span className="um-sp" />
-          <button type="button" className="btn sm primary" onClick={() => { if (cur) setAddTo(cur.c.code); setSel("new"); }}><Icon n="add" />사람 추가</button></div>
+          <button type="button" className="btn sm primary" onClick={() => setSel("new")}><Icon n="add" />사람 추가</button></div>
         <input type="text" className="um-q" placeholder="찾기" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="um-rows">{tree}</div>
       </div>
       <div className="um-r">
-        {sel === "new" ? <MemberForm key={"new" + addTo} plain={addTo === OPS} outer onSave={add} pre={<div><label>회사</label><select value={addTo} onChange={(e) => setAddTo(e.target.value)}>{items.map((c) => <option key={c.code} value={c.code}>{coName(c)}</option>)}</select></div>} />
+        {sel === "new" ? <MemberForm key="new" plain={addTo === OPS} outer onSave={add} pre={<div><label>회사</label><select value={addTo ?? "?"} onChange={(e) => setAddTo(e.target.value)}>{addTo === null ? <option value="?" disabled>회사 고르기</option> : null}{items.map((c) => <option key={c.code} value={c.code}>{coName(c)}</option>)}</select></div>} />
           : cur?.me ? <Mine key={cur.key} u={cur} reload={() => call().then(take)} />
           : cur ? <MemberForm plain={cur.c.code === OPS} key={cur.key + ":" + cur.role + pwOf(cur)} co={cur.c.code === OPS ? "" : cur.c.name} outer init={cur} onSave={save} pre={<div><label>회사</label><input type="text" value={coName(cur.c)} readOnly /></div>}
               extra={cur.fixed ? null : <div className="um-x" onMouseLeave={() => setAsk(null)}>

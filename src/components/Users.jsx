@@ -221,7 +221,7 @@ const uniq = (a) => [...new Set(a)];
 
 // 인원 관리 오른쪽 = 고른 사람 상세: 계정(아이디·이름·역할·비밀번호) · 권한(권한 묶음 하나를 고름 — 권한 내용은 "권한" 쪽에서 정함).
 // 버튼은 제목 줄 오른쪽(삭제·추방은 이름 옆, 저장 맨 오른쪽). 모양은 누구나 같고, 고칠 수 있는지는 역할 규칙(ro)으로만
-export function MemberForm({ init, groups, onSave, top, extra, ro, pre, co, plain, outer, loose = [] }) {   // outer = 운영자가 보는 회사 사람: 그 회사의 권한은 안 보이고 최고 관리자인지만, plain = 계정 칸만(운영자: 권한·소속·직급 없음), co = 로그인 안내에 적을 회사 이름, pre = 맨 앞 칸(운영자의 인원 관리: 회사), ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
+export function MemberForm({ init, groups = [], onSave, top, extra, ro, pre, co, plain, outer, loose = [] }) {   // outer = 운영자가 보는 회사 사람: 그 회사의 권한은 안 보이고 최고 관리자인지만, plain = 계정 칸만(운영자: 권한·소속·직급 없음), co = 로그인 안내에 적을 회사 이름, pre = 맨 앞 칸(운영자의 인원 관리: 회사), ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
   const edit = !!init, self = !!init?.me;
   const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: init ? "" : RESET_PW, role: init?.role === "view" ? "edit" : init?.role || "edit", grp: init ? init.grp || "" : groups[0]?.id || "", dept: init?.dept || "", title: init?.title || "", old: "" }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
