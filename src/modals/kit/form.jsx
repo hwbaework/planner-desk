@@ -155,7 +155,7 @@ export function Run({ fn }) {
 
 // 칩으로 고르기(팀원·담당 프로젝트): 고른 것은 칩(x 로 뺌), 입력칸에 이름(@이름도 됨)을 적으면 목록이 아래에 뜨고 Enter·눌러서 넣음.
 //  free(사람) = 목록에 없는 이름도 적고 Enter 로 넣는다(아직 계정이 없는 사람), 칩에 동그라미. 빈 입력칸에서 Backspace = 마지막 것 빼기
-function People({ vals, opts, free, ph, onChange }) {
+export function People({ vals, opts, free, ph, onChange }) {
   const [q, setQ] = useState("");
   const [on, setOn] = useState(false);
   const key = q.trim().replace(/^@/, "");

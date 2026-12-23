@@ -233,6 +233,7 @@ const spaceName = (k = space()) => (SPACES.find((x) => x[0] === k) || SPACES[0])
 const SPACE_NAV = { team: [["팀", ["scrum"]]] };
 function navGroups() { return SPACE_NAV[space()] || NAV_GROUPS; }
 function viewTab() {
+  if (S.ui.tab === "users") return ADMIN ? "users" : (SPACE_NAV[space()] ? SPACE_NAV[space()][0][1][0] : "dash");   // 인원 관리(관리자만): 공간과 상관없는 화면
   const t = S.ui.tab === "start" ? "dash" : S.ui.tab;   // 예전 처음 화면(start)은 없앴다
   const own = SPACE_NAV[space()], keys = (own || []).flatMap((g) => g[1]);
   if (own) return keys.includes(t) ? t : keys[0];

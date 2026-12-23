@@ -712,11 +712,6 @@ body.side-fold .side-space { display: none; }
 .perm-row .chip::before { content: "✓"; width: 12px; font-size: 12px; text-align: center; visibility: hidden; }
 .perm-row .chip.active::before { visibility: visible; }
 /* 고른 프로젝트·팀 칩 + 붙어 있는 고침 | 보기 칸 */
-.perm-pair { display: inline-flex; }
-.perm-pair .chip:not(:only-child):first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.perm-row .chip.perm-m { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; border-color: var(--text); }
-.perm-row .chip.perm-m::before { display: none; }
-.perm-row .chip.perm-m.ro { color: var(--dim); }
 /* 스크럼 표: 칸 사이 줄을 끌어 폭 바꾸기 (shadcn Resizable 손잡이 모양) */
 .ds-tbl table.t th { position: relative; }
 .ds-rz { position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; z-index: 2; cursor: col-resize; touch-action: none; }
@@ -739,9 +734,25 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 /* 스크럼 주 보기: 그 주 한 줄만 (칸 높이는 내용만큼) */
 .cal.ds-cal.ds-week .day { min-height: 88px; }
 /* 인원 관리: 왼쪽 사람 목록 | 오른쪽 고른 사람 상세 */
-.modal.wide:has(.um) { max-width: 1040px; }
-.um { display: grid; grid-template-columns: 320px 1fr; gap: 16px; height: 560px; }
+/* 인원 관리 = 화면 하나(팝업 아님). 4등분(위 사람: 목록 | 계정 · 아래 권한: 목록 | 내용)이 화면 높이를 나눠 채운다(내용에 따라 커졌다 작아졌다 하지 않음) */
+.um-pg { display: flex; flex-direction: column; height: calc(100vh - 176px); min-height: 760px; }
+.um { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
+.um-p { flex: 2; min-height: 280px; }
+.um-g { flex: 3; min-height: 416px; margin-top: 16px; }
+.um-p .um-grid { grid-template-columns: 1fr 1fr 1fr; }
+.um-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.um-two .perm-row { margin-top: 0; }
+.um-row.over { outline: 2px solid var(--text); outline-offset: -2px; }
+.um-row[draggable=true] { cursor: grab; }
 .um-l, .um-r { border: 1px solid var(--line); border-radius: var(--r-xl, 14px); background: var(--panel); min-height: 0; display: flex; flex-direction: column; }
+.um-r { overflow: auto; }
+.perm-line { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
+.perm-line .perm-k { line-height: 36px; }
+.perm-line .seg { flex: none; }
+.perm-line .people { flex: 1; min-width: 0; }
+.um .people { max-height: 120px; overflow: auto; }
+.um .people:has(.ds-at) { overflow: visible; }
+.um .ds-at { max-height: 200px; overflow: auto; flex-wrap: nowrap; }
 .um-lh { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 16px; min-height: 52px; border-bottom: 1px solid var(--line); }
 .um-sp { flex: 1; }
 .um-q { margin: 12px 12px 4px; width: auto; }
@@ -755,7 +766,6 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .um-st.on { color: var(--ok, #16a34a); font-weight: 600; }
 .um-st.on::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 4px; }
 .um-st.off { color: var(--danger); font-weight: 600; }
-.um-r { overflow: auto; }
 .um-d { display: flex; flex-direction: column; }
 .um-dh { display: flex; align-items: center; gap: 8px; padding: 8px 16px; min-height: 52px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 1; }
 .um-dt { font-size: 16px; }
@@ -768,6 +778,7 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .um-grid input, .um-grid select { width: 100%; }
 .um-grid .btn { align-self: flex-start; }
 .um-all { color: var(--dim); font-size: 14px; }
+.um-grp { width: 100%; max-width: 320px; }
 /* 스크럼 주 보기: 그 주 줄이 스크롤해도 상단바 아래에 따라옴 (사람 줄을 보면서 그 주에 누가 뭘 하기로 했는지 같이) */
 .cal.ds-cal.ds-week { position: sticky; top: 64px; z-index: 6; }
 /* 스크럼: 그날 표 위 공통 한 줄 — 담당 프로젝트의 그날 일정 (프로젝트 캘린더 알약 모양, 보기만) */
