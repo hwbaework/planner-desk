@@ -173,7 +173,6 @@ function MemberForm({ init, groups, onSave, top, extra, ro }) {   // ro = 보기
       </div>
       <div inert={ro ? "" : undefined}>
       <div className="um-sec">
-        <div className="um-h">계정</div>
         <div className="um-grid">
           <div><label>아이디</label><input type="text" maxLength={20} value={v.name} onChange={(e) => set("name", e.target.value)} autoComplete="off" /></div>
           <div><label>이름</label><input type="text" maxLength={20} value={v.disp} placeholder={v.name} onChange={(e) => set("disp", e.target.value)} /></div>
