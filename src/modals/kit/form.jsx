@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as E from "../../legacy/engine.js";
 import { closeModal } from "../../lib/modal.js";
 import { Icon, Avatar } from "../../components/ui.jsx";
+import { Who } from "../../components/Who.jsx";
 
 // 오프라인판 openForm 을 JSX로: 칸 정의(fields)를 그대로 받아 같은 마크업으로 그린다.
 // (src/modals 바로 아래 .jsx 는 창 파일로 읽히므로 도우미는 이 폴더에 둔다)
@@ -75,6 +76,7 @@ export function useForm(fields, obj, onSave) {
         </select>
       : <div className="muted small">(등록된 항목 없음)</div>;
     else if (f.t === "people") input = <People vals={v} opts={f.opts.map(optPair)} free={!f.fixed} ph={f.ph} onChange={(a) => set(f.k, a)} />;
+    else if (f.t === "who") input = <Who k={f.k} value={v} onChange={(x) => set(f.k, x)} />;
     else if (f.t === "ro") input = <input type="text" value={String(pick(obj, f))} disabled readOnly className="mono" />;
     else if (f.t === "html") input = <div className="ro-box">{f.html || <span className="muted">-</span>}</div>;
     else if (f.t === "raw") return <div key={f.k} className={f.full ? "full" : ""}><label className="raw-l">{f.l}{f.btn || null}</label>{f.html}</div>;

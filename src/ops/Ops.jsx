@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../lib/store.js";
-import { today, wd } from "../lib/date.js";
 import * as E from "../legacy/engine.js";
 import { Crumbs } from "../components/Side.jsx";
 import { Account, SideMe } from "../components/Users.jsx";
@@ -36,7 +35,7 @@ export default function Ops() {
       <header className="top">
         <div className="brand" onClick={() => go("dash")} title="대시보드">
           <img src="/favicon.svg" alt="" />
-          <div className="brand-t"><b>Planner Desk</b><span className="today">오늘 {today()} ({wd(today())})</span></div>
+          <b className="brand-t">Planner Desk</b>
         </div>
         <button className="btn ghost icon side-open-btn" onClick={() => document.body.classList.toggle("side-open")} title="메뉴" aria-label="메뉴"><Icon n="menu" /></button>
         <div className="spacer"></div>

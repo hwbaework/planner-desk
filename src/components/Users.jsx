@@ -222,9 +222,9 @@ const uniq = (a) => [...new Set(a)];
 
 // 인원 관리 오른쪽 = 고른 사람 상세: 계정(아이디·이름·역할·비밀번호) · 권한(권한 묶음 하나를 고름 — 권한 내용은 "권한" 쪽에서 정함).
 // 버튼은 제목 줄 오른쪽(삭제·추방은 이름 옆, 저장 맨 오른쪽). 모양은 누구나 같고, 고칠 수 있는지는 역할 규칙(ro)으로만
-export function MemberForm({ init, groups, onSave, top, extra, ro, pre, co, plain, outer }) {   // outer = 운영자가 보는 회사 사람: 그 회사의 권한은 안 보이고 최고 관리자인지만, plain = 계정 칸만(운영자: 권한·소속·직급 없음), co = 로그인 안내에 적을 회사 이름, pre = 맨 앞 칸(운영자의 인원 관리: 회사), ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
+export function MemberForm({ init, groups, onSave, top, extra, ro, pre, co, plain, outer, loose = [] }) {   // outer = 운영자가 보는 회사 사람: 그 회사의 권한은 안 보이고 최고 관리자인지만, plain = 계정 칸만(운영자: 권한·소속·직급 없음), co = 로그인 안내에 적을 회사 이름, pre = 맨 앞 칸(운영자의 인원 관리: 회사), ro = 보기만(같은 역할 이상: 칸이 잠기고 저장 없음)
   const edit = !!init, self = !!init?.me;
-  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: init ? "" : newPw(), role: init?.role === "view" ? "edit" : init?.role || "edit", grp: init?.grp || "default", dept: init?.dept || "", title: init?.title || "" }));
+  const [v, setV] = useState(() => ({ name: init?.id || "", disp: init?.name || "", pw: init ? "" : newPw(), role: init?.role === "view" ? "edit" : init?.role || "edit", grp: init?.grp || "default", dept: init?.dept || "", title: init?.title || "", old: "" }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const all = rankOf(v.role) >= 2;   // 관리자 이상은 기능·프로젝트 모두
   return (
@@ -257,6 +257,8 @@ export function MemberForm({ init, groups, onSave, top, extra, ro, pre, co, plai
           {/* 소속·직급: 직접 적는 글(본인도 설정에서 적음). 보여 주기만 — 권한과 상관없다 */}
           <div><label>소속</label><input type="text" maxLength={20} value={v.dept} onChange={(e) => set("dept", e.target.value)} /></div>
           <div><label>직급</label><input type="text" maxLength={20} value={v.title} onChange={(e) => set("title", e.target.value)} /></div></>}
+          {/* 예전 이름: 업무·팀에 글자로만 남은 이름을 골라 저장하면 이 사람 것이 된다 (남은 이름이 있을 때만) */}
+          {edit && !ro && loose.length ? <div><label>예전 이름 연결</label><select value={v.old} onChange={(e) => set("old", e.target.value)}><option value="">안 함</option>{loose.map((n) => <option key={n} value={n}>{n}</option>)}</select></div> : null}
         </div>
       </div>
       </div>
@@ -322,10 +324,10 @@ export function UsersView() {
   const me = useMe();
   const [q, setQ] = useState("");
   const [ask, setAsk] = useState(null);     // 두 번 눌러야 하는 버튼 ("off:이름", "del:이름")
-  const show = (x) => { if (x) setD(x); };
+  const show = (x) => { if (x) setD((o) => ({ loose: o?.loose || [], ...x })); };   // loose = 아무 계정과도 안 이어진 이름 (처음 열 때·고친 뒤에만 받음)
   useEffect(() => {
     const load = () => getUsers().then(show);
-    load();
+    fetch("/api/users?loose=1", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(show).catch(() => {});
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
   }, []);
@@ -338,7 +340,7 @@ export function UsersView() {
   const twice = (key, fn) => { if (ask !== key) return setAsk(key); setAsk(null); fn(); };
   const save = async (v, old) => {
     const body = old
-      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, grp: v.grp, disp: v.disp || v.name, dept: v.dept, title: v.title }
+      ? { act: "edit", name: old, newName: v.name, pw: v.pw || undefined, role: v.role, grp: v.grp, disp: v.disp || v.name, dept: v.dept, title: v.title, old: v.old || undefined }
       : { act: "add", name: v.name, pw: v.pw, role: v.role, grp: v.grp, disp: v.disp || v.name, dept: v.dept, title: v.title };
     if (await post(body)) { setSel(v.name); E.toast(old ? "저장됨" : `${v.disp || v.name} 추가됨`); if (v.pw && old !== meU?.id) { keepPw(v.name, v.pw); openGuide(me?.coName, [{ id: v.name, name: v.disp }]); } }
   };
@@ -399,7 +401,7 @@ export function UsersView() {
         <div className="um-r">
           {sel === "new" ? <MemberForm key="new" top={top} groups={groups} onSave={(v) => save(v)} />
           : cur ? (mayEdit(cur)
-            ? <MemberForm key={cur.id + ":" + cur.role + cur.grp + pwOf(cur)} co={me?.coName} top={top} init={cur} groups={groups} onSave={(v) => save(v, cur.id)} extra={extra(cur)} />
+            ? <MemberForm key={cur.id + ":" + cur.role + cur.grp + pwOf(cur) + (d?.loose || []).join()} loose={d?.loose} co={me?.coName} top={top} init={cur} groups={groups} onSave={(v) => save(v, cur.id)} extra={extra(cur)} />
             : <MemberForm key={cur.id + ":" + cur.grp} top={top} init={cur} groups={groups} ro />)
           : null}
         </div>

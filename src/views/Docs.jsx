@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { PageHead, Badge, TypeIcon, ChangeInput, IconBtn, Icon, DelIcon } from "../components/ui.jsx";
+import { WhoCell } from "../components/Who.jsx";
 import { ColMenu } from "../components/ColMenu.jsx";
 
 // 표 칸: 처음엔 산출물·담당·마감일만 (많으면 쓰기 힘듦). 나머지는 표 머리 오른쪽 버튼으로 켬, 값은 산출물 창에서도 고침
@@ -30,24 +31,8 @@ function DocPath({ d }) {
   );
 }
 
-// 오프라인판 dblEdit(…,'owner','docs'): 더블클릭 → 그 자리에서 입력 (Enter·바깥 클릭 저장, Esc 취소)
-function OwnerCell({ d }) {
-  const [edit, setEdit] = useState(false);
-  const fin = (save, inp) => {
-    setEdit(false);
-    const nv = inp.value.trim(), ov = d.owner || "";
-    if (save && nv !== ov) { d.owner = nv; d.updatedAt = new Date().toISOString(); E.commit(); }
-  };
-  return (
-    <td className="nowrap dbl-edit" onDoubleClick={() => { clearTimeout(window._rowT); setEdit(true); }}>
-      {edit ? (
-        <input className="dbl-inp" defaultValue={d.owner || ""} autoFocus onFocus={(e) => e.target.select()}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { e.currentTarget.dataset.cancel = "1"; e.currentTarget.blur(); } }}
-          onBlur={(e) => fin(e.currentTarget.dataset.cancel !== "1", e.currentTarget)} />
-      ) : <>{d.owner || ""}</>}
-    </td>
-  );
-}
+// 담당 칸: 두 번 누르면 사람 목록에서 고름
+const OwnerCell = ({ d }) => <td className="nowrap dbl-edit"><WhoCell value={d.owner} pid={d.projectId} onPick={(v) => { d.owner = v; d.updatedAt = new Date().toISOString(); E.commit(); }} /></td>;
 
 // 오프라인판 reviseDoc: [개정] → 칸이 '개정 내용' 입력으로 바뀌고 Enter·바깥 클릭이면 applyRevise, Esc면 취소
 // 산출물 지우기: 두 번 눌러야 지워짐 (지운 것은 관리자 휴지통에)

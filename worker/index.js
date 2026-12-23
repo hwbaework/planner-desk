@@ -7,6 +7,7 @@
 //  접속 제한은 아래 로그인(사람별 이름 + 비밀번호, 관리자는 비밀번호만). OWNER_EMAIL을 넣어 두면 Cloudflare Access 그 메일로 로그인한 요청만 받는다.
 
 import { DurableObject } from "cloudflare:workers";
+import { OLD_FORMS } from "./forms0.js";
 
 // 화면의 상태(S)에서 배열로 들고 있는 항목 종류. 이 밖의 값(설정·번호)은 meta에 통째로 저장
 // 프로젝트·팀 만들기는 누구나 한다(만든 사람에게 그 권한이 붙음). 예전 "기능 권한"(members.feats · groups.feats)은 쓰지 않는다 — 칸은 남겨 둠
@@ -225,9 +226,10 @@ const REF = /<@([^<>]+)>/g;
 // 아이디 → 이름 (names = Map 아이디 → 이름, 없는 아이디는 그대로)
 const toNames = (x, names) => eachName(x, (v) => v.replace(REF, (r, id) => names.get(id) ?? r), (v) => v.replace(REF, (r, id) => (names.has(id) ? "@" + names.get(id) : r)));
 // 이름 → 아이디. 같은 이름이 여럿이면: 이 항목에 이미 적혀 있던 사람 → 지금 저장하는 사람 → 그래도 모르면 글자 그대로. only = 이 이름만
-function toIds(x, names, { was = "", by = "", only = null } = {}) {
+function toIds(x, names, { was = "", by = "", only = null, to = "" } = {}) {
   const find = (n) => {
     if (only !== null && n !== only) return n;
+    if (to) return "<@" + to + ">";   // 관리자가 "이 이름은 이 사람"이라고 고름
     let ids = [...names].filter((e) => e[1] === n).map((e) => e[0]);
     if (!ids.length && names.has(n)) ids = [n];   // 이름 대신 아이디로 적힌 것 (이름을 정하기 전에는 아이디가 이름이었음)
     if (ids.length > 1) { const old = ids.filter((id) => was.includes(JSON.stringify("<@" + id + ">").slice(1, -1))); ids = old.length === 1 ? old : ids.includes(by) ? [by] : []; }
@@ -300,6 +302,12 @@ export class Desk extends DurableObject {
     //  내용(기능 권한·프로젝트·팀)은 관리자가 정한다(처음엔 비어 있음).
     if (![...this.sql.exec("SELECT 1 FROM groups WHERE id = 'default'")].length) this.sql.exec("INSERT INTO groups (id, name, projects, ro, feats, created) VALUES ('default', '기본', '[]', '[]', '[]', 0)");
     this.sql.exec("UPDATE members SET grp = 'default' WHERE grp IS NULL AND (role IS NULL OR role NOT IN ('ops', 'owner', 'admin'))");
+    // 보고 양식은 이제 처음에 샘플 하나만 보인다: 이미 쓰던 회사가 안 고친 채 보던 예전 기본 목록은 처음 한 번 "전체 보기" 목록으로 남긴다 (새 회사는 샘플부터)
+    if (![...this.sql.exec("SELECT 1 FROM meta WHERE key = 'forms1'")].length) ctx.storage.transactionSync(() => {
+      const st = JSON.parse([...this.sql.exec("SELECT data FROM meta WHERE key = 'settings'")][0]?.data || "null") || {};
+      if (!Array.isArray(st.reportForms) && [...this.sql.exec("SELECT 1 FROM items WHERE col = 'projects' LIMIT 1")].length) this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('settings', ?)", JSON.stringify({ ...st, reportForms: OLD_FORMS }));
+      this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('forms1', '1')");
+    });
     // 예전에 이름 글자로 저장한 사람은 처음 한 번 아이디로 옮긴다 (같은 이름이 여럿이거나 계정이 없는 이름은 글자 그대로)
     if (![...this.sql.exec("SELECT 1 FROM meta WHERE key = 'names1'")].length) ctx.storage.transactionSync(() => { this.linkNames(); this.sql.exec("INSERT OR REPLACE INTO meta (key, data) VALUES ('names1', '1')"); });
     // 아이디(name) = 로그인할 때 쓰는 값, 이름(disp) = 화면에 보이는 값. 이름이 비면 아이디를 그대로 보임
@@ -419,14 +427,21 @@ export class Desk extends DurableObject {
   // 아이디 → 이름 (운영자 빼고)
   names() { return new Map(this.sql.exec("SELECT name, disp FROM members WHERE role IS NOT 'ops'").toArray().map((m) => [m.name, m.disp || m.name])); }
   // 저장된 항목(휴지통까지)을 하나씩 고쳐 쓴다: fn(항목, 저장된 글) 이 항목을 고침
-  eachItem(fn) {
-    for (const t of ["items", "trash"]) for (const r of this.sql.exec("SELECT col, id, data FROM " + t).toArray()) {
+  eachItem(fn, tables = ["items", "trash"]) {
+    for (const t of tables) for (const r of this.sql.exec("SELECT col, id, data FROM " + t).toArray()) {
       const d = JSON.stringify(fn(JSON.parse(r.data), r.data));
       if (d !== r.data) this.sql.exec("UPDATE " + t + " SET data = ? WHERE col = ? AND id = ?", d, r.col, r.id);
     }
   }
   // 글자로 적혀 있던 이름을 아이디로 (only = 새로 생기거나 바뀐 이름 하나, 없으면 전부 — 처음 한 번)
   linkNames(only = null) { const names = this.names(); this.eachItem((x, was) => toIds(x, names, { was, only })); }
+  // 어느 계정과도 안 이어진 이름들 (예전 이름·외부 사람·같은 이름이 여럿인 것): 인원 관리에서 사람에게 이어 준다
+  loose() {
+    const s = new Set(), one = (v) => { v.split(/\s*[,/]\s*/).forEach((n) => n && !n.includes("<@") && s.add(n)); return v; };
+    this.eachItem((x) => { eachName({ ...x, pm: "" }, one, (v) => v); return x; }, ["items"]);
+    return [...s].sort((a, b) => a.localeCompare(b, "ko"));
+  }
+  linkTo(uid, old) { const names = this.names(); this.eachItem((x) => toIds(x, names, { only: old, to: uid })); this.broadcast({ type: "snapshot" }); }
   // 이름이 바뀐 뒤: 새 이름으로 적혀 있던 글자도 잇고, 열린 창 모두에 새 이름으로 다시 보낸다
   renamed(uid, was) { const n = this.dispOf(uid); if (n === was) return; this.linkNames(n); this.broadcast({ type: "snapshot" }); }
   // 아이디가 바뀜: 적힌 곳(항목·휴지통·내 전체 주간보고 글)도 새 아이디로
@@ -485,7 +500,7 @@ export class Desk extends DurableObject {
     if (act === "member") {
       code = cleanCo(code);
       if (code && !this.companyOk(code)) throw new Error("없는 회사입니다");
-      await (code ? deskOf(this.env, code) : this).memberEdit(body || {}, { owner: true, co: code });
+      await (code ? deskOf(this.env, code) : this).memberEdit(body || {}, { owner: true, co: code, outer: true });
       return;
     }
     // 회사 사용 중지·다시 사용: 중지하면 그 회사 사람은 로그인할 수 없고 열린 창도 끊긴다(데이터는 그대로). 첫 회사도 똑같다(운영자는 계속 들어온다)
@@ -586,7 +601,7 @@ export class Desk extends DurableObject {
   // 관리자 화면에서 바꾸기. 틀리면 오류 문구를 던짐
   // 인원 고치기. 규칙은 역할로만: 최고 관리자는 모두, 관리자는 나보다 낮은 역할(회원)만 고치고 같은 역할 이상은 보기만.
   //  역할 바꾸기·관리자 이상 만들기는 최고 관리자만. 최고 관리자는 늘 한 명 이상(마지막 한 명은 내리거나 막거나 지울 수 없음)
-  async memberEdit({ act, name, newName, pw, role, disp, grp, dept, title }, me = {}) {
+  async memberEdit({ act, name, newName, pw, role, disp, grp, dept, title, old }, me = {}) {
     // 소속·직급: 보여 주기만 하는 글(권한과 상관없음). 본인이 설정에서 적고, 관리자는 인원 관리에서도 적는다
     const setJob = (n) => { if (dept !== undefined) this.sql.exec("UPDATE members SET dept = ? WHERE name = ?", cleanName(dept) || null, n); if (title !== undefined) this.sql.exec("UPDATE members SET title = ? WHERE name = ?", cleanName(title) || null, n); };
     name = cleanName(name);
@@ -642,6 +657,7 @@ export class Desk extends DurableObject {
         this.moveId(name, nn);
       }
       this.renamed(nn, was);
+      if (old && !me.outer && this.loose().includes(String(old))) this.linkTo(nn, String(old));   // 예전 이름 연결
       this.resendTo(nn);
       return;
     }
@@ -767,7 +783,12 @@ export class Desk extends DurableObject {
         const body = await request.json().catch(() => ({}));
         try { if (body.act === "gput" || body.act === "gdel") this.groupEdit(body); else await this.memberEdit(body, me); } catch (e) { return json({ error: e.message }, 400); }
       }
-      return json(this.users(me));
+      return json({ ...this.users(me), ...(request.method === "POST" || url.searchParams.has("loose") ? { loose: this.loose() } : {}) });   // 5초마다 다시 받는 목록에는 안 넣음 (항목을 다 읽으므로)
+    }
+
+    // 누구나: 담당으로 고를 우리 회사 사람 (이름·소속·직급만, 추방한 사람은 빼고)
+    if (url.pathname === "/api/people") {
+      return json({ people: this.sql.exec("SELECT name, disp, dept, title FROM members WHERE role IS NOT 'ops' AND active = 1").toArray().map((m) => ({ name: m.disp || m.name, dept: m.dept || "", title: m.title || "" })).sort((a, b) => a.name.localeCompare(b.name, "ko")) });
     }
 
     // 관리자만: 휴지통 (지운 항목 목록 · 완전 삭제 · 비우기). 되살리기는 화면이 그 항목을 다시 저장하면 여기서 빠진다

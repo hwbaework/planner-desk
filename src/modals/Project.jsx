@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import * as E from "../legacy/engine.js";
+import { fetchPeople } from "../components/Who.jsx";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
@@ -34,8 +35,8 @@ function ProjectForm({ id }) {
   const me = E.myName();
   const p = id ? E.proj(id) : { archived: false, kind: E.space() || "", lead: me, people: me ? [me] : [] };
   const can = E.canTeam(p), lead = E.teamLead(p);   // 팀: 팀장·관리자만 고침. 팀원은 보기 + 나가기
-  const [users, setUsers] = useState([]);   // 계정 이름 (관리자만 받음)
-  useEffect(() => { fetch("/api/users", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setUsers(d.users.map((u) => u.disp || u.name))).catch(() => {}); }, []);
+  const [users, setUsers] = useState([]);   // 우리 회사 사람 이름
+  useEffect(() => { fetchPeople().then((l) => setUsers(l.map((u) => u.name))); }, []);
   const kindName = E.spaceName(E.kindOf(p));   // 프로젝트 | 팀 (연 때의 구분)
 
   const fields = [
@@ -44,7 +45,7 @@ function ProjectForm({ id }) {
     // 구분: 프로젝트 | 팀 (왼쪽 메뉴 맨 위에서 고르는 공간). 팀도 프로젝트와 똑같이 쓴다
     { k: "kind", l: "구분", t: "select", full: true, opts: E.SPACES.filter((x) => x[0] === E.kindOf(p) || E.spaces().includes(x)) },
     { k: "color", l: "색상", t: "select", swatch: true, full: true, opts: E.PROJ_COLORS.map((c, i) => [c, COLOR_NAMES[i]]), v: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] },
-    // 팀: 팀원 = 데일리 스크럼 표의 줄. 이름(@이름)을 적어 넣는다 — 관리자는 계정 이름이 아래에 뜸 (보는 권한은 인원 관리 "보기 권한" 그대로)
+    // 팀: 팀원 = 데일리 스크럼 표의 줄. 이름(@이름)을 적어 넣는다, 우리 회사 사람 이름이 아래에 뜸 (보는 권한은 인원 관리 "보기 권한" 그대로)
     { k: "people", l: "팀원", t: "people", ph: "@이름", full: true, opts: [...new Set([...users, ...(p.people || [])].filter(Boolean))], show: ["kind", "team"] },
     // 팀장 = 만든 사람. 다른 팀원을 고르고 저장하면 양도 (그 뒤 "나가기"가 생김)
     { k: "lead", l: "팀장", t: "select", full: true, opts: [...new Set([lead, ...(p.people || []), me].filter(Boolean))], v: lead || me, show: ["kind", "team"] },

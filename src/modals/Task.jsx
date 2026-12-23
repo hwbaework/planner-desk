@@ -4,6 +4,7 @@ import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
 import { DONE, stepOf, stepOpts, stepValues } from "../lib/step.js";
 import { Icon, DelIcon, Avatar } from "../components/ui.jsx";
+import { Who } from "../components/Who.jsx";
 import * as E from "../legacy/engine.js";
 
 // 업무 창 (오프라인판 editTask: openForm + 진행 기록)
@@ -42,6 +43,7 @@ export function useForm(fields, obj) {
     const on = (e) => set(f.k, e.target.value);
     if (f.t === "textarea") input = <textarea data-k={f.k} placeholder={f.ph || ""} value={vals[f.k]} onChange={on} />;
     else if (f.t === "select") input = <select data-k={f.k} value={vals[f.k]} onChange={on}>{optsOf(f, vals).map(([ov, ol]) => <option key={ov} value={ov}>{ol}</option>)}</select>;
+    else if (f.t === "who") input = <Who k={f.k} value={vals[f.k]} onChange={(x) => set(f.k, x)} />;
     else if (f.t === "ro") input = <input type="text" value={initOf(f, obj)} disabled className="mono" />;
     else input = <input type={f.t} data-k={f.k} value={vals[f.k]} placeholder={f.ph || ""} onChange={on} />;
     const shown = !f.show || (test(f.show[0], f.show[1]) && (!f.show[2] || test(f.show[2], f.show[3])));
@@ -104,7 +106,7 @@ function TaskForm({ id, preset }) {
     { k: "_step", l: "단계", t: "select", opts: (v) => (id || v._type === "issue" ? stepOpts() : [stepOpts()[0], ["_recur", "정기 업무"], ...stepOpts().slice(1)]), aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중" } },
     { k: "_wait", l: "대기 중", t: "check", inLabel: true },   // 단계 이름 줄 오른쪽에 작게 (aside)
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: (v) => [["", "-"], ...E.wbsSelectOpts(v.projectId || x.projectId)] },
-    { k: "owner", l: "담당", t: "text", ph: "예: 홍길동 과장", v: id ? undefined : E.myName() },
+    { k: "owner", l: "담당", t: "who", v: id ? undefined : E.myName() },
     { k: "start", l: "시작일", t: "date" },
     { k: "due", l: "마감일", t: "date" },
     { k: "link", l: "링크 (메일·문서·폴더)", t: "text", full: true, ph: "메일 제목·주소, https://..., \\\\server\\폴더 — 붙여넣기" },

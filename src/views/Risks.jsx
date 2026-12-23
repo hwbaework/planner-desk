@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { useStore } from "../lib/store.js";
 import { PageHead, Badge, TypeIcon, Icon } from "../components/ui.jsx";
+import { WhoCell } from "../components/Who.jsx";
 
 export const tabs = ["risks"];
 
@@ -22,24 +23,8 @@ function RiskTaskChip({ r }) {
   );
 }
 
-// 오프라인판 dblEdit(…,'owner','risks'): 더블클릭 → 그 자리에서 입력 (Enter·바깥 클릭 저장, Esc 취소)
-function OwnerCell({ r }) {
-  const [edit, setEdit] = useState(false);
-  const fin = (save, inp) => {
-    setEdit(false);
-    const nv = inp.value.trim(), ov = r.owner || "";
-    if (save && nv !== ov) { r.owner = nv; r.updatedAt = new Date().toISOString(); E.commit(); }
-  };
-  return (
-    <td className="small nowrap dbl-edit" onDoubleClick={() => { clearTimeout(window._rowT); setEdit(true); }}>
-      {edit ? (
-        <input className="dbl-inp" defaultValue={r.owner || ""} autoFocus onFocus={(e) => e.target.select()}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { e.currentTarget.dataset.cancel = "1"; e.currentTarget.blur(); } }}
-          onBlur={(e) => fin(e.currentTarget.dataset.cancel !== "1", e.currentTarget)} />
-      ) : <>{r.owner || ""}</>}
-    </td>
-  );
-}
+// 담당 칸: 두 번 누르면 사람 목록에서 고름
+const OwnerCell = ({ r }) => <td className="small nowrap dbl-edit"><WhoCell value={r.owner} pid={r.projectId} onPick={(v) => E.setRisk(r.id, "owner", v)} /></td>;
 
 function RiskRow({ r, pid, t }) {
   const [lv, lc] = E.riskLevel(r), late = r.status !== "완료" && r.due && r.due < t;

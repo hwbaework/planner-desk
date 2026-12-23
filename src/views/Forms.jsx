@@ -7,18 +7,17 @@ import { listForms, isDefaultList, updateForm, delForm, addForm, resetForms } fr
 export const tabs = ["forms"];
 
 // 보고 양식 (왼쪽 메뉴 "기록" 묶음): 원본 보고 양식 HTML 처럼 카드마다 글이 늘 보이고 "복사" 한 번.
-//  위 "양식 추가", 카드 "수정" → 이름·채널·글을 고치고 저장·취소, 수정 중 "삭제"(두 번). "기본 양식으로"(두 번)는 처음 목록으로.
-//  목록은 프로젝트마다 따로(고른 프로젝트의 p.reportForms, 전체 보기는 공통 settings.reportForms — lib/forms.js). 복사는 글 그대로(앱 데이터와 연결하지 않음)
+//  위 "양식 추가", 카드 "수정" → 이름·채널·글을 고치고 저장·취소, 수정 중 "삭제"(두 번). "샘플로 되돌리기"(두 번)는 이곳 목록을 버리고 샘플 하나로.
+//  목록은 프로젝트마다 따로(고른 프로젝트의 p.reportForms, 전체 보기는 settings.reportForms, 안 고친 곳은 샘플 하나 — lib/forms.js). 복사는 글 그대로(앱 데이터와 연결하지 않음)
 export default function Forms() {
   const { S } = useStore();
   const [editId, setEditId] = useState("");
   const [armReset, setArmReset] = useState(false);
-  const one = S.ui.pid !== "all";   // 프로젝트 하나를 보는 중 = 그 프로젝트의 양식
-  const reset = () => { if (!armReset) { setArmReset(true); setTimeout(() => setArmReset(false), 4000); return; } setArmReset(false); setEditId(""); resetForms(); E.toast(one ? "공통 양식으로 되돌림" : "기본 양식으로 되돌림"); };
+  const reset = () => { if (!armReset) { setArmReset(true); setTimeout(() => setArmReset(false), 4000); return; } setArmReset(false); setEditId(""); resetForms(); E.toast("샘플로 되돌림"); };
   return (
     <>
       <PageHead title="보고 양식" actions={<>
-        {isDefaultList() ? null : <button className={`btn ${armReset ? "danger" : ""}`} onClick={reset}>{armReset ? "한 번 더 누르면 되돌림" : one ? "공통 양식으로" : "기본 양식으로"}</button>}
+        {isDefaultList() ? null : <button className={`btn ${armReset ? "danger" : ""}`} onClick={reset}>{armReset ? "한 번 더 누르면 되돌림" : "샘플로 되돌리기"}</button>}
         <button className="btn primary" onClick={() => setEditId(addForm())}><Icon n="add" />양식 추가</button>
       </>} />
       <div className="sf-grid">

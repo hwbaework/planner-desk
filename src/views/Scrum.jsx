@@ -102,9 +102,8 @@ export default function Scrum() {
     if (view === "week") return setAt(E.addDays(at, n * 7));
     const v = E.fmtD(new Date(y, m - 1 + n, 1)); setAt(v.slice(0, 7) === t.slice(0, 7) ? t : v);
   };
-  const head = <PageHead title={one ? one.name : `전체 ${E.spaceName()} 현황`} actions={ddBox} />;   // 제목 줄 오른쪽에는 디데이 칸만 (팀 정보는 왼쪽 메뉴 팀 줄의 "…"·두 번 누르기)
+  const head = <PageHead title={one ? one.name : `전체 ${E.spaceName()} 현황`} actions={teams.length ? ddBox : <>{ddBox}<button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />팀 추가</button></>} />;   // 팀이 하나도 없어도 달력·표는 그대로 보이고 "팀 추가"만 더 있음.   // 제목 줄 오른쪽에는 디데이 칸만 (팀 정보는 왼쪽 메뉴 팀 줄의 "…"·두 번 누르기)
   const tags = mine.length ? <span className="f-right">{mine.map((p) => <span key={p.id} className="ptag"><i style={{ background: p.color }}></i>{p.name}</span>)}</span> : null;
-  if (!teams.length) return <><PageHead title={`전체 ${E.spaceName()} 현황`} actions={<button className="btn primary" onClick={() => E.editProject()}><Icon n="add" />팀 추가</button>} /><div className="card"><div className="empty">팀이 아직 없어</div></div></>;
   return (
     <>
       {head}

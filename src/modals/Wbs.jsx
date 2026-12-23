@@ -59,7 +59,7 @@ function WbsForm({ args: [id, phaseId, pid, parentCode] }) {
   const fields = [
     ...(roCode ? [{ k: "_code", l: "WBS 번호", t: "ro", v: roCode }, { k: "_wid", l: "ID", t: "ro", v: roWid }] : []),
     { k: "title", l: "작업 (메뉴·화면·업무)", t: "text", full: true, req: true },
-    { k: "owner", l: "담당", t: "text", v: id ? undefined : E.myName() },
+    { k: "owner", l: "담당", t: "who", v: id ? undefined : E.myName() },
     // 계획 = 오늘 기준 기간이 얼마나 지났나(계산), 실적 = 완성률(직접, 하위가 있으면 하위 평균)
     ...(id ? [{ k: "_plan", l: "계획", t: "ro", v: `${(E.wbsTree(w.projectId).roll.get(w.id) || {}).elapsed ?? E.wbsElapsed(w.start, w.end)}%` }] : []),
     ...(hasKids ? [{ k: "_act", l: "실적", t: "ro", v: `${(E.wbsTree(w.projectId).roll.get(w.id) || {}).progress || 0}%` }] : [{ k: "progress", l: "실적(%)", t: "number" }]),

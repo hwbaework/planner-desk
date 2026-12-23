@@ -374,6 +374,17 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 [data-theme="dark"] .sel-pop { background: #171717; }
 @keyframes sel-in { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: none; } }
 .sel-it { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 32px 8px 8px; border-radius: var(--r-sm); font-size: 14px; cursor: default; user-select: none; white-space: nowrap; }
+/* 담당 고르기 (Who.jsx): 칸 = 셀렉트 모양, 목록 = 위에 찾는 칸 + 사람 */
+.who-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--r-md); background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: left; box-shadow: var(--shadow-xs); cursor: pointer; }
+.who-btn:focus-visible { outline: none; border-color: var(--ring-b); box-shadow: 0 0 0 3px var(--ring-c); }
+.who-btn:disabled { opacity: .5; pointer-events: none; }
+.who-btn > .ico { flex: none; width: 16px; height: 16px; margin: 0; color: var(--dim); }
+.who-btn .avatar-n { min-width: 0; overflow: hidden; }
+.who-pop { display: flex; flex-direction: column; overflow: hidden; }
+.who-pop > input { flex: none; width: 100%; height: 36px; padding: 0 8px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none !important; outline: none; }
+.who-list { min-height: 0; overflow-y: auto; padding-top: 4px; }
+.who-list .sel-it { cursor: pointer; }
+.who-cell { display: flex; align-items: center; min-height: 24px; cursor: pointer; }
 .sel-it.act { background: var(--accentw); }
 .sel-it.dis { opacity: .5; pointer-events: none; }
 .sel-ck { position: absolute; right: 8px; width: 16px; height: 16px; }
@@ -382,9 +393,7 @@ body.side-fold .navi { padding: 0 !important; justify-content: center; }
 .brand { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 8px 4px 4px; border-radius: var(--r-md); }
 .brand:hover { background: var(--accentw); }
 .brand img { width: 32px; height: 32px; border-radius: var(--r-lg); }
-.brand-t { display: grid; line-height: 1.25; }
-.brand-t b { font-size: 14px; font-weight: 600; }
-.brand-t .today { font-size: 12px; color: var(--dim); font-weight: 400; }
+.brand-t { font-size: 20px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
 [data-theme="dark"] .brand img { filter: invert(1); }
 
 /* 주간보고 위 주간 간트 (src/modals/WeekGantt.jsx): 이름 칸 + 7일, 막대는 종류 색 */
@@ -859,8 +868,7 @@ table.t th.doc-ck, table.t td.doc-ck { text-align: center; }
   /* 상단바: 메뉴 버튼 · 로고 · 버튼들 한 줄, 검색은 그 아래 한 줄 */
   .top { padding: 8px 16px; }
   .top .brand { flex: 1 1 0; min-width: 0; }
-  .top .brand-t { min-width: 0; }
-  .top .brand-t b, .top .brand-t .today { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .top .brand-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .top .spacer { display: none; }
   /* 창: 화면 안에 다 들어오게 — 제목·버튼 줄은 늘 보이고 가운데만 스크롤 */
   .modal-bg { padding: 16px; }

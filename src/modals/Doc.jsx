@@ -18,7 +18,7 @@ function DocForm({ id, phaseId, status }) {
     { k: "projectId", l: "프로젝트", t: "select", opts: E.projOpts(d.projectId) },
     { k: "phase", l: "단계", t: "select", opts: E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`]) },
     // 상태는 고르지 않음: 끝났는지(완료)만. 이 프로젝트에 필요 없으면 해당없음 (예전 미착수·작성중·검토중은 "안 끝남"으로 그대로 둠)
-    { k: "owner", l: "작성 담당", t: "text", v: id ? undefined : E.myName() },
+    { k: "owner", l: "작성 담당", t: "who", v: id ? undefined : E.myName() },
     { k: "plan", l: "마감일", t: "date" },
     { k: "_done", l: "완료", t: "check" },   // 두 체크는 한 줄에 나란히 (칸 두 개)
     { k: "_na", l: "해당없음", t: "check" },

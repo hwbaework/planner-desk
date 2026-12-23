@@ -5,6 +5,7 @@ import "./gantt.css";
 import * as E from "../../legacy/engine.js";
 import { TypeIcon, IconBtn, Avatar, Icon, DelIcon } from "../../components/ui.jsx";
 import { addWbs, finishWbs, editingId } from "./wbsAdd.js";
+import { WhoCell } from "../../components/Who.jsx";
 import { ColMenu } from "../../components/ColMenu.jsx";
 import WbsCols from "./WbsCols.jsx";
 
@@ -160,8 +161,12 @@ const datesOf = (r) => (r.grp ? [r.p.start, r.p.end] : r.epic ? [r.s, r.e] : [r.
 const StartCell = ({ row }) => { const r = ROWS[row.id]; return r ? <span className="gt-who">{md(datesOf(r)[0])}</span> : null; };
 const EndCell = ({ row }) => { const r = ROWS[row.id]; return r ? <span className="gt-who">{md(datesOf(r)[1])}</span> : null; };
 
-// 담당·직접 만든 컬럼은 WBS 줄에서만 칸을 두 번 눌러 바로 고친다 (간트의 칸 편집기)
+// 직접 만든 컬럼은 WBS 줄에서만 칸을 두 번 눌러 바로 고친다 (간트의 칸 편집기)
 const wbsEditor = (row) => (wbsOf(ROWS[row?.id]) ? "text" : null);
+function OwnerCell({ row }) {
+  const r = ROWS[row.id], w = wbsOf(r);
+  return <WhoCell value={row.owner} pid={w?.projectId} onPick={w ? (v) => saveCells(r, { owner: v }) : null} />;
+}
 const CF_W = 90;
 // 숨길 수 있는 칸: 직접 만든 컬럼 · 담당 · 시작 · 종료 · 계획 · 실적 (항목·"추가" 칸은 늘 보임). 숨긴 것은 S.ui.tlHide (이 브라우저에 기억)
 const FIXED_W = { owner: 90, from: 54, to: 54, plan: 60, state: 90 };
@@ -169,7 +174,7 @@ const hideable = (cols) => [...cols.map((c) => [cfKey(c.id), c.name]), ["owner",
 const columnsOf = (cols, hid) => [
   { id: "text", header: "항목", flexgrow: 1, cell: NameCell },
   ...cols.map((c) => ({ id: cfKey(c.id), header: c.name, width: CF_W, editor: wbsEditor })),
-  { id: "owner", header: "담당", width: 92, editor: wbsEditor, cell: ({ row }) => <Avatar name={row.owner} withName size={20} /> },
+  { id: "owner", header: "담당", width: 92, cell: OwnerCell },   // 담당은 사람 목록에서 고름 (WBS 줄만)
   { id: "from", header: "시작", width: 56, cell: StartCell },
   { id: "to", header: "종료", width: 56, cell: EndCell },
   { id: "plan", header: "계획", width: 60, cell: PlanCell },
