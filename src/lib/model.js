@@ -10,7 +10,7 @@ const OLD_PROJ_COLORS = ["#2563eb", "#d9473f", "#18864b", "#d47414", "#6d4fd8", 
 export function emptyState() {
   return {
     v: 1, updatedAt: null,
-    settings: { me: "", sign: "", ackDays: 2, approvalDays: 3, quietDays: 5, verifyDays: 2, theme: "light", hoPrefix: "HO", fontScale: "1" },
+    settings: { me: "", sign: "", ackDays: 2, approvalDays: 3, quietDays: 5, verifyDays: 2, theme: "light", hoPrefix: "HO" },
     // 화면 상태: 웹판에서는 서버에 저장하지 않고 이 브라우저에만 둔다 (store.js)
     ui: { tab: "dash", pid: "all", noteId: null, taskFilter: "open", calMonth: "", calSel: "", calKinds: { task: 1, doc: 1, recur: 1, wbs: 0 }, boardGroup: "none", boardQ: "", tlZoom: "day", tlAnchor: "", tlHideDone: 1, tlMissing: 1, tlKinds: { wbs: 1, task: 1, doc: 1, risk: 1 } },
     seq: { ho: 0, tc: 0, req: 0, risk: 0 },

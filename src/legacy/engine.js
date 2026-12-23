@@ -313,7 +313,6 @@ function render() {
   document.body.classList.toggle("side-fold", !!S.ui.sideFold);
   if (S.ui.pid !== "all" && !proj(S.ui.pid)) S.ui.pid = "all";
   document.documentElement.setAttribute("data-theme", pref("theme") === "dark" ? "dark" : "light");
-  document.body.style.zoom = Number(pref("fontScale")) || 1;
   // 화면은 모두 React(src/views). 예전 주소(보드·피드·데이터 등)는 맞는 화면으로
   if (S.ui.tab === "board" || S.ui.tab === "ho") S.ui.tab = "tasks";
   if (S.ui.tab === "wbs") S.ui.tab = "timeline";
@@ -1142,9 +1141,9 @@ function delNote(id) { S.notes = S.notes.filter((n) => n.id !== id); commit(); t
 function editProject(...a) { return window.__reactModals.editProject(...a); }
 function openSettings() { selTab("settings"); }
 function openHelp(...a) { return window.__reactModals.openHelp(...a); }
-// 내 화면 설정(테마·글자 크기·알림 켜기)은 이 브라우저에만 둔다 (S.ui). 모두가 같이 쓰는 settings 에 두면 한 사람이 바꿀 때 다른 사람 화면도 바뀜.
+// 내 화면 설정(테마·알림 켜기)은 이 브라우저에만 둔다 (S.ui). 모두가 같이 쓰는 settings 에 두면 한 사람이 바꿀 때 다른 사람 화면도 바뀜.
 //  아직 안 정했으면 예전 공용 값(settings)을 따른다
-const PREF_DEF = { theme: "light", fontScale: "1", desktopNotify: "off" };
+const PREF_DEF = { theme: "light", desktopNotify: "off" };
 function pref(k) { return S.ui[k] ?? S.settings[k] ?? PREF_DEF[k]; }
 function setPrefs(v) { Object.keys(PREF_DEF).forEach((k) => { if (k in v) S.ui[k] = v[k]; }); persistUI(); render(); }
 function toggleTheme() { setPrefs({ theme: pref("theme") === "dark" ? "light" : "dark" }); }

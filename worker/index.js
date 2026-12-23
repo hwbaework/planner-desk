@@ -358,7 +358,7 @@ export class Desk extends DurableObject {
   // 인원 고치기. 규칙은 역할로만: 최고 관리자는 모두, 관리자는 나보다 낮은 역할(회원)만 고치고 같은 역할 이상은 보기만.
   //  역할 바꾸기·관리자 이상 만들기는 최고 관리자만. 최고 관리자는 늘 한 명 이상(마지막 한 명은 내리거나 막거나 지울 수 없음)
   async memberEdit({ act, name, newName, pw, role, disp, grp, dept, title }, me = {}) {
-    // 소속·직급: 보여 주기만 하는 글(권한과 상관없음). 관리자가 인원 관리에서 적는다
+    // 소속·직급: 보여 주기만 하는 글(권한과 상관없음). 본인이 설정에서 적고, 관리자는 인원 관리에서도 적는다
     const setJob = (n) => { if (dept !== undefined) this.sql.exec("UPDATE members SET dept = ? WHERE name = ?", cleanName(dept) || null, n); if (title !== undefined) this.sql.exec("UPDATE members SET title = ? WHERE name = ?", cleanName(title) || null, n); };
     name = cleanName(name);
     const m = [...this.sql.exec("SELECT name, role, active FROM members WHERE name = ?", name)][0];
@@ -498,6 +498,9 @@ export class Desk extends DurableObject {
             const salt = newSalt();
             this.sql.exec("UPDATE members SET salt = ?, hash = ? WHERE name = ?", salt, await pwHash(pw, salt), uid);
             this.sql.exec("DELETE FROM sessions WHERE uid = ? AND sid != ?", uid, String(me.sid || ""));
+          } else if (b.dept !== undefined || b.title !== undefined) {
+            // 내 소속·직급: 본인이 설정에서 직접 적는다(비워도 됨). 보여 주기만 하는 글
+            for (const k of ["dept", "title"]) if (b[k] !== undefined) this.sql.exec("UPDATE members SET " + k + " = ? WHERE name = ?", cleanName(b[k]) || null, uid);
           } else this.setDisp(uid, b.name);
         } catch (e) { return json({ error: e.message }, 400); }
       }

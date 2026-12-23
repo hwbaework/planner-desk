@@ -101,6 +101,13 @@ export async function renameMe(name) {
   meP = Promise.resolve(takeMe(j)); window.dispatchEvent(new Event(ME_EV)); E.toast("이름을 바꿨어"); return true;
 }
 
+// 내 소속·직급 (설정 화면): 본인이 직접 적는다. 칸을 벗어날 때 저장
+export async function changeMyJob(v) {
+  const r = await fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(v) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { E.toast(j.error || "실패"); return false; }
+  meP = Promise.resolve(takeMe(j)); window.dispatchEvent(new Event(ME_EV)); return true;
+}
 // 내 비밀번호 바꾸기 (설정 화면): 지금 비밀번호가 맞아야 서버가 바꿈
 export async function changeMyPw(pw, newPw) {
   const r = await fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pw, newPw }) });
@@ -214,7 +221,7 @@ function MemberForm({ init, groups, onSave, top, extra, ro }) {   // ro = 보기
               {(top ? ["owner", "admin"] : all ? [v.role] : []).map((r) => <option key={r} value={"@" + r}>{ROLE_NAME[r]}</option>)}
               {top || !all ? <>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</> : null}
             </select></div>
-          {/* 소속·직급: 보여 주기만 하는 글(이름 아래). 권한과 상관없다 */}
+          {/* 소속·직급: 직접 적는 글(본인도 설정에서 적음). 보여 주기만 — 권한과 상관없다 */}
           <div><label>소속</label><input type="text" maxLength={20} value={v.dept} onChange={(e) => set("dept", e.target.value)} /></div>
           <div><label>직급</label><input type="text" maxLength={20} value={v.title} onChange={(e) => set("title", e.target.value)} /></div>
         </div>

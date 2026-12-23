@@ -2,7 +2,7 @@ import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { PageHead, Avatar } from "../components/ui.jsx";
 import { useStore } from "../lib/store.js";
-import { useMe, renameMe, changeMyPw, jobOf } from "../components/Users.jsx";
+import { useMe, renameMe, changeMyPw, changeMyJob, jobOf } from "../components/Users.jsx";
 
 // 설정 화면 (팝업이 아니라 화면 하나 — 내 이름 동그라미 메뉴·왼쪽 메뉴 맨 아래 내 정보 줄에서 엶, engine.js 의 openSettings → 탭 "settings")
 export const tabs = ["settings"];
@@ -14,6 +14,13 @@ function MyName({ name }) {
   return (
     <input type="text" data-nosnap value={v} maxLength={20} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
   );
+}
+
+// 내 소속·직급 칸: 적고 Enter·칸 밖을 누르면 저장 (비워도 됨)
+function MyJob({ k, v }) {
+  const [t, setT] = useState(v);
+  const save = () => { const n = t.trim(); if (n !== v) changeMyJob({ [k]: n }); };
+  return <input type="text" data-nosnap value={t} maxLength={20} onChange={(e) => setT(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />;
 }
 
 // 내 비밀번호 카드: 지금 비밀번호 · 새 비밀번호 · 한 번 더 → 카드 머리 "비밀번호 변경" (서버가 지금 비밀번호를 확인)
@@ -37,14 +44,14 @@ function MyPw() {
 }
 
 // 설정 화면: 맨 위 내 프로필(동그라미 · 이름 — 아이디·권한은 붙이지 않는다) + 카드 두 줄(내 정보 | 비밀번호, 화면 | 백업). 카드 안은 줄(이름 | 값)만
-// 글자 크기·테마·알림은 고르는 즉시 적용(이 브라우저에만, E.setPrefs) — 저장 버튼 없음. 이름은 칸을 벗어날 때, 비밀번호는 "비밀번호 변경"
+// 테마·알림은 고르는 즉시 적용(이 브라우저에만, E.setPrefs) — 저장 버튼 없음. 이름은 칸을 벗어날 때, 비밀번호는 "비밀번호 변경"
 export default function SettingsView() {
   const me = useMe();
   const { S } = useStore();
   const [sure, setSure] = useState(false);
   if (!me) return null;
   const owner = !!me.owner;
-  const prefs = () => ({ fontScale: E.pref("fontScale"), theme: E.pref("theme"), desktopNotify: E.pref("desktopNotify") });
+  const prefs = () => ({ theme: E.pref("theme"), desktopNotify: E.pref("desktopNotify") });
   const put = (k) => (e) => {
     const turnOn = k === "desktopNotify" && e.target.value === "on" && E.pref("desktopNotify") !== "on";
     E.setPrefs({ ...prefs(), [k]: e.target.value });
@@ -63,13 +70,13 @@ export default function SettingsView() {
           <div className="card-h"><h3>내 정보</h3></div>
           <div className="set-row"><label>이름</label><MyName name={nm} /></div>
           <div className="set-row"><label>아이디</label><span>{me.id}</span></div>
-          {me.dept ? <div className="set-row"><label>소속</label><span>{me.dept}</span></div> : null}
-          {me.title ? <div className="set-row"><label>직급</label><span>{me.title}</span></div> : null}
+          {/* 소속·직급: 본인이 직접 적는다(안 적어도 됨). 칸을 벗어나면 저장 */}
+          <div className="set-row"><label>소속</label><MyJob k="dept" v={me.dept || ""} /></div>
+          <div className="set-row"><label>직급</label><MyJob k="title" v={me.title || ""} /></div>
         </div>
         <MyPw />
         <div className="card">
           <div className="card-h"><h3>화면</h3></div>
-          {sel("fontScale", "글자 크기", [["1", "보통"], ["1.1", "크게"], ["1.2", "아주 크게"]])}
           {sel("theme", "테마", [["light", "화이트"], ["dark", "다크"]])}
           {sel("desktopNotify", "알림", [["off", "끄기"], ["on", "켜기"]])}
         </div>
