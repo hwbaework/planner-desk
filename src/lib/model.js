@@ -1,7 +1,7 @@
 // 데이터 모양과 화면 공통 상수 (오프라인판 offline/index.html 의 emptyState·normalize 기준)
 // 예전 데이터 정리(마이그레이션)는 오프라인판이 이미 끝낸 상태로 가져온다고 보고 모양만 맞춘다.
 
-export const COLS = ["projects", "tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"];
+export const COLS = ["projects", "tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs"];
 
 // 프로젝트 색 = Tailwind 500 (shadcn/ui 차트·배지와 같은 색 계열). 예전 색은 불러올 때 같은 자리 새 색으로 (OLD_PROJ_COLORS)
 export const PROJ_COLORS = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899", "#71717a"];
@@ -14,7 +14,7 @@ export function emptyState() {
     // 화면 상태: 웹판에서는 서버에 저장하지 않고 이 브라우저에만 둔다 (store.js)
     ui: { tab: "dash", pid: "all", taskFilter: "open", calMonth: "", calSel: "", calKinds: { task: 1, doc: 1, recur: 1, wbs: 0 }, boardGroup: "none", boardQ: "", tlZoom: "day", tlAnchor: "", tlHideDone: 1, tlMissing: 1, tlKinds: { wbs: 1, task: 1, doc: 1, risk: 1 } },
     seq: { ho: 0, tc: 0, req: 0, risk: 0 },
-    projects: [], tasks: [], events: [], recurring: [], datas: [], tcs: [], reqs: [], risks: [], docs: [], handoffs: [], screens: [], wbs: [], funcs: [], notes: [],
+    projects: [], tasks: [], events: [], recurring: [], datas: [], tcs: [], reqs: [], risks: [], docs: [], handoffs: [], screens: [], wbs: [], funcs: [],
   };
 }
 

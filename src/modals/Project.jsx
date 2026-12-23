@@ -13,7 +13,7 @@ export const opens = ["editProject"];
 export function deleteProject(id) {
   const { S } = E;
   const p = S.projects.find((x) => x.id === id); if (!p) return;
-  ["tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs", "notes"].forEach((k) => (S[k] = S[k].filter((x) => x.projectId !== id)));
+  ["tasks", "events", "recurring", "datas", "tcs", "reqs", "risks", "docs", "handoffs", "screens", "wbs", "funcs"].forEach((k) => (S[k] = S[k].filter((x) => x.projectId !== id)));
   S.projects = S.projects.filter((x) => x.id !== id);
   if (S.ui.pid === id) S.ui.pid = "all";
   E.commit(); E.toast(`「${p.name}」 삭제했어`);
