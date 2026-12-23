@@ -8,6 +8,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { OLD_FORMS } from "./forms0.js";
+import { handle as aiHandle } from "./ai.js";
 
 // 화면의 상태(S)에서 배열로 들고 있는 항목 종류. 이 밖의 값(설정·번호)은 meta에 통째로 저장
 // 프로젝트·팀 만들기는 누구나 한다(만든 사람에게 그 권한이 붙음). 예전 "기능 권한"(members.feats · groups.feats)은 쓰지 않는다 — 칸은 남겨 둠
@@ -177,8 +178,25 @@ const SITE = "https://planner-desk.pairworks.net";
 const OG_TAGS = [["type", "website"], ["site_name", "Planner Desk"], ["title", "Planner Desk"], ["description", "캘린더와 타임라인으로 보는 일정 관리"], ["url", SITE + "/"],
   ["image", SITE + "/og.png"], ["image:width", "1200"], ["image:height", "630"], ["locale", "ko_KR"]]
   .map(([k, v]) => `<meta property="og:${k}" content="${v}">`).join("") + '<meta name="twitter:card" content="summary_large_image">';
+// AI 연결(/mcp): 연결 키로만 들어온다(쿠키 안 씀). 키에 든 회사의 저장소가 해시로 맞춰 본다 — worker/ai.js
+const sha = async (t) => b64(await crypto.subtle.digest("SHA-256", enc.encode(t)));
+async function mcp(request, env) {
+  const out = (status, body) => new Response(body ? JSON.stringify(body) : null, { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+  if (request.headers.get("Origin")) return out(403, { error: "브라우저에서는 쓸 수 없습니다" });
+  if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
+  const key = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim(), m = key.match(/^pdk_([a-z0-9-]{1,20})_[A-Za-z0-9_-]{40,60}$/), no = () => out(401, { error: "연결 키가 맞지 않습니다" });
+  if (!m) return no();
+  const co = cleanCo(m[1]), main = deskOf(env, "");
+  if ((co && !(await main.companyOk(co))) || (await main.offCodes()).includes(co)) return no();
+  const text = await request.text();
+  if (text.length > 200000) return out(413, { error: "너무 큽니다" });
+  let msg; try { msg = JSON.parse(text); } catch { return out(400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }); }
+  const r = await deskOf(env, co).ai(await sha(key), msg);
+  return r ? out(r.status, r.body) : no();
+}
 export default {
   async fetch(request, env) {
+    if (new URL(request.url).pathname === "/mcp") return mcp(request, env);
     // 로고(탭 아이콘)는 로그인 전에도 보이게. 주소창 추천·즐겨찾기는 favicon.ico·PNG 를 찾으므로 같이 (없으면 기본 아이콘이 뜸)
     if (ICON_PATHS.has(new URL(request.url).pathname)) return env.ASSETS.fetch(request);
     const { res, session } = await gate(request, env);
@@ -264,7 +282,7 @@ export class Desk extends DurableObject {
       DROP TABLE IF EXISTS blocked;
       DROP TABLE IF EXISTS admin;
     `);
-    for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT", "disp TEXT", "feats TEXT", "ro TEXT", "grp TEXT", "own TEXT", "dept TEXT", "title TEXT", "seen INTEGER"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
+    for (const c of ["role TEXT DEFAULT 'edit'", "projects TEXT", "disp TEXT", "feats TEXT", "ro TEXT", "grp TEXT", "own TEXT", "dept TEXT", "title TEXT", "seen INTEGER", "ai_hash TEXT", "ai_head TEXT", "ai_ro INTEGER", "ai_at INTEGER", "ai_used INTEGER"]) try { this.sql.exec("ALTER TABLE members ADD COLUMN " + c); } catch {}   // 예전 표에 칸 추가
     // 최고 관리자가 아무도 없으면(새 저장소) 기본 아이디로 하나 만든다. 비밀번호가 없으므로 비상 비밀번호로 들어와서 새 비밀번호를 정한다
     if (![...this.sql.exec("SELECT 1 FROM members WHERE role = 'owner'")].length) this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role) VALUES (?, '', '', 1, 0, 'owner') ON CONFLICT(name) DO UPDATE SET role = 'owner', active = 1", ADMIN_NAME);
     // 권한 묶음(groups): 관리자가 권한(기능 권한 · 프로젝트/팀 · 보기만인 것)을 정해 두고 거기에 사람을 넣는다(members.grp, 한 사람 = 묶음 하나).
@@ -793,14 +811,31 @@ export class Desk extends DurableObject {
             const salt = newSalt();
             this.sql.exec("UPDATE members SET salt = ?, hash = ? WHERE name = ?", salt, await pwHash(pw, salt), uid);
             this.sql.exec("DELETE FROM sessions WHERE uid = ? AND sid != ?", uid, String(me.sid || ""));
-          } else if (b.dept !== undefined || b.title !== undefined) {
-            // 내 소속·직급: 본인이 설정에서 직접 적는다(비워도 됨). 보여 주기만 하는 글
+          } else {
+            // 내 정보(설정 화면의 수정 → 저장): 보낸 것만 바꾼다. 소속·직급은 보여 주기만 하는 글(비워도 됨)
             for (const k of ["dept", "title"]) if (b[k] !== undefined) this.sql.exec("UPDATE members SET " + k + " = ? WHERE name = ?", cleanName(b[k]) || null, uid);
-          } else { const was = this.dispOf(uid); this.setDisp(uid, b.name); if (!me.ops) this.renamed(uid, was); }
+            if (b.name !== undefined) { const was = this.dispOf(uid); this.setDisp(uid, b.name); if (!me.ops) this.renamed(uid, was); }
+          }
         } catch (e) { return json({ error: e.message }, 400); }
       }
       const job = (uid && [...this.sql.exec("SELECT dept, title FROM members WHERE name = ?", uid)][0]) || {};
       return json({ id: uid, name: uid ? this.dispOf(uid) : "", dept: job.dept || "", title: job.title || "", co: me.co || "", coName: me.ops ? "" : this.coName(), ops: !me.co && !!me.ops, admin: !!me.admin, owner: !!me.owner, ro: me.admin ? [] : [...(this.access(me).ro || [])] });
+    }
+
+    // 내 AI 연결 키: 최고 관리자만. 만들기 { act: "make", ro } → 키는 이때 한 번만 보냄(서버에는 해시만), 끊기 { act: "off" }
+    if (url.pathname === "/api/ai") {
+      if (!me.owner) return json({ error: "최고 관리자만 할 수 있습니다" }, 403);
+      let key;
+      if (request.method === "POST") {
+        const b = await request.json().catch(() => ({}));
+        if (b.act === "make") {
+          key = `pdk_${me.co || "main"}_${b64(crypto.getRandomValues(new Uint8Array(32)))}`;
+          this.sql.exec("UPDATE members SET ai_hash = ?, ai_head = ?, ai_ro = ?, ai_at = ?, ai_used = NULL WHERE name = ?", await sha(key), key.slice(key.indexOf("_", 4) + 1).slice(0, 4), b.ro === false ? 0 : 1, Date.now(), me.uid);
+        } else if (b.act === "off") this.sql.exec("UPDATE members SET ai_hash = NULL, ai_head = NULL, ai_ro = NULL, ai_used = NULL WHERE name = ?", me.uid);
+        else return json({ error: "알 수 없는 요청" }, 400);
+      }
+      const r = [...this.sql.exec("SELECT ai_hash, ai_head, ai_ro, ai_at, ai_used FROM members WHERE name = ?", me.uid)][0];
+      return json({ on: !!r?.ai_hash, head: r?.ai_head || "", ro: !!r?.ai_ro, at: r?.ai_at || 0, used: r?.ai_used || 0, ...(key ? { key } : {}) });
     }
 
     // 회사 관리: 운영자만 (회사 목록 · 회사 추가 · 이름 바꾸기). 다른 회사에서는 없는 길
@@ -913,33 +948,46 @@ export class Desk extends DurableObject {
     return { ...s, _ords: ords };   // 순서 값: 화면이 다음 변경의 순서를 정할 때 씀
   }
 
+  // AI 연결 한 번: 키가 맞고 그 사람이 아직 막히지 않은 최고 관리자일 때만 (아니면 null → 401)
+  ai(hash, msg) {
+    const m = [...this.sql.exec("SELECT name, ai_ro FROM members WHERE ai_hash = ? AND active = 1 AND role = 'owner'", String(hash || "-"))][0];
+    if (!m) return null;
+    this.sql.exec("UPDATE members SET ai_used = ? WHERE name = ?", Date.now(), m.name);
+    return aiHandle(this, { uid: m.name, name: this.dispOf(m.name), admin: true, owner: true, ro: !!m.ai_ro }, msg);
+  }
+
+  // 변경 저장: 권한 검사 → 한꺼번에 저장 → 다른 창에 알림. 화면(ws = 보낸 창)과 AI 연결(ws 없음)이 같이 쓴다. 안 되면 오류를 던짐
+  save(acc, m, ws) {
+    const made = this.checkWrite(acc, m);
+    let moved = [];
+    // 한 번에 온 변경은 전부 저장되거나 전부 안 되거나
+    this.ctx.storage.transactionSync(() => {
+      if (m.type === "replace") this.replace(m.state || {});
+      else { const names = this.names(); for (const op of m.ops || []) {
+        if (op.t === "meta" && op.key === "settings") op.data = this.mergeSettings(acc, op.data);
+        this.apply(op, acc.uid || this.localUid(), names);
+      } }
+      if (made.length) {   // 만든 사람에게 권한이 붙는다: 묶음과 별개로 그 사람 것(own)
+        this.sql.exec("UPDATE members SET projects = ? WHERE name = ?", JSON.stringify([...acc.set, ...made]), acc.uid);
+        const own = roOf([...this.sql.exec("SELECT own FROM members WHERE name = ?", acc.uid)][0]?.own);
+        this.sql.exec("UPDATE members SET own = ? WHERE name = ?", JSON.stringify([...new Set([...own, ...made])]), acc.uid);
+      }
+      if (m.type === "replace" || (m.ops || []).some((op) => op.col === "projects")) moved = this.syncAll();
+    });
+    if (ws) ws.send(JSON.stringify({ type: "ack", reqId: m.reqId }));
+    // 다른 창에는 바뀐 것만 (통째로 바꾼 경우는 전체)
+    if (m.type === "replace") this.broadcast({ type: "snapshot" }, ws);
+    else this.broadcast({ type: "ops", ops: m.ops }, ws);
+    moved.forEach((n) => this.resendTo(n));
+  }
+
   async webSocketMessage(ws, raw) {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (m.type !== "ops" && m.type !== "replace") return;
     const acc = this.accessOfWs(ws);
     try {
-      const made = this.checkWrite(acc, m);
-      let moved = [];
-      // 한 번에 온 변경은 전부 저장되거나 전부 안 되거나
-      this.ctx.storage.transactionSync(() => {
-        if (m.type === "replace") this.replace(m.state || {});
-        else { const names = this.names(); for (const op of m.ops || []) {
-          if (op.t === "meta" && op.key === "settings") op.data = this.mergeSettings(acc, op.data);
-          this.apply(op, acc.uid || this.localUid(), names);
-        } }
-        if (made.length) {   // 만든 사람에게 권한이 붙는다: 묶음과 별개로 그 사람 것(own)
-          this.sql.exec("UPDATE members SET projects = ? WHERE name = ?", JSON.stringify([...acc.set, ...made]), acc.uid);
-          const own = roOf([...this.sql.exec("SELECT own FROM members WHERE name = ?", acc.uid)][0]?.own);
-          this.sql.exec("UPDATE members SET own = ? WHERE name = ?", JSON.stringify([...new Set([...own, ...made])]), acc.uid);
-        }
-        if (m.type === "replace" || (m.ops || []).some((op) => op.col === "projects")) moved = this.syncAll();
-      });
-      ws.send(JSON.stringify({ type: "ack", reqId: m.reqId }));
-      // 다른 창에는 바뀐 것만 (통째로 바꾼 경우는 전체)
-      if (m.type === "replace") this.broadcast({ type: "snapshot" }, ws);
-      else this.broadcast({ type: "ops", ops: m.ops }, ws);
-      moved.forEach((n) => this.resendTo(n));
+      this.save(acc, m, ws);
     } catch (e) {
       ws.send(JSON.stringify({ type: "error", reqId: m.reqId, message: e.message }));
       ws.send(JSON.stringify({ type: "snapshot", state: this.state(acc) }));

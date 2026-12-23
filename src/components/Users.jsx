@@ -104,12 +104,12 @@ export async function renameMe(name) {
   meP = Promise.resolve(takeMe(j)); window.dispatchEvent(new Event(ME_EV)); E.toast("이름을 바꿨어"); return true;
 }
 
-// 내 소속·직급 (설정 화면): 본인이 직접 적는다. 칸을 벗어날 때 저장
-export async function changeMyJob(v) {
+// 내 정보(이름·소속·직급) 저장: 설정 화면의 수정 → 저장
+export async function saveMyInfo(v) {
   const r = await fetch("/api/me", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(v) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { E.toast(j.error || "실패"); return false; }
-  meP = Promise.resolve(takeMe(j)); window.dispatchEvent(new Event(ME_EV)); return true;
+  meP = Promise.resolve(takeMe(j)); window.dispatchEvent(new Event(ME_EV)); E.toast("저장됨"); return true;
 }
 // 내 비밀번호 바꾸기 (설정 화면): 지금 비밀번호가 맞아야 서버가 바꿈
 export async function changeMyPw(pw, newPw) {
