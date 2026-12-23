@@ -16,7 +16,7 @@ const setTopH = () => document.documentElement.style.setProperty("--top-h", docu
 // 오늘 이미 알린 항목 기록 (이 브라우저에만)
 const NOTIFIED_KEY = "planner-desk-v1:notified";
 
-const TABS = [["dash", "대시보드"], ["cal", "캘린더"], ["timeline", "타임라인 (WBS)"], ["tasks", "업무"], ["scrum", "데일리 스크럼"], ["docs", "산출물"], ["reqs", "요구사항"], ["risks", "이슈·리스크"], ["notes", "메모·회의록"], ["forms", "보고 양식"]];
+const TABS = [["dash", "대시보드"], ["cal", "캘린더"], ["timeline", "타임라인 (WBS)"], ["tasks", "업무"], ["scrum", "데일리 스크럼"], ["docs", "산출물"], ["reqs", "요구사항"], ["risks", "이슈·리스크"], ["forms", "보고 양식"]];
 // 참고: 내 업무는 아니지만 알고 있어야 하는 것 (할 일 개수·마감 경고에서 빠짐)
 const TASK_ST = ["진행중", "대기", "완료"];   // 대기 = 회신·자료 기다리는 중. 시작 전은 시작일로 '예정' 표시
 const isOpenTask = (x) => x.status !== "완료";
@@ -105,7 +105,6 @@ function phase(id) { return PHASES.find((p) => p.id === id); }
 
 function writeLocal(trackUndo) { desk.commit(!!trackUndo); }
 function undo() {
-  if (noteFlush) noteFlush();
   const left = desk.undo();
   if (left === false) { toast("되돌릴 변경이 없어"); return; }
   closeModal(); render(); toast(`되돌림 (남은 ${left}단계)`);
@@ -173,11 +172,10 @@ function importFile(ev) {
   };
   r.readAsText(f, "utf-8");
 }
-// 기존 '사업관리 대시보드' 백업 → 프로젝트/WBS(업무)/메모로 합치기
+// 기존 '사업관리 대시보드' 백업 → 프로젝트/WBS(업무)로 합치기
 function importLegacy(d) {
   const ps = (d.projects || []).filter((p) => p.name);
   const ts = Array.isArray(d) ? d : d.tasks || [];
-  const ns = d.notes || [];
   const byName = {};
   S.projects.forEach((p) => (byName[p.name] = p.id));
   const ensure = (name) => {
@@ -190,7 +188,6 @@ function importLegacy(d) {
   const linked = new Set(ts.map((t) => t.calendarEventId).filter(Boolean));   // 업무에서 만든 캘린더 일정은 업무 마감으로 이미 표시됨
   (d.events || []).filter((e) => !linked.has(e.id)).forEach((e) => S.events.push(legacyEvent(e, ensure(e.project))));
   (d.recurring || []).forEach((r) => S.recurring.push(legacyRecur(r, ensure(r.project))));
-  ns.forEach((n) => S.notes.push({ id: uid("n"), projectId: ensure(n.project), title: n.title || "", date: n.date || today(), content: n.content || "", updatedAt: new Date().toISOString() }));
   commit(); toast("기존 데이터 가져오기 완료");
 }
 
@@ -222,10 +219,16 @@ function moveProject(id, targetId, after) {
 //  팀도 데이터는 프로젝트 그대로라 업무·캘린더·권한 등 나머지는 똑같이 돈다. 고른 프로젝트가 있으면 그 종류, 고른 종류가 하나도 없으면 있는 쪽
 const SPACES = [["", "프로젝트"], ["team", "팀"]];
 const kindOf = (p) => p?.kind || "";
+// 보이는 공간: 관리자 이상은 늘 둘 다(비어 있어도 — 처음 만들어야 하니까). 회원은 볼 것이 있는 쪽만, 아직 아무것도 없으면 둘 다
+function spaces() {
+  if (ADMIN || !ACCOUNT) return SPACES;
+  const have = SPACES.filter(([k]) => S.projects.some((p) => kindOf(p) === k));
+  return have.length ? have : SPACES;
+}
 function space() {
   const cur = S.ui.pid !== "all" && proj(S.ui.pid); if (cur && !cur.archived) return (S.ui.space = kindOf(cur));
-  const want = S.ui.space || "";
-  return want;   // 빈 공간도 고를 수 있다(누구나 프로젝트·팀을 만든다)
+  const want = S.ui.space || "", l = spaces();
+  return l.some((x) => x[0] === want) ? want : l[0][0];   // 안 보이는 공간에 있었으면 보이는 쪽으로
 }
 const spaceName = (k = space()) => (SPACES.find((x) => x[0] === k) || SPACES[0])[1];
 // 공간마다 메뉴가 다르다: 프로젝트 = 아래 NAV_GROUPS(대시보드·캘린더·업무 …), 팀 = 데일리 스크럼 하나.
@@ -308,7 +311,6 @@ function docStats(pid, phId) {
 
 // ───────────── render: shell ─────────────
 function render() {
-  if (noteFlush) noteFlush();   // 메모 입력 중 화면을 바꾸면 먼저 저장
   setTimeout(setTopH, 30); wbsTasksOf._c = null;
   document.body.classList.toggle("side-fold", !!S.ui.sideFold);
   if (S.ui.pid !== "all" && !proj(S.ui.pid)) S.ui.pid = "all";
@@ -319,9 +321,9 @@ function render() {
   if (!window.__reactTabs?.has(S.ui.tab)) S.ui.tab = "dash";
   desk.touch();
 }
-const NAV_SHORT = { dash: "대시", cal: "일정", timeline: "타임", tasks: "업무", scrum: "스크럼", risks: "이슈", docs: "산출", notes: "메모", forms: "양식" };
+const NAV_SHORT = { dash: "대시", cal: "일정", timeline: "타임", tasks: "업무", scrum: "스크럼", risks: "이슈", docs: "산출", forms: "양식" };
 // WBS와 타임라인은 같은 계획 → 메뉴는 "타임라인" 하나, 캘린더 다음 (지라의 타임라인 자리). WBS 표는 그 화면 안에서 본다
-const NAV_GROUPS = [["한눈에", ["dash", "cal", "timeline"]], ["관리", ["tasks", "risks", "docs"]], ["기록", ["notes", "forms"]]];
+const NAV_GROUPS = [["한눈에", ["dash", "cal", "timeline"]], ["관리", ["tasks", "risks", "docs"]], ["기록", ["forms"]]];
 const NAV_ALERT = { risks: ["risk"], tasks: ["task"], docs: ["doc"] };   // computeAlerts 가 내는 종류(업무·산출물·이슈)만
 function selProject(id) { leaveUsers(); S.ui.pid = id; persistUI(); render(); }
 function selTab(k) {
@@ -346,7 +348,6 @@ function missingDates(pid) {
 const QUICK = [
   ["task", "업무·일정", "할 일·회의·출장", () => editTask()],
   ["req", "요구사항", "REQ 등록", () => editReq()],
-  ["note", "메모·회의록", "회의록", () => { selTab("notes"); newNote(); }],
   ["proj", "프로젝트", "새 사업 등록", () => editProject()],
 ];
 function quickCreate(...a) { if (noAdd()) return; return window.__reactModals.quickCreate(...a); }
@@ -397,7 +398,6 @@ function gSearchItems(q) {
   S.tasks.filter(live).forEach((x) => hit(x.code, x.title, x.owner, x.memo, x.epic) && add("업무", taskKind(x), x, x.title, `${x.status}${x.due ? " · 마감 " + shortD(x.due) : ""}`, () => editTask(x.id)));
   S.docs.filter(live).forEach((x) => hit(x.name, x.owner, x.memo, x.path) && add("산출물", "doc", x, `${x.phase} ${x.name}`, `${x.status} ${x.version || ""}`, () => editDoc(x.id)));
   S.risks.filter(live).forEach((x) => hit(x.code, x.title, x.desc, x.plan, x.owner) && add("이슈·리스크", x.type === "이슈" ? "bug" : "risk", x, `${x.code} ${x.title}`, `${x.type} · ${x.status}`, () => editRisk(x.id)));
-  S.notes.filter(live).forEach((x) => hit(x.title, x.content) && add("메모·회의록", "doc", x, x.title || "(제목 없음)", x.date || "", () => { S.ui.noteId = x.id; selProject(x.projectId); selTab("notes"); }));
   // 같은 그룹 안에서는 끝난 항목(완료·검수완료·승인·수신 완료·Pass)을 뒤로
   const order = [...new Set(out.map((r) => r.group))];
   const isDone = (r) => /^(완료|검수완료|승인|수신 완료|Pass)/.test(r.sub || "");
@@ -1108,37 +1108,6 @@ function setWBS(id, k, v) { const w = S.wbs.find((x) => x.id === id); if (badPer
 const WBS_MAX_DEPTH = 4;
 function editWBS(...a) { if (noAdd(a[0])) return; return window.__reactModals.editWBS(...a); }
 
-function bindNoteEditor() {
-  const ids = ["noteTitle", "noteProj", "noteDate", "noteContent"];
-  if (!$("noteContent")) return;
-  const list = S.notes.filter((n) => S.ui.pid === "all" ? inAll(n) : n.projectId === S.ui.pid).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.updatedAt || "").localeCompare(a.updatedAt || ""));
-  const cur = S.notes.find((n) => n.id === S.ui.noteId && list.includes(n)) || list[0];
-  ids.forEach((i) => $(i).addEventListener("input", () => {
-    const vals = { title: $("noteTitle").value, projectId: $("noteProj").value, date: $("noteDate").value, content: $("noteContent").value };
-    clearTimeout(noteTimer); $("noteSaved").textContent = "입력 중…";
-    noteFlush = () => {
-      noteFlush = null; clearTimeout(noteTimer);
-      const n = S.notes.find((x) => x.id === cur.id); if (!n) return;
-      Object.assign(n, vals, { updatedAt: new Date().toISOString() }); persist();
-      if ($("noteSaved")) $("noteSaved").textContent = "저장됨 " + new Date().toLocaleTimeString("ko-KR");
-    };
-    noteTimer = setTimeout(() => noteFlush && noteFlush(), 500);
-  }));
-}
-let noteTimer = null, noteFlush = null;
-// 메모 "저장" 버튼: 쓰는 대로 저장되지만 누르면 바로 저장하고 알림
-function saveNote() {
-  if (noteFlush) noteFlush();
-  else if ($("noteSaved")) $("noteSaved").textContent = "저장됨 " + new Date().toLocaleTimeString("ko-KR");
-  toast("저장됨");
-}
-// 메모 = 회의록 양식 하나 (고르는 창 없음). 그냥 적어 두는 글이라 업무 등으로 바꾸지 않는다
-const NOTE_TEMPLATES = {
-  meeting: ["회의", "일시: {date} \n참석: \n\n[논의 내용]\n- \n\n[결정]\n- \n\n[액션]\n- 담당: 내용 (~MM/DD)\n\n[리스크]\n- "],
-};
-function newNote(...a) { return window.__reactModals.newNote(...a); }
-function delNote(id) { S.notes = S.notes.filter((n) => n.id !== id); commit(); toast("메모를 삭제했어", true); }
-
 // ───────────── 프로젝트 / 설정 / 보고 ─────────────
 function editProject(...a) { return window.__reactModals.editProject(...a); }
 function openSettings() { selTab("settings"); }
@@ -1202,4 +1171,4 @@ setTimeout(() => checkNotify(), 3000);
 setInterval(tick, 30 * 60 * 1000);
 
 
-export { canEdit, isOwner, delAllWbs, taskKind, teamLead, canTeam, navGroups, viewTab, SPACES, kindOf, space, spaceName, selSpace, inAll, moveProject, pref, setPrefs, delWork, openHref, moveDoc, delWbs, saveNote, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, projOpts, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goHome, persistUI, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, AUTO_LOG, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, bindNoteEditor, noteTimer, noteFlush, NOTE_TEMPLATES, newNote, delNote, editProject, openSettings, openHelp, toggleTheme, openReport, openItem, closeModal, lastTick, tick, boot, setStage, mergeHandoffs };
+export { canEdit, isOwner, delAllWbs, taskKind, teamLead, canTeam, navGroups, viewTab, SPACES, spaces, kindOf, space, spaceName, selSpace, inAll, moveProject, pref, setPrefs, delWork, openHref, moveDoc, delWbs, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, projOpts, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goHome, persistUI, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, AUTO_LOG, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, editProject, openSettings, openHelp, toggleTheme, openReport, openItem, closeModal, lastTick, tick, boot, setStage, mergeHandoffs };

@@ -42,7 +42,7 @@ function ProjectForm({ id }) {
     // 이름 바로 아래 색. 종료는 아래 버튼(왼쪽 메뉴 "…" 와 같은 동작), 메모는 정보 창에서 맨 아래 길게
     { k: "name", l: "이름", t: "text", full: true, req: true },
     // 구분: 프로젝트 | 팀 (왼쪽 메뉴 맨 위에서 고르는 공간). 팀도 프로젝트와 똑같이 쓴다
-    { k: "kind", l: "구분", t: "select", full: true, opts: E.SPACES },
+    { k: "kind", l: "구분", t: "select", full: true, opts: E.SPACES.filter((x) => x[0] === E.kindOf(p) || E.spaces().includes(x)) },
     { k: "color", l: "색상", t: "select", swatch: true, full: true, opts: E.PROJ_COLORS.map((c, i) => [c, COLOR_NAMES[i]]), v: E.PROJ_COLORS[S.projects.length % E.PROJ_COLORS.length] },
     // 팀: 팀원 = 데일리 스크럼 표의 줄. 이름(@이름)을 적어 넣는다 — 관리자는 계정 이름이 아래에 뜸 (보는 권한은 인원 관리 "보기 권한" 그대로)
     { k: "people", l: "팀원", t: "people", ph: "@이름", full: true, opts: [...new Set([...users, ...(p.people || [])].filter(Boolean))], show: ["kind", "team"] },

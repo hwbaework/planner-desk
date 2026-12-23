@@ -170,6 +170,9 @@ export function AdminNav() {
 export const cleanId = (t) => String(t || "").replace(/[^A-Za-z0-9ㄱ-ㅎㅏ-ㅣ가-힣]/g, "");
 
 // 처음 비밀번호·초기화 비밀번호는 저절로 만든다(헷갈리는 글자 0·1·i·l·o 는 뺌). 서버에는 해시만 있어 저장한 직후의 로그인 안내에서만 보인다
+export const RESET_PW = "a123456789";   // "초기화"하면 늘 이 값 (새 계정은 아래 newPw 로 저절로 만듦)
+// Ctrl+Enter = 커서가 있는 칸 묶음의 저장·추가 버튼 (팝업의 Ctrl+Enter 와 같게, 인원 관리·회사 관리·내 계정이 같이 씀)
+export const ctrlSave = (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.repeat && !window.__reactModalOpen) { e.preventDefault(); e.currentTarget.querySelector(".um-dh .btn.primary")?.click(); } };
 export const newPw = () => { const s = "abcdefghjkmnpqrstuvwxyz23456789"; return [...crypto.getRandomValues(new Uint8Array(10))].map((n) => s[n % s.length]).join(""); };
 // 이 창에서 방금 만든 비밀번호(추가·초기화). 새로 고치거나 그 사람이 들어오면 잊는다 — 다른 곳에 남기지 않음
 const madePw = new Map();
@@ -225,7 +228,7 @@ export function MemberForm({ init, groups, onSave, top, extra, ro, pre, co, plai
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const all = rankOf(v.role) >= 2;   // 관리자 이상은 기능·프로젝트 모두
   return (
-    <div className="um-d" data-nosnap>
+    <div className="um-d" data-nosnap onKeyDown={ctrlSave}>
       <div className="um-dh">
         {edit ? <Avatar name={init.name || init.id} /> : null}
         <b className="um-dt">{rankOf(init?.role) >= 3 ? <span className="crown" title={ROLE_NAME[init.role]}><Icon n="crown" /></span> : null}{edit ? init.name || init.id : plain ? "운영자 추가" : "사람 추가"}</b>
@@ -243,7 +246,7 @@ export function MemberForm({ init, groups, onSave, top, extra, ro, pre, co, plai
           {/* 비밀번호: 새 사람은 저절로 만든 값으로, 남은 "초기화"를 누르고 저장하면 새로 만든 값으로. 나 자신은 새 비밀번호를 직접 적음 */}
           {self ? <div><label>새 비밀번호</label><input type="text" value={v.pw} onChange={(e) => set("pw", e.target.value)} autoComplete="off" /></div>
           : <div><label>비밀번호</label>
-            {edit ? <button type="button" className="btn" aria-pressed={!!v.pw} onClick={() => set("pw", v.pw ? "" : newPw())}>{v.pw ? `초기화: ${v.pw}` : "초기화"}</button>
+            {edit ? <button type="button" className="btn" aria-pressed={!!v.pw} onClick={() => set("pw", v.pw ? "" : RESET_PW)}>{v.pw ? `초기화: ${v.pw}` : "초기화"}</button>
               : <input type="text" value={v.pw} readOnly />}</div>}
           {/* 권한 하나만 고른다: 최고 관리자 · 관리자(고정 권한, 최고 관리자만 줌) · 권한 묶음 · 없음. 역할 칸은 따로 없다(저장값은 role + grp 그대로) */}
           {plain ? null : <>{outer ? <div><label>권한</label><div className="seg">{[["edit", "일반"], ["owner", "최고 관리자"]].map(([k, l]) => <button type="button" key={k} aria-pressed={(v.role === "owner") === (k === "owner")} className={(v.role === "owner") === (k === "owner") ? "on" : ""} onClick={() => set("role", k)}>{l}</button>)}</div></div> : <div><label>권한</label>
@@ -269,7 +272,7 @@ function GroupForm({ init, projects, users, onSave, extra }) {
   const lv = (id) => (!v.projects.includes(id) ? "" : v.ro.includes(id) ? "ro" : "rw");
   const put = (ids, L) => setV((o) => ({ ...o, projects: L ? uniq([...o.projects, ...ids]) : o.projects.filter((x) => !ids.includes(x)), ro: L === "ro" ? uniq([...o.ro, ...ids]) : o.ro.filter((x) => !ids.includes(x)) }));
   return (
-    <div className="um-d" data-nosnap>
+    <div className="um-d" data-nosnap onKeyDown={ctrlSave}>
       <div className="um-dh">
         <b className="um-dt">{init ? init.name : "권한 추가"}</b>
         {extra}
@@ -294,7 +297,7 @@ const FIXED = { owner: "모든 프로젝트·팀 · 인원 관리 · 휴지통 �
 function FixedForm({ role, users, top, onSave }) {
   const [people, setPeople] = useState(() => users.filter((u) => u.role === role).map((u) => u.id));
   return (
-    <div className="um-d" data-nosnap>
+    <div className="um-d" data-nosnap onKeyDown={ctrlSave}>
       <div className="um-dh">
         <b className="um-dt">{ROLE_NAME[role]}</b>
         <span className="um-sp" />

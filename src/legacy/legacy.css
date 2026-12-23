@@ -396,12 +396,6 @@
   .sec-t { font-size: 12px; font-weight: 700; color: var(--dim); margin: 16px 0 8px; }
 
 
-  .notes-wrap { display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
-  .note-item { padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
-  .note-item:hover { background: var(--hover); }
-  .note-item.active { background: var(--accentw); }
-  .note-item .t { font-weight: 600; font-size: 13px; }
-  .note-item .m { font-size: 11.5px; color: var(--faint); }
 
 
   @media (max-width: 900px) {
@@ -410,7 +404,7 @@
     .top .save-ind, .brand small { display: none; }
     .cal .day { min-height: 72px; padding: 4px; }
     .pill { font-size: 11px; padding: 1px 4px; }
-    .grid2, .notes-wrap { grid-template-columns: 1fr; }
+    .grid2 { grid-template-columns: 1fr; }
 
     .mx { grid-template-columns: 1fr; }
     .form { grid-template-columns: 1fr; }

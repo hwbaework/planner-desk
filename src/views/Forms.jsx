@@ -6,7 +6,7 @@ import { listForms, isDefaultList, updateForm, delForm, addForm, resetForms } fr
 
 export const tabs = ["forms"];
 
-// 보고 양식 (왼쪽 메뉴 "기록" 묶음, 메모·회의록과 따로): 원본 보고 양식 HTML 처럼 카드마다 글이 늘 보이고 "복사" 한 번.
+// 보고 양식 (왼쪽 메뉴 "기록" 묶음): 원본 보고 양식 HTML 처럼 카드마다 글이 늘 보이고 "복사" 한 번.
 //  위 "양식 추가", 카드 "수정" → 이름·채널·글을 고치고 저장·취소, 수정 중 "삭제"(두 번). "기본 양식으로"(두 번)는 처음 목록으로.
 //  목록은 프로젝트마다 따로(고른 프로젝트의 p.reportForms, 전체 보기는 공통 settings.reportForms — lib/forms.js). 복사는 글 그대로(앱 데이터와 연결하지 않음)
 export default function Forms() {

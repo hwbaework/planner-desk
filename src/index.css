@@ -241,8 +241,6 @@ input:disabled, select:disabled, textarea:disabled { opacity: .5; cursor: not-al
 .cmd-sub { flex: none; font-size: 12px; color: var(--faint); white-space: nowrap; }
 .cmd-item mark { background: transparent; color: inherit; font-weight: 600; }
 .cmd-empty { padding: 24px 0; text-align: center; font-size: 14px; color: var(--faint); }
-/* 메모·회의록: 회의록 칸은 글 길이만큼 늘어나 안에서 스크롤하지 않음(한눈에), 적어도 화면 아래까지 */
-#noteContent { field-sizing: content; min-height: max(360px, calc(100vh - 296px)); resize: none; font-size: 13.5px; line-height: 1.6; }
 .doc-code { margin: 0 8px 0 4px; font-size: 12px; font-weight: 600; color: var(--faint); font-variant-numeric: tabular-nums; }
 /* 보고 양식 화면 (Forms.jsx): 카드 크기 모두 같게(한 줄에 같은 폭·높이), 긴 글은 카드 안에서 스크롤. 이름·수정·복사 / 채널 / 글 */
 .sf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); grid-auto-rows: 300px; gap: 16px; }
@@ -505,14 +503,6 @@ input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
 .doc-t tr.drop-before td { box-shadow: inset 0 2px 0 0 var(--text); }
 .doc-t tr.drop-after td { box-shadow: inset 0 -2px 0 0 var(--text); }
 
-/* 메모·회의록: 목록과 편집 카드는 같은 줄에서 시작하고 높이도 같게, 저장 버튼은 제목 줄 오른쪽 */
-.notes-wrap { align-items: stretch; }
-.notes-wrap > .card { margin: 0 !important; }
-.note-list { overflow-y: auto; }
-.note-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.note-head #noteTitle { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
-.note-item.active .t { font-weight: 700; }
-.note-head .btn.danger { margin-right: 8px; }
 /* 업무 창 "완료" 버튼: 끝난 표시(초록 체크)와 같은 초록 */
 .btn.ok { background: #10b981; border-color: #10b981; color: #fff; box-shadow: none; }
 .btn.ok:hover { background: color-mix(in oklab, #10b981 90%, transparent); }
@@ -822,7 +812,6 @@ table.t th.doc-ck, table.t td.doc-ck { text-align: center; }
 .sf-card { padding: 12px; }
 .sf-text { padding: 0; background: none; border-radius: 0; }
 .sf-text.editing { padding: 8px; border-radius: var(--r-md); }
-#noteContent, #noteContent:focus { border: 0; box-shadow: none; padding: 0; background: none; outline: none; }
 
 /* 설정 화면: 맨 위 내 프로필 + 카드 두 줄(화면 폭을 채움). 카드 안은 줄(이름 | 값)만 — 상자를 겹치지 않는다 */
 .set-me { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
@@ -914,8 +903,6 @@ table.t th.doc-ck, table.t td.doc-ck { text-align: center; }
   .wg-h, .wg-b { min-width: 480px; }
   .um-p .um-grid, .co-grid, .um-two { grid-template-columns: minmax(0, 1fr); }
   .sf-grid { grid-template-columns: minmax(0, 1fr); }
-  .note-head { flex-wrap: wrap; }
-  .note-head #noteTitle { flex: 1 1 100%; }
 }
 /* 마우스가 없는 기기: 올려야 보이던 줄 끝 버튼(삭제·수정·"…")은 늘 보임 */
 @media (hover: none) {

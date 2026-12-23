@@ -20,7 +20,7 @@ export function StatDonut({ title, parts, onOpen }) {
   const data = total - done ? left.filter((p) => p[1]).map(([l, v]) => ({ key: l, name: l, value: v, fill: ST_COLOR[l] || "#cbd5e1" })) : [{ key: "_", name: "없음", value: 1, fill: "var(--sub)" }];
   return (
     <div className="sb" onClick={onOpen}>
-      <div className="sb-h"><span>{title}</span><span className="sb-pct">{total ? `완료 ${pct}% (${done}/${total})` : ""}</span></div>
+      <div className="sb-h"><span>{title}</span>{total ? <span className="sb-pct">완료 {pct}% ({done}/{total})</span> : null}</div>
       <div className="sb-body">
         <ChartContainer config={config} className="sb-donut">
           <PieChart>
@@ -57,7 +57,10 @@ export function TypeBars({ items, onOpen }) {
           <ChartTooltip content={<ChartTooltipContent config={config} />} />
           <Bar dataKey="value" fill="var(--color-value)" fillOpacity={0.22} radius={6} minPointSize={3} isAnimationActive={false} cursor="pointer" onClick={(d) => onOpen(d.tab)}>
             <LabelList dataKey="name" position="insideLeft" offset={8} className="sb-bar-l" />
-            <LabelList dataKey="value" position="right" offset={8} className="sb-bar-v" />
+            {/* 수는 막대 끝에. 막대가 이름보다 짧으면(0건 등) 이름 뒤에 놓아 겹치지 않게 */}
+            <LabelList dataKey="value" content={({ x, y, width, height, value, index }) => (
+              <text x={Math.max(x + width, x + 8 + (data[index]?.name.length || 0) * 13) + 8} y={y + height / 2} dominantBaseline="central" className="sb-bar-v">{value}</text>
+            )} />
           </Bar>
         </BarChart>
       </ChartContainer>

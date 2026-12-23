@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { Icon, PageHead, Avatar } from "../components/ui.jsx";
-import { changeMyPw, jobOf, keepPw, MemberForm, openGuide, pwOf, renameMe } from "../components/Users.jsx";
+import { changeMyPw, ctrlSave, jobOf, keepPw, MemberForm, openGuide, pwOf, renameMe } from "../components/Users.jsx";
 import { call, coName, OPS, opsCo } from "./api.js";
 import { seenSt } from "./Companies.jsx";
 
@@ -22,7 +22,7 @@ function Mine({ u, reload }) {
     setV({ name, pw: "", n1: "", n2: "" }); reload();
   };
   return (
-    <div className="um-d" data-nosnap>
+    <div className="um-d" data-nosnap onKeyDown={ctrlSave}>
       <div className="um-dh"><Avatar name={u.name} /><b className="um-dt">{u.name}</b><span className="um-sp" /><button type="button" className="btn primary" onClick={save}>저장</button></div>
       <div className="um-sec"><div className="um-grid">
         <div><label>아이디</label><input type="text" value={u.id} readOnly /></div>

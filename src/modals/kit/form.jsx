@@ -171,7 +171,7 @@ export function People({ vals, opts, free, ph, onChange }) {
       <span className="people-in">
         <input type="text" value={q} placeholder={ph || ""} onChange={(e) => setQ(e.target.value)} onFocus={() => setOn(true)} onBlur={() => setTimeout(() => setOn(false), 150)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); add(hits[0] && (key || !free) ? hits[0][0] : free ? key : ""); }
+            if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); add(hits[0] && (key || !free) ? hits[0][0] : free ? key : ""); }
             else if (e.key === "Backspace" && !q && vals.length) onChange(vals.slice(0, -1));
           }} />
         {on && hits.length ? <div className="ds-at">{hits.map(([v]) => <button type="button" key={v} onMouseDown={(e) => { e.preventDefault(); add(v); }}>{face(v)}</button>)}</div> : null}

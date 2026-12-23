@@ -12,8 +12,8 @@ const call = (body) => fetch("/api/trash", body ? { method: "POST", headers: { "
 
 export const openTrash = () => openModal(TrashModal);
 
-// 없앤 기능의 데이터(화면·기능·TC·데이터 협의·예전 전달·일정)는 되살려도 바로 다시 지워지므로 되살리기 없음
-const GONE = ["screens", "funcs", "tcs", "datas", "handoffs", "events"];
+// 없앤 기능의 데이터(화면·기능·TC·데이터 협의·예전 전달·일정·메모)는 되살려도 보일 곳이 없으므로 되살리기 없음
+const GONE = ["screens", "funcs", "tcs", "datas", "handoffs", "events", "notes"];
 
 function TrashModal() {
   const [items, setItems] = useState(null);

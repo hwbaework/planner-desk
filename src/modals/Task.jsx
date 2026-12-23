@@ -92,7 +92,6 @@ function TaskForm({ id, preset }) {
   const x = id ? S.tasks.find((t) => t.id === id) || fresh || {} : fresh;
   // 업무 화면·이슈 화면에서 연 "추가"는 그 종류 하나 (탭 없음). 캘린더·상단 "추가"만 업무 | 이슈 | 산출물 탭
   const one = !id && !!fresh?._one;
-  const fromNote = x.noteId && S.notes.find((n) => n.id === x.noteId);
   const risk = x.riskId && S.risks.find((r) => r.id === x.riskId);
   const [fields] = useState(() => [
     ...(id && x.code ? [{ k: "_code", l: "번호", t: "ro", v: x.code }] : []),
@@ -170,8 +169,8 @@ function TaskForm({ id, preset }) {
       const prev = x.status;
       Object.assign(x, v); putStage(x); E.markDone(x, prev); if (pend) E.logTask(x, "comment", pend, E.today(), { by: E.myName() });
     } else {
-      // 다른 화면에서 넘겨준 연결(화면·산출물·요구사항·회의록·결함)은 칸이 없어도 그대로 가져감
-      const keep = Object.fromEntries(["kind", "docIds", "reqIds", "noteId", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
+      // 다른 화면에서 넘겨준 연결(산출물·요구사항·결함)은 칸이 없어도 그대로 가져감
+      const keep = Object.fromEntries(["kind", "docIds", "reqIds", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
       const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString(), createdBy: E.myName() }, keep, v, log.length ? { log } : {}); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, E.today(), { by: E.myName() }); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
     E.commit();
@@ -226,7 +225,6 @@ function TaskForm({ id, preset }) {
             <button key={k} type="button" className={(form.vals._type || "task") === k ? "on" : ""} onClick={() => { form.set("_type", k); if (k !== "task" && form.vals._step === "_recur") form.set("_step", ""); }}>{l}</button>
           ))}</div>}
           <div className="form">{fields.filter((f) => !f.side).map((f) => form.cell(f))}</div>
-          {fromNote ? <div className="small mt-3">출처 회의록: <a href="#" onClick={(e) => { e.preventDefault(); E.closeModal(); S.ui.pid = fromNote.projectId; S.ui.noteId = fromNote.id; E.selTab("notes"); }}>{fromNote.title || fromNote.date}</a></div> : null}
         </div>
         <div className="fs-mid">{side.map((f) => form.cell(f, true))}</div>
         <div className="fs-side log-side" style={noLog ? { display: "none" } : undefined}>

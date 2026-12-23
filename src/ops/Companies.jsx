@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { Icon, PageHead, Avatar } from "../components/ui.jsx";
-import { ago, cleanId, jobOf, keepPw, newPw, openGuide } from "../components/Users.jsx";
+import { ago, cleanId, ctrlSave, jobOf, keepPw, newPw, openGuide } from "../components/Users.jsx";
 import { call, coName, OPS, opsCo, sizeText, usage } from "./api.js";
 
 // 회사 관리 (운영자만): 회사마다 데이터가 통째로 따로다. 왼쪽 = 회사 목록, 오른쪽 = 고른 회사.
@@ -17,7 +17,7 @@ function NewForm({ take, done }) {
     if (d) { take(d); E.toast("회사를 만들었어"); done(d.items[d.items.length - 1].code); keepPw(v.id, v.pw); openGuide(v.name.trim(), [{ id: v.id, name: v.disp }]); }
   };
   return (
-    <div className="um-d" data-nosnap>
+    <div className="um-d" data-nosnap onKeyDown={ctrlSave}>
       <div className="um-dh"><b className="um-dt">회사 추가</b><span className="um-sp" /><button type="button" className="btn primary" onClick={add}>추가</button></div>
       <div className="um-sec"><div className="um-grid co-grid"><div><label>회사 이름</label><input type="text" maxLength={20} value={v.name} onChange={set("name")} /></div></div></div>
       <div className="um-sec">
@@ -47,7 +47,7 @@ function Detail({ c, take, go }) {
     </div>);
   const owners = c.people.filter((u) => u.role === "owner"), rest = c.people.filter((u) => u.role !== "owner");   // 그 아래 관리자·권한은 그 회사가 정하는 것이라 나누지 않는다
   return (
-    <div className="um-d" data-nosnap>
+    <div className="um-d" data-nosnap onKeyDown={ctrlSave}>
       <div className="um-dh"><b className="um-dt">{coName(c)}</b>
         <div className="um-x" onMouseLeave={() => setAsk(false)}>{c.off ? <button type="button" className="btn" onClick={() => turn("on")}>다시 사용</button> : <button type="button" className="btn danger" onClick={() => turn("off")}>{ask ? "한 번 더 누르면 사용 중지" : "사용 중지"}</button>}</div>
         <span className="um-sp" /><button type="button" className="btn primary" onClick={save}>저장</button></div>

@@ -46,7 +46,7 @@ export default function Side() {
   return (
     <>
     <aside className="side" id="side" onClick={sideShut}>
-      <div className="seg side-space">{E.SPACES.map(([k, l]) => <button key={k} className={sp === k ? "on" : ""} onClick={() => E.selSpace(k)}>{l}</button>)}</div>
+      {E.spaces().length > 1 ? <div className="seg side-space">{E.spaces().map(([k, l]) => <button key={k} className={sp === k ? "on" : ""} onClick={() => E.selSpace(k)}>{l}</button>)}</div> : null}
       <div className="proj-list">
         {projRow({ id: "all", name: sp ? "전체 보기" : "전체 보기 (PMO)", color: "", n: danger(null) })}
         {E.activeProjects().map((p) => projRow({ id: p.id, name: p.name, color: p.color, n: danger(p.id) }))}
@@ -95,7 +95,7 @@ function ProjMenu({ id, x, y, close }) {
 }
 
 // 메뉴 아이콘 (Lucide, src/lib/icons.js)
-export const NAV_ICON = { dash: "dash", cal: "calendar", timeline: "gantt", tasks: "tasks", scrum: "users", risks: "warning", docs: "files", notes: "note", forms: "copy" };
+export const NAV_ICON = { dash: "dash", cal: "calendar", timeline: "gantt", tasks: "tasks", scrum: "users", risks: "warning", docs: "files", forms: "copy" };
 
 function Nav() {
   const { S } = useStore();
@@ -108,7 +108,7 @@ function Nav() {
     return [a.length, a.some((x) => x.level === "danger")];
   };
   const sc = (x) => (pid ? x.projectId === pid : E.inAll(x));
-  const has = { tasks: S.tasks, risks: S.risks, docs: S.docs, notes: S.notes };
+  const has = { tasks: S.tasks, risks: S.risks, docs: S.docs };
   const tab = E.viewTab();
   const empty = (k) => has[k] && !has[k].some(sc) && tab !== k;
   // 업무: 회색 = 진행 중인 일 수, 빨강 = 지금 챙길 것
