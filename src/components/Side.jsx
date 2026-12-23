@@ -33,7 +33,7 @@ export default function Side() {
   };
   // (컴포넌트가 아니라 그리는 함수: 끄는 동안 다시 그려도 줄이 새로 만들어지지 않게)
   const projRow = ({ id, name, color, n }) => (
-    <div key={id} className={`proj ${id === "all" ? "proj-all " : ""}${sp ? "team " : ""}${S.ui.pid === id ? "active" : ""}${menu?.id === id ? " menu-on" : ""}${drop?.id === id ? (drop.after ? " drop-after" : " drop-before") : ""}`} title={name} onClick={() => E.selProject(id)} {...dnd(id)}
+    <div key={id} className={`proj ${id === "all" ? "proj-all " : ""}${sp ? "team " : ""}${S.ui.pid === id && S.ui.tab !== "users" ? "active" : ""}${menu?.id === id ? " menu-on" : ""}${drop?.id === id ? (drop.after ? " drop-after" : " drop-before") : ""}`} title={name} onClick={() => E.selProject(id)} {...dnd(id)}
       onDoubleClick={id !== "all" ? () => E.editProject(id) : undefined} onContextMenu={id !== "all" ? (e) => openMenu(e, id) : undefined}>
       <span className="dot" style={color ? { background: color } : undefined}></span><span className="nm">{name}</span>{n ? <span className="cnt">{n}</span> : null}
       {id !== "all" && <More id={id} />}
