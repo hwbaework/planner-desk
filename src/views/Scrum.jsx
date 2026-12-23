@@ -143,7 +143,7 @@ export default function Scrum() {
       <div className="card ds-tbl"><div className="tbl-wrap"><table className="t">
         {cw ? <colgroup><col style={{ width: cw[0] }} /><col style={{ width: cw[1] }} /><col /><col style={{ width: cw[2] }} /></colgroup> : null}
         <thead><tr><th>이름{rz(0)}</th><th>전날{rz(1)}</th><th>{day === t ? "오늘 할 일" : "할 일"}{rz(2)}</th><th>비고</th></tr></thead>
-        <tbody>{names.map((n) => <Person key={n + day} name={n} names={names} day={day} today={t} tasks={all} teams={teams} own={(boss || n === E.myName()) && teams.some((p) => E.canEdit(p.id))} onKick={kick && people.includes(n) ? () => kick(n) : null} />)}</tbody>
+        <tbody>{names.map((n) => <Person key={n + day} name={n} names={names} day={day} today={t} tasks={all} teams={teams} own={(boss || n === E.myName()) && (!teams.length || teams.some((p) => E.canEdit(p.id)))} onKick={kick && people.includes(n) ? () => kick(n) : null} />)}</tbody>
       </table></div></div></>
     </>
   );
@@ -160,6 +160,12 @@ function prevDay(mine, day) {
   return p;
 }
 
+// 팀이 하나도 없을 때 할 일·비고를 적으면 팀이 저절로 생긴다 (이름 "내 팀", 팀장·팀원 = 나). 이름·팀원은 팀 정보에서 바꿈
+function newTeam() {
+  const me = E.myName(), p = { id: E.uid("p"), name: "내 팀", kind: "team", color: E.PROJ_COLORS[E.S.projects.length % E.PROJ_COLORS.length], people: [me], lead: me, archived: false };
+  E.S.projects.push(p); return p;
+}
+
 function Person({ name, names, day, today, tasks, teams, own, onKick }) {
   const [pid, setPid] = useState(E.S.ui.pid !== "all" ? E.S.ui.pid : teams[0]?.id || "");
   const [text, setText] = useState("");
@@ -172,9 +178,10 @@ function Person({ name, names, day, today, tasks, teams, own, onKick }) {
   const left = day === today ? mine.filter((x) => open(x) && x.due && x.due < day).sort((a, b) => a.due.localeCompare(b.due)) : [];   // 안 끝난 지난 일 = 저절로 오늘 할 일 (마감일은 그대로 두고 보이기만)
   const todo = mine.filter((x) => (from(x) <= day && (x.due || FAR) >= day) || (x.status === "완료" && x.completedAt === day));   // 끝낸 것도 그 자리에 남는다 (줄만 그음)
   const add = () => {
-    const title = text.trim(); if (!title || !pid) return;
+    const title = text.trim(); if (!title) return;
+    const to = pid || teams[0]?.id || newTeam().id;
     const at = new Date().toISOString(), end = due && due >= day ? due : day;
-    E.S.tasks.push({ id: E.uid("t"), code: E.nextTaskCode(pid), projectId: pid, title, status: "진행중", stage: "", priority: "mid", start: day, due: end, owner: name, memo: "", log: [], createdAt: at, updatedAt: at, createdBy: E.myName() });
+    E.S.tasks.push({ id: E.uid("t"), code: E.nextTaskCode(to), projectId: to, title, status: "진행중", stage: "", priority: "mid", start: day, due: end, owner: name, memo: "", log: [], createdAt: at, updatedAt: at, createdBy: E.myName() });
     setText(""); setDue(day); E.commit();
   };
   // 비고 = 그날 그 사람 옆에 적는 글. 팀(프로젝트)의 `remarks[날짜][이름]` 에, 칸을 벗어날 때 저장
@@ -184,11 +191,12 @@ function Person({ name, names, day, today, tasks, teams, own, onKick }) {
   const [note, setNote] = useState(saved), [base, setBase] = useState(saved);
   if (saved !== base) { setBase(saved); if (note === base) setNote(saved); }   // 다른 사람이 고친 비고를 받음 (내가 고치는 중이 아니면) — 옛 글로 덮어쓰지 않게
   const saveNote = () => {
-    if (!team || note === saved) return;
-    const r = { ...(team.remarks || {}) }, d = { ...(r[day] || {}) };
+    if (note === saved) return;
+    const tm = team || newTeam();
+    const r = { ...(tm.remarks || {}) }, d = { ...(r[day] || {}) };
     if (note.trim()) d[name] = note; else delete d[name];
     if (Object.keys(d).length) r[day] = d; else delete r[day];
-    team.remarks = r; E.commit();
+    tm.remarks = r; E.commit();
   };
   // @이름: 커서 바로 앞이 "@글자"면 이름 목록, 고르면 그 자리에 넣음
   const ta = useRef(null), [at, setAt] = useState(null);
