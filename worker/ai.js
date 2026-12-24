@@ -1,5 +1,6 @@
 // AI 연결 (MCP, Streamable HTTP): Claude Code 같은 AI 가 연결 키로 업무를 조회·추가·수정한다. 삭제는 없다(AI 가 잘못 지울 수 있어 사람이 화면에서 직접). 주소 /mcp, 로그인 쿠키는 쓰지 않는다.
-//  키 = pdk_회사_비밀값 (최고 관리자만 설정 화면에서 만듦, 한 사람 하나). 서버에는 해시만 있고 요청마다 그 사람이 아직 최고 관리자인지 본다.
+//  키 = pdk_회사_비밀값 (설정 화면에서 만듦, 한 사람 하나). 서버에는 해시만 있고 요청마다 그 사람이 지금도 AI 연결을 쓸 수 있는지(권한 묶음) 본다.
+//  보이는 것도 고치는 것도 그 사람이 화면에서 할 수 있는 만큼만.
 //  다루는 것은 업무뿐: 사람·권한·프로젝트·백업은 길 자체가 없다. 산출물은 조회만. 한 번에 한 건, 1분에 30건까지만 바꾼다.
 //  desk = Desk(Durable Object). 저장은 화면과 같은 길(desk.save)이라 권한 검사·휴지통·다른 창 반영이 그대로 돈다
 const VERS = ["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -91,6 +92,9 @@ function save(desk, me, ops) {
 const ordOf = (desk, col, id) => [...desk.sql.exec("SELECT ord FROM items WHERE col = ? AND id = ?", col, id)][0]?.ord ?? ([...desk.sql.exec("SELECT MAX(ord) AS n FROM items WHERE col = ?", col)][0].n ?? 0) + 1;
 const put = (desk, col, x) => ({ t: "put", col, id: x.id, ord: ordOf(desk, col, x.id), data: x });
 
+// 팀(데일리 스크럼)은 자기 줄만 고친다, 남의 줄은 최고 관리자만 (화면 Scrum.jsx 의 own 과 같게)
+function mineOnly(s, me, x) { if (!me.owner && x.owner !== me.name && s.projects.find((p) => p.id === x.projectId)?.kind === "team") stop("팀에서는 자기 할 일만 추가하고 고칠 수 있습니다"); }
+
 const RUN = {
   list_tasks(desk, me, a) {
     const s = load(desk, me), t = today(), live = new Set(s.projects.filter((p) => !p.archived).map((p) => p.id)), pid = a.project ? pickProject(s, a.project).id : "";
@@ -109,8 +113,8 @@ const RUN = {
     return { ...row(s, x), memo: x.memo || "", ...(r ? { issue: r.desc || "", plan: r.plan || "" } : {}), chat: (x.log || []).filter((e) => e.type === "comment").slice(-30).map((e) => ({ date: e.at, by: e.by || "", text: e.text })) };
   },
   list_projects(desk, me) {
-    const s = load(desk, me);
-    return { me: me.name, projects: s.projects.filter((p) => !p.archived).map((p) => ({ name: p.name, kind: p.kind === "team" ? "팀" : "프로젝트" })), people: [...new Set(people(desk))], stages: ["일반 업무", ...flow(s)] };
+    const s = load(desk, me), ro = desk.access(me).ro;
+    return { me: me.name, projects: s.projects.filter((p) => !p.archived).map((p) => ({ name: p.name, kind: p.kind === "team" ? "팀" : "프로젝트", can_edit: !me.ro && !ro?.has(p.id) })), people: [...new Set(people(desk))], stages: ["일반 업무", ...flow(s)] };
   },
   add_task(desk, me, a) {
     const s = load(desk, me), at = new Date().toISOString(), due = pickDay("due", a.due || "");
@@ -118,12 +122,14 @@ const RUN = {
     if (start && due && start > due) stop("시작일이 마감일보다 늦습니다");
     if (!start) start = due && due < today() ? due : today();
     const x = { id: uid("t"), createdAt: at, createdBy: me.name, updatedAt: at, projectId: pickProject(s, a.project).id, title: a.title.trim(), status: "진행중", stage: "", owner: a.owner === undefined ? me.name : pickOwner(desk, me, a.owner), start, due, wbsId: "", link: "", memo: a.memo || "" };
+    mineOnly(s, me, x);
     save(desk, me, [put(desk, "tasks", x)]);
     return { added: row(s, x) };
   },
   update_task(desk, me, a) {
     const s = load(desk, me), x = pickTask(s, a.id), before = row(s, x), r = x.riskId && s.risks.find((z) => z.id === x.riskId), t = today(), was = x.status, at = new Date().toISOString();
     if (Object.keys(a).length < 2) stop("고칠 칸이 없습니다");
+    mineOnly(s, me, x);
     if (a.title !== undefined) x.title = a.title.trim() || stop("이름은 비울 수 없습니다");
     if (a.project !== undefined) x.projectId = pickProject(s, a.project).id;
     if (a.owner !== undefined) x.owner = pickOwner(desk, me, a.owner);
@@ -141,6 +147,7 @@ const RUN = {
     }
     if (x.status === DONE && was !== DONE) x.completedAt = t;
     if (x.status !== DONE) x.completedAt = "";
+    mineOnly(s, me, x);
     x.updatedAt = at;
     const ops = [put(desk, "tasks", x)];
     if (r) {   // 이슈와 그 업무는 같이 움직인다 (engine.js 의 Task 저장·markDone 과 같게)

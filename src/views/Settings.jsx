@@ -111,22 +111,22 @@ function AiGuide({ k, again, who, ro }) {
 }
 
 // 새 키 만들기 팝업: 할 수 있는 일을 고르고 "만들기" → 연결 방법 팝업(키는 이때 한 번만)
-function AiNew({ on, make }) {
-  const [ro, setRo] = useState(false);
+function AiNew({ on, make, lv }) {   // lv = 관리자가 정한 권한: ro 면 보기만 고를 수 있음
+  const [ro, setRo] = useState(lv !== "rw");
   const opt = (k, l, t) => <label className={"ai-opt" + (ro === k ? " on" : "")}><input type="radio" name="aiRo" checked={ro === k} onChange={() => setRo(k)} /><span><b>{l}</b> — {t}</span></label>;
   return (
     <Modal title="새 키 만들기" buttons={[{ l: "취소", fn: closeModal }, { l: "만들기", cls: "primary", fn: () => make(ro) }]}>
       <div className="ai-new" data-nosnap>
         {on ? <p className="ai-note">지금 쓰는 키는 바로 멈춥니다. 연결해 둔 AI에 새 키를 다시 등록해야 합니다.</p> : null}
-        {opt(false, "보기·쓰기·수정", "업무 확인, 추가, 수정까지 합니다. 삭제는 화면에서 직접 합니다.")}
+        {lv === "rw" ? opt(false, "보기·쓰기·수정", "업무 확인, 추가, 수정까지 합니다. 삭제는 화면에서 직접 합니다.") : null}
         {opt(true, "보기만", "확인만 하고 바꾸지 않습니다.")}
       </div>
     </Modal>
   );
 }
 
-// AI 에이전트 연결 카드(최고 관리자만, 다른 카드 아래에 가로로 한 줄): AI 는 이 키로 업무만 다룬다 (서버 worker/ai.js)
-function AiLink({ who }) {
+// AI 에이전트 연결 카드(관리자 이상과, 권한 묶음에서 AI 연결을 켠 회원만 — me.ai. 다른 카드 아래에 가로로 한 줄): AI 는 이 키로 업무만 다룬다 (서버 worker/ai.js)
+function AiLink({ who, lv }) {
   const [v, setV] = useState(null), [sure, setSure] = useState(false);
   const call = (body) => fetch("/api/ai", body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" })
     .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); const { key, ...rest } = j; setV(rest); return key || true; }).catch(() => { E.toast("서버에 연결되지 않음"); return false; });
@@ -141,7 +141,7 @@ function AiLink({ who }) {
       <div className="card-h"><h3><Icon n="bot" />AI 에이전트 연결</h3><div className="actions">
         {v.on ? <button type="button" className="btn sm danger" onClick={off}>{sure ? "한 번 더 누르면 끊기" : "연결 끊기"}</button> : null}
         <button type="button" className="btn sm" onClick={() => openModal(AiGuide, { ro: v.ro })}>연결 방법</button>
-        <button type="button" className="btn sm primary" onClick={() => openModal(AiNew, { on: v.on, make })}>새 키 만들기</button>
+        <button type="button" className="btn sm primary" onClick={() => openModal(AiNew, { on: v.on, make, lv })}>새 키 만들기</button>
       </div></div>
       <div className="ai-row">
         {v.on ? <>{cell("권한", v.ro ? "보기만" : "보기·쓰기·수정")}{cell("연결 키", `pdk_${v.head}…`)}{cell("만든 날", day(v.at))}{cell("마지막 사용", v.used ? day(v.used) : "아직 사용하지 않음")}</> : cell("연결 키", "아직 없음")}
@@ -189,7 +189,7 @@ export default function SettingsView() {
             </div>
           </div>
         ) : null}
-        {owner ? <AiLink who={nm} /> : null}
+        {me.ai ? <AiLink who={nm} lv={me.ai} /> : null}
       </div>
     </>
   );

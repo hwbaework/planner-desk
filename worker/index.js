@@ -292,6 +292,7 @@ export class Desk extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS companies (code TEXT PRIMARY KEY, name TEXT, created INTEGER)");
     try { this.sql.exec("ALTER TABLE companies ADD COLUMN off INTEGER"); } catch {}   // 1 = 사용 중지
     this.sql.exec("CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT, projects TEXT, ro TEXT, feats TEXT, created INTEGER)");
+    try { this.sql.exec("ALTER TABLE groups ADD COLUMN ai TEXT"); } catch {}   // AI 연결: 없음 = 못 씀 | ro = 보기만 | rw = 보기·쓰기·수정
     if (![...this.sql.exec("SELECT 1 FROM meta WHERE key = 'groups1'")].length) {
       const allIds = this.sql.exec("SELECT id FROM items WHERE col = 'projects'").toArray().map((r) => r.id), by = {};
       for (const m of this.sql.exec("SELECT name, role, projects, ro FROM members WHERE grp IS NULL ORDER BY created").toArray()) {
@@ -416,7 +417,13 @@ export class Desk extends DurableObject {
     return made;
   }
   // 권한 묶음 목록 · 그 사람의 권한을 묶음에서 다시 계산(묶음 권한 + 자기가 만든 것) · 묶음 저장/삭제
-  groups() { return this.sql.exec("SELECT id, name, projects, ro FROM groups ORDER BY created").toArray().map((g) => ({ id: g.id, name: g.name || "", projects: roOf(g.projects), ro: roOf(g.ro) })); }
+  groups() { return this.sql.exec("SELECT id, name, projects, ro, ai FROM groups ORDER BY created").toArray().map((g) => ({ id: g.id, name: g.name || "", ai: g.ai || "", projects: roOf(g.projects), ro: roOf(g.ro) })); }
+  // AI 연결을 쓸 수 있나: "" 못 씀 | ro 보기만 | rw 보기·쓰기·수정. 관리자 이상은 rw, 회원은 권한 묶음이 정한 대로
+  aiLv(uid) {
+    const m = [...this.sql.exec("SELECT role, active, grp FROM members WHERE name = ?", uid || "")][0];
+    if (!m || !m.active || m.role === "ops") return "";
+    return m.role === "owner" || m.role === "admin" ? "rw" : this.groups().find((g) => g.id === m.grp)?.ai || "";
+  }
   syncMember(name, send = true) {
     const m = [...this.sql.exec("SELECT grp, own FROM members WHERE name = ?", name)][0];
     if (!m) return;
@@ -440,7 +447,7 @@ export class Desk extends DurableObject {
     }
     return out;
   }
-  groupEdit({ act, id, name, projects, ro, people }) {
+  groupEdit({ act, id, name, projects, ro, ai, people }) {
     const list = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === "string") : []);
     id = String(id || "");
     const inIt = () => this.sql.exec("SELECT name FROM members WHERE grp = ?", id).toArray().map((r) => r.name);
@@ -455,6 +462,7 @@ export class Desk extends DurableObject {
     const pj = list(projects), rv = list(ro).filter((x) => pj.includes(x));
     if (id && [...this.sql.exec("SELECT 1 FROM groups WHERE id = ?", id)].length) this.sql.exec("UPDATE groups SET name = ?, projects = ?, ro = ? WHERE id = ?", name, JSON.stringify(pj), JSON.stringify(rv), id);
     else { id = "g" + Date.now().toString(36); this.sql.exec("INSERT INTO groups (id, name, projects, ro, created) VALUES (?, ?, ?, ?, ?)", id, name, JSON.stringify(pj), JSON.stringify(rv), Date.now()); }
+    if (ai !== undefined) this.sql.exec("UPDATE groups SET ai = ? WHERE id = ?", ["ro", "rw"].includes(ai) ? ai : null, id);
     const was = inIt(), now = [...new Set([...was, ...list(people)])];   // 여기서는 넣기만 한다. 빼는 것 = 다른 권한에 넣는 것
     for (const n of now) this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", id, n);
     new Set([...was, ...now]).forEach((n) => this.syncMember(n));
@@ -819,23 +827,24 @@ export class Desk extends DurableObject {
         } catch (e) { return json({ error: e.message }, 400); }
       }
       const job = (uid && [...this.sql.exec("SELECT dept, title FROM members WHERE name = ?", uid)][0]) || {};
-      return json({ id: uid, name: uid ? this.dispOf(uid) : "", dept: job.dept || "", title: job.title || "", co: me.co || "", coName: me.ops ? "" : this.coName(), ops: !me.co && !!me.ops, admin: !!me.admin, owner: !!me.owner, ro: me.admin ? [] : [...(this.access(me).ro || [])] });
+      return json({ id: uid, name: uid ? this.dispOf(uid) : "", dept: job.dept || "", title: job.title || "", co: me.co || "", coName: me.ops ? "" : this.coName(), ops: !me.co && !!me.ops, admin: !!me.admin, owner: !!me.owner, ai: this.aiLv(uid), ro: me.admin ? [] : [...(this.access(me).ro || [])] });
     }
 
-    // 내 AI 연결 키: 최고 관리자만. 만들기 { act: "make", ro } → 키는 이때 한 번만 보냄(서버에는 해시만), 끊기 { act: "off" }
+    // 내 AI 연결 키: AI 연결을 쓸 수 있는 사람만(aiLv). 만들기 { act: "make", ro } → 키는 이때 한 번만 보냄(서버에는 해시만), 끊기 { act: "off" }
     if (url.pathname === "/api/ai") {
-      if (!me.owner) return json({ error: "최고 관리자만 할 수 있습니다" }, 403);
+      const lv = this.aiLv(me.uid);
+      if (!lv) return json({ error: "AI 연결 권한이 없습니다" }, 403);
       let key;
       if (request.method === "POST") {
         const b = await request.json().catch(() => ({}));
         if (b.act === "make") {
           key = `pdk_${me.co || "main"}_${b64(crypto.getRandomValues(new Uint8Array(32)))}`;
-          this.sql.exec("UPDATE members SET ai_hash = ?, ai_head = ?, ai_ro = ?, ai_at = ?, ai_used = NULL WHERE name = ?", await sha(key), key.slice(key.indexOf("_", 4) + 1).slice(0, 4), b.ro === false ? 0 : 1, Date.now(), me.uid);
+          this.sql.exec("UPDATE members SET ai_hash = ?, ai_head = ?, ai_ro = ?, ai_at = ?, ai_used = NULL WHERE name = ?", await sha(key), key.slice(key.indexOf("_", 4) + 1).slice(0, 4), b.ro === false && lv === "rw" ? 0 : 1, Date.now(), me.uid);
         } else if (b.act === "off") this.sql.exec("UPDATE members SET ai_hash = NULL, ai_head = NULL, ai_ro = NULL, ai_used = NULL WHERE name = ?", me.uid);
         else return json({ error: "알 수 없는 요청" }, 400);
       }
       const r = [...this.sql.exec("SELECT ai_hash, ai_head, ai_ro, ai_at, ai_used FROM members WHERE name = ?", me.uid)][0];
-      return json({ on: !!r?.ai_hash, head: r?.ai_head || "", ro: !!r?.ai_ro, at: r?.ai_at || 0, used: r?.ai_used || 0, ...(key ? { key } : {}) });
+      return json({ on: !!r?.ai_hash, head: r?.ai_head || "", ro: !!r?.ai_ro || lv === "ro", at: r?.ai_at || 0, used: r?.ai_used || 0, ...(key ? { key } : {}) });
     }
 
     // 회사 관리: 운영자만 (회사 목록 · 회사 추가 · 이름 바꾸기). 다른 회사에서는 없는 길
@@ -948,12 +957,12 @@ export class Desk extends DurableObject {
     return { ...s, _ords: ords };   // 순서 값: 화면이 다음 변경의 순서를 정할 때 씀
   }
 
-  // AI 연결 한 번: 키가 맞고 그 사람이 아직 막히지 않은 최고 관리자일 때만 (아니면 null → 401)
+  // AI 연결 한 번: 키가 맞고 그 사람이 지금도 AI 연결을 쓸 수 있을 때만 (아니면 null → 401). 보이는 것·고칠 수 있는 것은 그 사람의 권한 그대로(access · checkWrite)
   ai(hash, msg) {
-    const m = [...this.sql.exec("SELECT name, ai_ro FROM members WHERE ai_hash = ? AND active = 1 AND role = 'owner'", String(hash || "-"))][0];
-    if (!m) return null;
+    const m = [...this.sql.exec("SELECT name, role, ai_ro FROM members WHERE ai_hash = ?", String(hash || "-"))][0], lv = m && this.aiLv(m.name);
+    if (!lv) return null;
     this.sql.exec("UPDATE members SET ai_used = ? WHERE name = ?", Date.now(), m.name);
-    return aiHandle(this, { uid: m.name, name: this.dispOf(m.name), admin: true, owner: true, ro: !!m.ai_ro }, msg);
+    return aiHandle(this, { uid: m.name, name: this.dispOf(m.name), admin: m.role !== "edit" && m.role !== "view", owner: m.role === "owner", ro: !!m.ai_ro || lv === "ro" }, msg);
   }
 
   // 변경 저장: 권한 검사 → 한꺼번에 저장 → 다른 창에 알림. 화면(ws = 보낸 창)과 AI 연결(ws 없음)이 같이 쓴다. 안 되면 오류를 던짐

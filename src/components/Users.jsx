@@ -271,7 +271,7 @@ const keepIn = (had, now) => { const out = had.filter((u) => !now.includes(u.id)
 // 권한 묶음 상세: 이름 · 프로젝트/팀(줄마다 보기 | 전체) · 사람(이 권한을 받는 회원, 한 사람 = 묶음 하나).
 // 관리자가 권한을 먼저 정하고 거기에 사람을 넣는다. 사람마다 따로 권한을 주지 않는다
 function GroupForm({ init, projects, users, onSave, extra }) {
-  const [v, setV] = useState(() => ({ name: init?.name || "", projects: init?.projects ?? [], ro: init?.ro ?? [], people: init ? users.filter((u) => u.grp === init.id).map((u) => u.id) : [] }));
+  const [v, setV] = useState(() => ({ name: init?.name || "", projects: init?.projects ?? [], ro: init?.ro ?? [], ai: init?.ai || "", people: init ? users.filter((u) => u.grp === init.id).map((u) => u.id) : [] }));
   const set = (k, x) => setV((o) => ({ ...o, [k]: x }));
   const lv = (id) => (!v.projects.includes(id) ? "" : v.ro.includes(id) ? "ro" : "rw");
   const put = (ids, L) => setV((o) => ({ ...o, projects: L ? uniq([...o.projects, ...ids]) : o.projects.filter((x) => !ids.includes(x)), ro: L === "ro" ? uniq([...o.ro, ...ids]) : o.ro.filter((x) => !ids.includes(x)) }));
@@ -289,6 +289,10 @@ function GroupForm({ init, projects, users, onSave, extra }) {
       </div>
       <Levels lv={lv} put={put} groups={E.SPACES.map(([k, nm]) => ({ k, nm, items: projects.filter((p) => E.kindOf(p) === k) }))} />
       <div className="um-sec">
+        <div className="um-h">AI 에이전트 연결</div>
+        <div className="perm-line"><div className="seg">{[["", "안 함"], ["ro", "보기만"], ["rw", "보기·쓰기·수정"]].map(([k, l]) => <button type="button" key={k} aria-pressed={v.ai === k} className={v.ai === k ? "on" : ""} onClick={() => set("ai", k)}>{l}</button>)}</div></div>
+      </div>
+      <div className="um-sec">
         <div className="um-h">사람</div>
         <People vals={v.people} opts={users.filter((u) => rankOf(u.role) < 2).map((u) => [u.id, u.name || u.id])} ph="이름" onChange={(x) => set("people", keepIn(users.filter((u) => u.grp === init?.id), x))} />
       </div>
@@ -297,7 +301,7 @@ function GroupForm({ init, projects, users, onSave, extra }) {
 }
 
 // 고정 권한(최고 관리자 · 관리자) 내용: 권한은 정해져 있고(고치지 않음) 사람만 넣고 뺀다 — 최고 관리자만. 빼려면 다른 권한에 넣는다
-const FIXED = { owner: "모든 프로젝트·팀 · 인원 관리 · 휴지통 · 업무 흐름 단계 · 백업 불러오기 · 관리자 정하기", admin: "모든 프로젝트·팀 · 인원 관리(회원만) · 휴지통 · 업무 흐름 단계" };
+const FIXED = { owner: "모든 프로젝트·팀 · 인원 관리 · 휴지통 · 업무 흐름 단계 · 백업 불러오기 · 관리자 정하기 · AI 에이전트 연결", admin: "모든 프로젝트·팀 · 인원 관리(회원만) · 휴지통 · 업무 흐름 단계 · AI 에이전트 연결" };
 function FixedForm({ role, users, top, onSave }) {
   const [people, setPeople] = useState(() => users.filter((u) => u.role === role).map((u) => u.id));
   return (
