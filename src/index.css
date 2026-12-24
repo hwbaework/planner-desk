@@ -910,6 +910,7 @@ table.t th.doc-ck, table.t td.doc-ck { text-align: center; }
   .perm-line .people { flex: 1 1 160px; }
   /* 넓은 표·간트는 그 칸 안에서 옆으로 스크롤 (페이지는 옆으로 안 밀림) */
   .tbl-wrap > table.t:not(.tcards) { min-width: 560px; }
+  .modal .tbl-wrap > table.t:not(.tcards) { min-width: 0; }   /* 창 안의 표(휴지통)는 줄이 짧아 화면 폭에 맞춤 — 옆으로 밀어야 줄 끝 버튼이 보였음 */
   .ds-tbl .tbl-wrap { overflow-x: auto; }
   .ds-tbl .tbl-wrap > table.t { min-width: 720px; }
   .dash-tbl td.dash-n { width: auto; max-width: none; }

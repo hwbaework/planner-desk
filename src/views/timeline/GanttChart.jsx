@@ -25,10 +25,14 @@ const day = (d) => E.parseD(d);
 const WD = "일월화수목금토";
 
 // 보기(일·주·월·년·전체)별 머리줄 눈금과 한 칸 폭
-function scalesOf(zoom, r0, r1, width) {
+function scalesOf(zoom, r0, r1, width, today) {
   const ym = (d) => `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
-  if (zoom === "day") return { cellWidth: 64, scales: [{ unit: "month", step: 1, format: ym }, { unit: "day", step: 1, format: (d) => `${d.getDate()} ${WD[d.getDay()]}` }] };
-  if (zoom === "week") return { cellWidth: 32, scales: [{ unit: "month", step: 1, format: ym }, { unit: "day", step: 1, format: (d) => String(d.getDate()) }] };
+  // 날짜 칸 머리: 오늘은 검정 동그라미(gt-sc-now), 주말·공휴일은 옅은 회색(gt-sc-off) — 아래 칸의 gt-now·wx-weekend 와 같은 기준
+  const dcss = (d) => { const k = E.fmtD(d); return k === today ? "gt-sc-now" : d.getDay() === 0 || d.getDay() === 6 || E.holidayName(k) ? "gt-sc-off" : ""; };
+  const num = { unit: "day", step: 1, format: (d) => String(d.getDate()), css: (d) => "gt-sc-d " + dcss(d) };
+  // 일 보기: 날짜 위 · 요일 아래 두 줄
+  if (zoom === "day") return { cellWidth: 48, scales: [{ unit: "month", step: 1, format: ym }, num, { unit: "day", step: 1, format: (d) => WD[d.getDay()], css: (d) => "gt-sc-w " + dcss(d) }] };
+  if (zoom === "week") return { cellWidth: 32, scales: [{ unit: "month", step: 1, format: ym }, num] };
   if (zoom === "month") return { cellWidth: 64, scales: [{ unit: "month", step: 1, format: ym }, { unit: "week", step: 1, format: (d) => `${d.getMonth() + 1}/${d.getDate()}` }] };
   // 년·전체: 달 단위, 화면 폭에 맞춤
   const months = Math.max(1, (day(r1).getFullYear() - day(r0).getFullYear()) * 12 + day(r1).getMonth() - day(r0).getMonth() + 1);
@@ -245,7 +249,7 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [], proj = null 
   const GRID_W = narrow ? 160 : Math.min(gridW(cols, hid), Math.round(boxW * 0.62));
   ROWS = useMemo(() => Object.fromEntries(rows.map((r, i) => [String(i + 1), r])), [rows]);
   const tasks = useMemo(() => rows.map((r, i) => toTask(r, i, today, cols)), [rows, today, colSig]);
-  const { scales, cellWidth } = scalesOf(zoom, r0, r1, boxW - GRID_W);
+  const { scales, cellWidth } = scalesOf(zoom, r0, r1, boxW - GRID_W, today);
 
   const init = (api) => {
     const item = (id) => { const r = ROWS[id]; return r && !r.grp && !r.epic ? r : null; };
