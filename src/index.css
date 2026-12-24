@@ -766,7 +766,7 @@ tr:hover .ds-name .ds-kick, .ds-name .ds-kick.on, .ds-name .ds-kick:focus-visibl
 .um-st.off { color: var(--danger); font-weight: 600; }
 .um-d { display: flex; flex-direction: column; }
 .um-dh { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; min-height: 44px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 1; }
-.um-dt { font-size: 14px; }
+.um-dt { font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .um-x { display: flex; gap: 8px; margin-left: 8px; }
 /* 칸 안을 줄로 또 나누지 않는다(칸이 많아 보임): 묶음은 여백으로만 */
 .um-sec { padding: 12px 12px 0; }

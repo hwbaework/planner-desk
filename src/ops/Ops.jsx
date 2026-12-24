@@ -6,6 +6,7 @@ import { Account, SideMe } from "../components/Users.jsx";
 import { Icon } from "../components/ui.jsx";
 import { ModalHost } from "../components/Modal.jsx";
 import Toast from "../components/Toast.jsx";
+import { leave } from "../lib/unsaved.js";
 import { call, OPS } from "./api.js";
 import Dash from "./Dash.jsx";
 import Companies from "./Companies.jsx";
@@ -28,7 +29,7 @@ export default function Ops() {
     return () => clearInterval(t);
   }, []);
   const tab = (NAV.find((x) => x[0] === S.ui.tab) || NAV[0])[0], V = NAV.find((x) => x[0] === tab)?.[4];
-  const go = (k, to = {}) => { document.body.classList.remove("side-open"); setAt((o) => ({ ...to, n: o.n + 1 })); E.selTab(k); };
+  const go = (k, to = {}) => leave(() => { document.body.classList.remove("side-open"); setAt((o) => ({ ...to, n: o.n + 1 })); E.selTab(k); });
   const mine = () => go("users", { co: OPS, uid: data?.ops.find((u) => u.me)?.id });   // 내 계정 = 인원 관리의 운영자 묶음에 있는 나
   return (
     <>

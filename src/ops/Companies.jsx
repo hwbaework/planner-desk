@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as E from "../legacy/engine.js";
 import { Icon, PageHead, Avatar } from "../components/ui.jsx";
-import { ago, cleanId, ctrlSave, jobOf, keepPw, openGuide, RESET_PW } from "../components/Users.jsx";
+import { ago, cleanId, ctrlSave, ID_MAX, jobOf, keepPw, openGuide, RESET_PW } from "../components/Users.jsx";
 import { call, coName, OPS, opsCo, sizeText, usage } from "./api.js";
 
 // 회사 관리 (운영자만): 회사마다 데이터가 통째로 따로다. 왼쪽 = 회사 목록, 오른쪽 = 고른 회사.
@@ -23,7 +23,7 @@ function NewForm({ take, done }) {
       <div className="um-sec">
         <div className="um-h">첫 최고 관리자</div>
         <div className="um-grid co-grid">
-          <div><label>아이디</label><input type="text" maxLength={20} value={v.id} onChange={set("id")} autoComplete="off" /></div>
+          <div><label>아이디</label><input type="text" maxLength={ID_MAX} value={v.id} onChange={set("id")} autoComplete="off" /></div>
           <div><label>이름</label><input type="text" maxLength={20} value={v.disp} placeholder={v.id} onChange={set("disp")} /></div>
           <div><label>처음 비밀번호</label><input type="text" value={v.pw} onChange={set("pw")} autoComplete="off" /></div>
         </div>

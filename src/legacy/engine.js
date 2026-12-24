@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────────────────────────
 import * as desk from "../lib/store.js";
 import { S } from "../lib/store.js";   // 전체 상태 (객체 하나를 계속 씀)
+import { leave } from "../lib/unsaved.js";   // 저장 안 한 칸(인원 관리)이 있으면 묻고 나서 옮김
 import { MI, ico } from "../lib/icons.js";
 import { pad, fmtD, today, parseD, wd, stamp } from "../lib/date.js";
 import { PROJ_COLORS } from "../lib/model.js";
@@ -246,7 +247,7 @@ function viewTab() {
 // 인원 관리 화면에 있다가 프로젝트·팀·공간을 고르면 보던 화면으로 돌아간다(안 그러면 인원 관리에 그대로 남음)
 const OFF_NAV = ["users", "settings"];   // 메뉴(공간·프로젝트)와 상관없는 화면: 프로젝트·팀·공간을 고르면 보던 화면으로 나간다
 function leaveUsers() { if (OFF_NAV.includes(S.ui.tab)) S.ui.tab = S.ui.tabBack || "dash"; }
-function selSpace(k) { leaveUsers(); S.ui.space = k; S.ui.pid = "all"; persistUI(); render(); }
+function selSpace(k) { leave(() => { leaveUsers(); S.ui.space = k; S.ui.pid = "all"; persistUI(); render(); }); }
 function activeProjects() { const sp = space(); return S.projects.filter((p) => !p.archived && kindOf(p) === sp); }
 // 창의 "프로젝트" 셀렉트 목록 = 그 항목의 프로젝트와 같은 종류(프로젝트 | 팀)의 것 + 자기 프로젝트. 지금 공간과 다른 항목을 열어도(데일리 스크럼에서 연 담당 프로젝트 업무)
 //  자기 프로젝트가 목록에서 빠지지 않게 — 빠지면 첫 항목이 골라져 저장할 때 다른 곳으로 옮겨진다
@@ -325,14 +326,15 @@ const NAV_SHORT = { dash: "대시", cal: "일정", timeline: "타임", tasks: "�
 // WBS와 타임라인은 같은 계획 → 메뉴는 "타임라인" 하나, 캘린더 다음 (지라의 타임라인 자리). WBS 표는 그 화면 안에서 본다
 const NAV_GROUPS = [["한눈에", ["dash", "cal", "timeline"]], ["관리", ["tasks", "risks", "docs"]], ["기록", ["forms"]]];
 const NAV_ALERT = { risks: ["risk"], tasks: ["task"], docs: ["doc"] };   // computeAlerts 가 내는 종류(업무·산출물·이슈)만
-function selProject(id) { leaveUsers(); S.ui.pid = id; persistUI(); render(); }
-function selTab(k) {
+function selProject(id) { leave(() => { leaveUsers(); S.ui.pid = id; persistUI(); render(); }); }
+function selTab(k) { if (k === S.ui.tab) return goTab(k); leave(() => goTab(k)); }
+function goTab(k) {
   if (OFF_NAV.includes(k) && !OFF_NAV.includes(S.ui.tab)) S.ui.tabBack = S.ui.tab;
   if (k === "wbs") { k = "timeline"; S.ui.tlKinds.wbs = 1; }   // 기능정의서·화면·TC 화면은 없앰   // WBS 화면은 타임라인(WBS) 하나로 합침
   S.ui.tab = k === "ho" || k === "data" || k === "board" ? "tasks" : k; persistUI(); render();
 }
 // 로고 = 홈: 전체 보기 대시보드, 맨 위로
-function goHome() { closeModal(); S.ui.space = space(); S.ui.pid = "all"; S.ui.tab = "dash"; persistUI(); render(); window.scrollTo(0, 0); }
+function goHome() { leave(() => { closeModal(); S.ui.space = space(); S.ui.pid = "all"; S.ui.tab = "dash"; persistUI(); render(); window.scrollTo(0, 0); }); }
 function persistUI() { writeLocal(); }
 
 function missingDates(pid) {
@@ -356,7 +358,7 @@ function quickCreate(...a) { if (noAdd()) return; return window.__reactModals.qu
 // 설정에서 알림을 켜면, 앱이 열려 있는 동안 '빨간 경고' 중 오늘 아직 알리지 않은 것을
 // 오른쪽 아래 알림 카드(Sonner 모양)로 띄우고, 브라우저가 허락했으면 윈도우 알림으로도 보낸다.
 const NOTIFY_KINDS = ["이슈·리스크 기한 지남", "마감 지연"];
-const goDash = () => { window.focus(); S.ui.tab = "dash"; persistUI(); render(); };
+const goDash = () => { window.focus(); selTab("dash"); };
 function sendNotify(title, body) {
   desk.toast(body, { title, ms: 10000, onClick: goDash });
   if (!("Notification" in window) || Notification.permission !== "granted") return;

@@ -53,9 +53,12 @@ function sameText(a, b) {
 }
 const samePw = async (given, pw) => !!pw && sameText(await hmac("pw", given), await hmac("pw", pw));
 export const cleanName = (t) => String(t || "").replace(/[<>&"'\s]+/g, " ").trim().slice(0, 20);
-// 아이디: 영문·한글·숫자만 (특수문자·띄어쓰기 없음). 새로 만들거나 바꿀 때만 본다 — 예전 아이디는 그대로 로그인됨
-const ID_OK = /^[A-Za-z0-9가-힣]+$/;
-const checkId = (n) => { if (!n) throw new Error("아이디를 넣어 주세요"); if (!ID_OK.test(n)) throw new Error("아이디는 영문·한글·숫자만 쓸 수 있습니다"); };
+// 아이디: 영문·한글·숫자, 또는 이메일 모양(hong@naver.com). 새로 만들거나 바꿀 때만 본다 — 예전 아이디는 그대로 로그인됨
+const ID_OK = /^([A-Za-z0-9가-힣]+|[A-Za-z0-9][A-Za-z0-9._+-]*@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+)$/;
+const cleanId = (t) => String(t || "").replace(/[<>&"'\s]+/g, " ").trim().slice(0, 50);
+// 보이는 이름: 20자까지. 이름을 안 적어 아이디가 그대로 이름이면 자르지 않는다 (이메일 아이디는 20자를 넘음)
+const cleanDisp = (v, ...ids) => (ids.includes(String(v || "").trim()) ? String(v).trim() : cleanName(v));
+const checkId = (n) => { if (!n) throw new Error("아이디를 넣어 주세요"); if (!ID_OK.test(n)) throw new Error("아이디는 영문·한글·숫자나 이메일 모양(hong@naver.com)만 쓸 수 있습니다"); };
 const signKey = (env) => env.SESSION_SECRET || env.ADMIN_PASSWORD;
 
 function readCookie(request, name) {
@@ -118,7 +121,7 @@ p{color:#e7000b;font-size:13px;margin:12px 0 0}
 @media(max-width:767px){input{font-size:16px}}
 </style></head><body><form method="post" action="/__login">
 <div class="brand"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/></svg></i><span><b>Planner Desk</b><small>일정 관리</small></span></div>
-<input name="id" placeholder="아이디" maxlength="20" value="${esc(id)}" ${id ? "" : "autofocus"} autocomplete="username" aria-label="아이디" required>
+<input name="id" placeholder="아이디" maxlength="50" value="${esc(id)}" ${id ? "" : "autofocus"} autocomplete="username" aria-label="아이디" required>
 <input type="password" name="pw" placeholder="비밀번호" ${id ? "autofocus" : ""} autocomplete="current-password" aria-label="비밀번호">
 <button>들어가기</button>${msg ? `<p>${msg}</p>` : ""}
 </form></body></html>`;
@@ -141,7 +144,7 @@ async function gate(request, env) {
   }
   if (url.pathname === "/__login" && request.method === "POST") {
     const form = await request.formData();
-    const id = cleanName(form.get("id"));
+    const id = cleanId(form.get("id"));
     const given = String(form.get("pw") || "");
     const hit = id ? await findLogin(env, id, given, coHint) : null;
     if (!hit) {
@@ -260,7 +263,9 @@ function toIds(x, names, { was = "", by = "", only = null, to = "" } = {}) {
   const one = (v) => { const r = find(v); return r !== v ? r : v.split(/(\s*[,/]\s*)/).map(find).join(""); };   // "홍길동, 김철수"처럼 여럿일 수 있음
   const prev = was && only === null ? JSON.parse(was) : {}, shown = (v) => (typeof v === "string" ? v.replace(REF, (r, id) => names.get(id) ?? r) : v);
   const same = ["owner", "createdBy", "lead", "pm"].filter((k) => prev[k] && shown(prev[k]) === x[k]);   // 안 바뀐 칸은 적혀 있던 사람 그대로 (같은 이름이 있어도 안 섞이게)
-  eachName(x, one, (v) => v.split(/(@[^\s@]+)/).map((t) => { const n = t.slice(1), r = t[0] === "@" ? find(n) : n; return r !== n ? r : t; }).join(""));
+  const at = (v, re) => v.split(re).map((t) => { const n = t.slice(1), r = t[0] === "@" ? find(n) : n; return r !== n ? r : t; });
+  // 비고의 @이름. 이름이 이메일 모양(@hong@naver.com)이면 통째로 먼저 찾고, 그런 사람이 없으면 예전처럼 @ 마다 나눠 찾는다
+  eachName(x, one, (v) => at(v, /(@[^\s@]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/).map((t) => (t.startsWith("<@") ? t : at(t, /(@[^\s@]+)/).join(""))).join(""));
   for (const k of same) if (prev[k].includes("<@")) x[k] = prev[k];
   return x;
 }
@@ -481,8 +486,8 @@ export class Desk extends DurableObject {
   localUid() { return [...this.sql.exec("SELECT name FROM members WHERE role = 'owner' AND active = 1 ORDER BY created")][0]?.name || ADMIN_NAME; }
   // 화면에 보이는 이름 (아이디 → 이름, 비면 아이디)
   dispOf(uid) { return [...this.sql.exec("SELECT disp FROM members WHERE name = ?", uid)][0]?.disp || uid; }
-  setDisp(uid, v) {
-    const d = cleanName(v);
+  setDisp(uid, v, newId = uid) {
+    const d = cleanDisp(v, uid, newId);
     if (!d) throw new Error("이름을 넣어 주세요");
     this.sql.exec("UPDATE members SET disp = ? WHERE name = ?", d, uid);
   }
@@ -542,7 +547,7 @@ export class Desk extends DurableObject {
     this.setCoName(name);
     const salt = newSalt(), hash = await pwHash(pw, salt);
     this.sql.exec("DELETE FROM members WHERE name = ?", id);
-    this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, 'owner', NULL, ?)", id, salt, hash, Date.now(), cleanName(disp) || null);
+    this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, 'owner', NULL, ?)", id, salt, hash, Date.now(), cleanDisp(disp, id) || null);
     this.sql.exec("DELETE FROM members WHERE name != ?", id);
     this.sql.exec("DELETE FROM sessions");
   }
@@ -587,7 +592,7 @@ export class Desk extends DurableObject {
     }
     if (act !== "add") throw new Error("알 수 없는 요청입니다");
     code = "c" + Date.now().toString(36) + crypto.randomUUID().slice(0, 4);   // 회사 코드는 안에서만 쓰는 값이라 저절로 정한다
-    id = cleanName(id);
+    id = cleanId(id);
     checkId(id);
     if (String(pw || "").length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요");
     if (await this.idTaken(id)) throw new Error("이미 있는 아이디입니다");
@@ -613,24 +618,24 @@ export class Desk extends DurableObject {
   opsList(uid) { return this.sql.exec("SELECT name, disp, active, seen FROM members WHERE role = 'ops' ORDER BY created").toArray().map((m) => ({ id: m.name, name: m.disp || m.name, active: !!m.active, fixed: m.name === OPS_NAME, seen: m.seen || 0, me: m.name === uid })); }
   // 운영자 추가·고치기·추방·삭제 (운영자만). 나 자신은 여기로 못 고친다(이름·비밀번호는 /api/me 로) → 그래서 운영자는 늘 한 명 이상 남는다
   async opsEdit({ act, name, newName, pw, disp }, uid) {
-    name = cleanName(name);
+    name = cleanId(name);
     const checkPw = () => { if (String(pw || "").length < 4) throw new Error("비밀번호는 4자 이상으로 해 주세요"); };
     if (act === "add") {
       checkId(name); checkPw();
       if (await this.idTaken(name)) throw new Error("이미 있는 아이디입니다");
       const salt = newSalt(), hash = await pwHash(pw, salt);
-      this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, 'ops', NULL, ?)", name, salt, hash, Date.now(), cleanName(disp) || null);
+      this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, 'ops', NULL, ?)", name, salt, hash, Date.now(), cleanDisp(disp, name) || null);
       return;
     }
     if (![...this.sql.exec("SELECT 1 FROM members WHERE name = ? AND role = 'ops'", name)].length) throw new Error("없는 아이디입니다");
     if (name === uid) throw new Error("내 계정은 지우거나 막을 수 없습니다");
     // 처음 운영자 계정은 누구도 지우거나 막거나 아이디를 바꿀 수 없다
-    if (name === OPS_NAME && (act === "del" || act === "off" || (act === "edit" && cleanName(newName ?? name) !== name))) throw new Error("처음 운영자 계정은 지우거나 바꿀 수 없습니다");
+    if (name === OPS_NAME && (act === "del" || act === "off" || (act === "edit" && cleanId(newName ?? name) !== name))) throw new Error("처음 운영자 계정은 지우거나 바꿀 수 없습니다");
     if (act === "edit") {
-      const nn = cleanName(newName ?? name);
+      const nn = cleanId(newName ?? name);
       if (pw) checkPw();
       if (nn !== name) { checkId(nn); if (await this.idTaken(nn)) throw new Error("이미 있는 아이디입니다"); }
-      if (disp !== undefined) this.setDisp(name, disp);
+      if (disp !== undefined) this.setDisp(name, disp, nn);
       if (pw) {
         const salt = newSalt();
         this.sql.exec("UPDATE members SET salt = ?, hash = ? WHERE name = ?", salt, await pwHash(pw, salt), name);
@@ -666,7 +671,7 @@ export class Desk extends DurableObject {
   async memberEdit({ act, name, newName, pw, role, disp, grp, dept, title, old }, me = {}) {
     // 소속·직급: 보여 주기만 하는 글(권한과 상관없음). 본인이 설정에서 적고, 관리자는 인원 관리에서도 적는다
     const setJob = (n) => { if (dept !== undefined) this.sql.exec("UPDATE members SET dept = ? WHERE name = ?", cleanName(dept) || null, n); if (title !== undefined) this.sql.exec("UPDATE members SET title = ? WHERE name = ?", cleanName(title) || null, n); };
-    name = cleanName(name);
+    name = cleanId(name);
     const m = [...this.sql.exec("SELECT name, role, active FROM members WHERE name = ?", name)][0];
     const owner = me.sid === "local" || !!me.owner;
     const rank = (r) => (r === "owner" ? 3 : r === "admin" ? 2 : 1);
@@ -684,7 +689,7 @@ export class Desk extends DurableObject {
       if (m) throw new Error("이미 있는 아이디입니다");
       await checkFree(name);
       const salt = newSalt();
-      this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", name, salt, await pwHash(pw, salt), Date.now(), roleV, "[]", cleanName(disp) || null);
+      this.sql.exec("INSERT INTO members (name, salt, hash, active, created, role, projects, disp) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", name, salt, await pwHash(pw, salt), Date.now(), roleV, "[]", cleanDisp(disp, name) || null);
       this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", grpV, name);
       setJob(name);
       this.syncMember(name);
@@ -699,13 +704,13 @@ export class Desk extends DurableObject {
     if (m.role === "owner" && gone
       && [...this.sql.exec("SELECT COUNT(*) AS n FROM members WHERE role = 'owner' AND active = 1")][0].n <= 1) throw new Error("최고 관리자는 한 명 이상 있어야 합니다");
     if (act === "edit") {
-      const nn = cleanName(newName ?? name), was = this.dispOf(name);
+      const nn = cleanId(newName ?? name), was = this.dispOf(name);
       if (nn !== name) checkId(nn); else checkName(nn);
       if (nn !== name && [...this.sql.exec("SELECT 1 FROM members WHERE name = ?", nn)].length) throw new Error("이미 있는 아이디입니다");
       if (nn !== name) await checkFree(nn);
       if (roleChange) this.sql.exec("UPDATE members SET role = ? WHERE name = ?", roleV, name);
       if (grp !== undefined || roleChange) { this.sql.exec("UPDATE members SET grp = ? WHERE name = ?", grpV, name); this.syncMember(name); }
-      if (disp !== undefined) this.setDisp(name, disp);
+      if (disp !== undefined) this.setDisp(name, disp, nn);
       setJob(name);
       if (pw) {
         checkPw(pw);

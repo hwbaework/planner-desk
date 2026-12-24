@@ -4,6 +4,7 @@ import { Icon, PageHead, Avatar } from "../components/ui.jsx";
 import { changeMyPw, ctrlSave, jobOf, keepPw, MemberForm, openGuide, pwOf, renameMe } from "../components/Users.jsx";
 import { call, coName, OPS, opsCo } from "./api.js";
 import { seenSt } from "./Companies.jsx";
+import { leave } from "../lib/unsaved.js";
 
 // 인원 관리 (운영자만): 모든 회사의 사람. 왼쪽 = 트리(회사 → 최고 관리자 n명 · 소속 → 사람), 오른쪽 = 계정(회사 안 인원 관리와 같은 칸 MemberForm).
 // 최고 관리자 임명·비밀번호 초기화·추방·삭제까지. 관리자·권한 묶음은 그 회사가 정하는 것이라 여기 안 보인다
@@ -49,13 +50,13 @@ export default function People({ items: cos, ops, take, at }) {
   const all = items.flatMap((c) => c.people.map((u) => ({ ...u, c, key: c.code + "|" + u.id })));
   const cur = sel === "new" ? null : all.find((u) => u.key === sel) || all.find((u) => u.c.code === (at.co ?? cos[0]?.code));
   const send = async (code, body) => { const d = await call(code === OPS ? { act: "ops", body } : { act: "member", code, body }); if (d) take(d); return !!d; };
-  const done = (code, v, msg) => { setSel(code + "|" + v.name); E.toast(msg); if (v.pw) { keepPw(v.name, v.pw); openGuide(code === OPS ? "" : cos.find((c) => c.code === code)?.name, [{ id: v.name, name: v.disp }]); } };
+  const done = (code, v, msg) => { setSel(code + "|" + v.name); E.toast(msg); if (!v.pw) return () => {}; keepPw(v.name, v.pw); return () => openGuide(code === OPS ? "" : cos.find((c) => c.code === code)?.name, [{ id: v.name, name: v.disp }]); };
   const add = async (v) => {
-    if (addTo === null) return E.toast("회사를 골라 줘");
-    if (await send(addTo, { act: "add", name: v.name, pw: v.pw, role: v.role, disp: v.disp || v.name, dept: v.dept, title: v.title })) done(addTo, v, `${v.disp || v.name} 추가됨`);
+    if (addTo === null) { E.toast("회사를 골라 줘"); return null; }
+    return (await send(addTo, { act: "add", name: v.name, pw: v.pw, role: v.role, disp: v.disp || v.name, dept: v.dept, title: v.title })) ? done(addTo, v, `${v.disp || v.name} 추가됨`) : null;
   };
   const save = async (v) => {
-    if (await send(cur.c.code, { act: "edit", name: cur.id, newName: v.name, pw: v.pw || undefined, role: (v.role === "owner") === (cur.role === "owner") ? undefined : v.role, disp: v.disp || v.name, dept: v.dept, title: v.title })) done(cur.c.code, v, "저장됨");
+    return (await send(cur.c.code, { act: "edit", name: cur.id, newName: v.name, pw: v.pw || undefined, role: (v.role === "owner") === (cur.role === "owner") ? undefined : v.role, disp: v.disp || v.name, dept: v.dept, title: v.title })) ? done(cur.c.code, v, "저장됨") : null;
   };
   const twice = (k, fn) => () => { if (ask !== k) return setAsk(k); setAsk(null); fn(); };
   const flip = (k) => setShut((o) => { const n = new Set(o); if (!n.delete(k)) n.add(k); return n; });
@@ -66,7 +67,7 @@ export default function People({ items: cos, ops, take, at }) {
       <span className="um-nm"><b>{name}</b></span>{extra}<span className="um-st">{n}명</span>
     </div>);
   const person = (u, lv) => (
-    <div key={u.key} className={"um-row tr-" + lv + (cur?.key === u.key ? " on" : "")} onClick={() => { setSel(u.key); setAddTo(u.c.code === OPS ? null : u.c.code); }}>
+    <div key={u.key} className={"um-row tr-" + lv + (cur?.key === u.key ? " on" : "")} onClick={() => leave(() => { setSel(u.key); setAddTo(u.c.code === OPS ? null : u.c.code); }, cur?.key === u.key ? [] : undefined)}>
       <Avatar name={u.name} />
       <span className="um-nm"><b>{u.name}</b><span className="muted small">{(u.role === "owner" ? jobOf(u) : u.title) || u.id}</span></span>
       {seenSt(u)}
@@ -87,7 +88,7 @@ export default function People({ items: cos, ops, take, at }) {
       <PageHead title="인원 관리" />
       <div className="um-l">
         <div className="um-lh"><b>사람</b><span className="sub">{all.filter((u) => u.c.code !== OPS).length}명</span><span className="um-sp" />
-          <button type="button" className="btn sm primary" onClick={() => setSel("new")}><Icon n="add" />사람 추가</button></div>
+          <button type="button" className="btn sm primary" onClick={() => leave(() => setSel("new"), sel === "new" ? [] : undefined)}><Icon n="add" />사람 추가</button></div>
         <input type="text" className="um-q" placeholder="찾기" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="um-rows">{tree}</div>
       </div>
