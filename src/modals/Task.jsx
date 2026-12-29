@@ -2,7 +2,8 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "../lib/store.js";
 import { closeModal } from "../lib/modal.js";
 import { Modal } from "../components/Modal.jsx";
-import { DONE, stepOf, stepOpts, stepValues } from "../lib/step.js";
+import { DONE, stepOf, stepOpts, stepOptsRecur, stepValues } from "../lib/step.js";
+import { RECUR, recurFields, recurValues, recurView, taskToRecur } from "../lib/recur.js";
 import { Icon, DelIcon, Avatar } from "../components/ui.jsx";
 import { Who } from "../components/Who.jsx";
 import * as E from "../legacy/engine.js";
@@ -50,7 +51,7 @@ export function useForm(fields, obj) {
     return (
       <div key={f.k} className={full ? "full" : ""} style={shown ? undefined : { display: "none" }}>
         {f.aside
-          ? <div className="lab-row"><label>{f.l}</label><label className="check lab-aside" title={f.aside.title || ""}><input type="checkbox" data-k={f.aside.k} data-check="1" checked={!!vals[f.aside.k]} onChange={(e) => set(f.aside.k, e.target.checked)} /> {f.aside.l}</label></div>
+          ? <div className="lab-row"><label>{f.l}</label>{f.aside.off?.(vals) ? null : <label className="check lab-aside" title={f.aside.title || ""}><input type="checkbox" data-k={f.aside.k} data-check="1" checked={!!vals[f.aside.k]} onChange={(e) => set(f.aside.k, e.target.checked)} /> {f.aside.l}</label>}</div>
           : <label>{typeof f.l === "function" ? f.l(vals) : f.l}{f.req ? <> <span className="req">*</span></> : null}</label>}{input}
       </div>
     );
@@ -95,6 +96,8 @@ function TaskForm({ id, preset }) {
   // 업무 화면·이슈 화면에서 연 "추가"는 그 종류 하나 (탭 없음). 캘린더·상단 "추가"만 업무 | 이슈 | 산출물 탭
   const one = !id && !!fresh?._one;
   const risk = x.riskId && S.risks.find((r) => r.id === x.riskId);
+  // 정기 업무로 바꿀 수 있는 것: 이슈를 처리하는 업무·요구사항·팀 할 일은 빼고 전부
+  const canRecur = !x.riskId && x.kind !== "req" && E.proj(x.projectId)?.kind !== "team";
   const [fields] = useState(() => [
     ...(id && x.code ? [{ k: "_code", l: "번호", t: "ro", v: x.code }] : []),
     // 새로 만들 때 맨 위 업무 | 이슈 | 산출물 (이슈 = 이슈 + 처리할 업무, 산출물 = 산출물 목록의 그 단계에 들어감, 업무 목록·보드에도 같은 산출물로 보임)
@@ -102,33 +105,27 @@ function TaskForm({ id, preset }) {
     { k: "title", l: (v) => (v._type === "doc" ? "산출물명" : v._type === "issue" ? "이슈" : "업무"), t: "text", full: true, req: true, ph: "예: 협력사 자료 회신 확인" },
     { k: "projectId", l: "프로젝트", t: "select", opts: E.projOpts(x.projectId) },
     ...(id ? [] : [{ k: "phase", l: "방법론 단계", t: "select", opts: E.PHASES.map((p) => [p.id, `${p.id} ${p.name}`]), v: E.currentPhase(x.projectId) || "P1", show: ["_type", "doc"] }]),
-    // 무슨 일인지(일반 업무·정기 업무·협의(회의)·기획 …)는 "단계" 하나로 고른다. 정기 업무는 새로 만들 때만 (lib/step.js). 개발로 넘어가도 같은 업무의 단계일 뿐. 회신·자료를 기다리는 중이면 대기 표시
-    { k: "_step", l: "단계", t: "select", opts: (v) => (id || v._type === "issue" ? stepOpts() : [stepOpts()[0], ["_recur", "정기 업무"], ...stepOpts().slice(1)]), aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중" } },
+    // 무슨 일인지(일반 업무·정기 업무·협의(회의)·기획 …)는 "단계" 하나로 고른다. 정기 업무를 고르면 정기 업무가 된다 (lib/recur.js). 개발로 넘어가도 같은 업무의 단계일 뿐. 회신·자료를 기다리는 중이면 대기 표시
+    { k: "_step", l: "단계", t: "select", opts: (v) => (v._type === "issue" || !canRecur ? stepOpts() : stepOptsRecur()), aside: { k: "_wait", l: "대기 중", title: "회신·자료를 기다리는 중", off: (v) => v._step === "_recur" } },
     { k: "_wait", l: "대기 중", t: "check", inLabel: true },   // 단계 이름 줄 오른쪽에 작게 (aside)
     { k: "wbsId", l: "관련 WBS (메뉴·페이지)", t: "select", opts: (v) => [["", "-"], ...E.wbsSelectOpts(v.projectId || x.projectId)] },
     { k: "owner", l: "담당", t: "who", v: id ? undefined : E.myName() },
     { k: "start", l: "시작일", t: "date" },
     { k: "due", l: "마감일", t: "date" },
+    // 단계가 정기 업무일 때만 (시작일·마감일 자리에)
+    ...recurFields(),
     { k: "link", l: "링크 (메일·문서·폴더)", t: "text", full: true, ph: "메일 제목·주소, https://..., \\\\server\\폴더 — 붙여넣기" },
-    // 단계가 정기 업무일 때만
-    ...(id ? [] : [{ k: "freq", l: "주기", t: "select", opts: [["weekly", "매주"], ["monthly", "매월"]], show: ["_step", "_recur"] },
-      { k: "wday", l: "요일", t: "select", opts: [..."일월화수목금토"].map((d, i) => [String(i), d + "요일"]), v: "3", show: ["_step", "_recur", "freq", "weekly"] },
-      { k: "mday", l: "매월 며칠", t: "number", v: 1, show: ["_step", "_recur", "freq", "monthly"] },
-    ]),
     // 이슈는 메모 대신 내용 / 원인 · 대응 방안 (어떻게 할지). 값은 이슈 쪽에 저장
     ...(id && risk ? [] : [{ k: "memo", l: "받은 내용 / 메모", t: "textarea", side: true, ph: "받았을 때의 요청 내용, 배경, 참고사항", ...(id ? {} : { show: ["_type", "!issue"] }) }]),
     ...(id && !risk ? [] : [{ k: "_desc", l: "내용 / 원인", t: "textarea", side: true, ...(id ? {} : { show: ["_type", "issue"] }) },
       { k: "_plan", l: "대응 방안", t: "textarea", side: true, ...(id ? {} : { show: ["_type", "issue"] }) }]),
-  ].map((f) => (id ? f
-    : f.k === "_step" ? Object.assign({}, f, { show: ["_type", "!doc"] })
-    : ["_wait", "wbsId", "start"].includes(f.k) ? Object.assign({}, f, { show: ["_step", "!_recur", "_type", "!doc"] })
-    : ["owner", "due"].includes(f.k) ? Object.assign({}, f, { show: ["_step", "!_recur"] }) : f)));
-  const obj = Object.assign({}, x, { _step: x._recur ? "_recur" : stepOf(x), _wait: x.status === "대기", _desc: risk ? risk.desc || "" : x._desc || "", _plan: risk?.plan || "" });
+  ].map((f) => (f.k === "_step" ? Object.assign({}, f, { show: ["_type", "!doc"] })
+    : f.k === "wbsId" ? Object.assign({}, f, { show: ["_type", "!doc"] })
+    : ["_wait", "start"].includes(f.k) ? Object.assign({}, f, { show: ["_step", "!_recur", "_type", "!doc"] })
+    : f.k === "due" ? Object.assign({}, f, { show: ["_step", "!_recur"] }) : f)));
+  const obj = Object.assign({}, x, recurView(x), { _step: x._recur ? "_recur" : stepOf(x), _wait: x.status === "대기", _desc: risk ? risk.desc || "" : x._desc || "", _plan: risk?.plan || "" });
   const form = useForm(fields, obj);
   useFirstFocus(bodyRef);
-  // 진행 기록 입력칸
-  const [tlText, setTlText] = useState("");
-  const [editing, setEditing] = useState(null);
   // 채팅은 보내는 즉시 저장된다(수정·삭제도): 이미 있는 업무는 바로 업무에 적고 commit. 새로 만드는 중이면 만들 때 같이 들어감
   const [newLog, setNewLog] = useState([]);
   const log = id ? x.log || [] : newLog;
@@ -137,6 +134,7 @@ function TaskForm({ id, preset }) {
     if (!S.tasks.includes(x)) return;
     x.log = make(x.log || []); x.updatedAt = new Date().toISOString(); E.commit();
   };
+  const chat = useChat(log, putLog);
 
   // "완료"·"완료 취소" 버튼: 고른 단계 대신 이 단계로 저장 (완료 = 완료(제출), 완료 취소 = 끝내기 전 단계, 없으면 일반 업무)
   const stepRef = useRef(null);
@@ -150,12 +148,14 @@ function TaskForm({ id, preset }) {
     }
     delete v.phase;
     v._issue = type === "issue";
-    if (!id && v._step === "_recur") {   // 정기 업무로 저장 (정기 업무 창과 같은 값)
-      const r = { id: E.uid("r"), title: v.title, projectId: v.projectId, freq: v.freq || "weekly", recipient: "", path: v.link || "", memo: v.memo || "", history: [], lastDone: "" };
-      r.day = r.freq === "monthly" ? Math.max(1, Math.min(31, Number(v.mday) || 1)) : Number(v.wday) || 0;
-      r.nextDue = E.recurFirst(r); S.recurring.push(r); E.commit(); E.toast("정기 업무 추가했어"); return;
+    if (v._step === RECUR && stepRef.current === null) {   // 정기 업무로 저장: 새로 만들거나, 있던 업무를 정기 업무로 바꿈
+      const rv = recurValues(v); if (!rv) return false;
+      if (id) { taskToRecur(x, v, rv, chat.withPend(x.log || [])); return; }
+      S.recurring.push({ id: E.uid("r"), title: v.title, projectId: v.projectId, recipient: "", path: v.link || "", memo: v.memo || "", history: [], lastDone: "", ...rv,
+        wbsId: v.wbsId || "", owner: v.owner || "", createdAt: new Date().toISOString(), createdBy: E.myName(), log: chat.withPend(log) });
+      E.commit(); E.toast("정기 업무 추가했어"); return;
     }
-    ["freq", "wday", "mday"].forEach((k) => delete v[k]);
+    ["freq", "wday", "mday", "base"].forEach((k) => delete v[k]);
     // 고른 단계 → 저장값(status, stage). 단계가 바뀐 날·개발 시작일은 E.setStage 가 적음
     const step = stepRef.current ?? v._step ?? "", wait = !!v._wait; delete v._step; delete v._wait;
     const sv = stepValues(step, wait); v.status = sv.status; const newStage = "stage" in sv ? sv.stage : undefined;
@@ -166,14 +166,13 @@ function TaskForm({ id, preset }) {
     if (id && risk && rDesc !== undefined) { risk.desc = rDesc; risk.plan = rPlan || ""; risk.title = v.title || risk.title; if ("owner" in v) risk.owner = v.owner; if ("due" in v) risk.due = v.due; risk.updatedAt = new Date().toISOString(); }
     delete v._issue;
     v.updatedAt = new Date().toISOString();
-    const pend = tlText.trim();
     if (id) {
       const prev = x.status;
-      Object.assign(x, v); putStage(x); E.markDone(x, prev); if (pend) E.logTask(x, "comment", pend, E.today(), { by: E.myName() });
+      Object.assign(x, v); putStage(x); E.markDone(x, prev); x.log = chat.withPend(x.log || []);
     } else {
       // 다른 화면에서 넘겨준 연결(산출물·요구사항·결함)은 칸이 없어도 그대로 가져감
       const keep = Object.fromEntries(["kind", "docIds", "reqIds", "bug"].filter((k) => fresh[k] !== undefined).map((k) => [k, fresh[k]]));
-      const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString(), createdBy: E.myName() }, keep, v, log.length ? { log } : {}); putStage(n); E.markDone(n, ""); if (pend) E.logTask(n, "comment", pend, E.today(), { by: E.myName() }); S.tasks.push(n); }
+      const n = Object.assign({ id: E.uid("t"), createdAt: new Date().toISOString(), createdBy: E.myName() }, keep, v, { log: chat.withPend(log) }); putStage(n); E.markDone(n, ""); S.tasks.push(n); }
     if (issueR) issueR.taskId = (S.tasks.find((t) => t.riskId === issueR.id) || {}).id || "";
     E.commit();
   };
@@ -185,34 +184,14 @@ function TaskForm({ id, preset }) {
   const saveThen = (fn) => { if (save()) fn(); };
   const saveAs = (step) => { stepRef.current = step; if (!save()) stepRef.current = null; };
 
-  // 채팅 칸은 창을 열 때마다 펴져 있다 (접어 둔 것을 기억하지 않음). 제목 옆 아이콘으로 접었다 편다
-  const [logOpen, setLogOpen] = useState(true);
-  const logFolded = !logOpen;
-  const openLogPane = () => { setLogOpen((o) => !o); setTimeout(() => newRef.current?.focus(), 0); };
-  // 기록 추가: 아래 입력칸에 적고 Enter·보내기 (날짜는 적은 날, 쓴 사람 by). 바로 저장(putLog)
-  const addTaskLog = () => {
-    const text = tlText.trim(); if (!text) return;
-    putLog((l) => { const tmp = { log: [...l] }; E.logTask(tmp, "comment", text, E.today(), { by: E.myName() }); return tmp.log; });
-    setTlText(""); setEditing(null);
-  };
-  const newRef = useRef(null);
-  // 채팅처럼 오래된 것이 위·새 것이 아래: 열 때와 추가할 때 맨 아래로
-  const listRef = useRef(null);
-  useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [log.length, logOpen]);
-  const delTaskLog = (lid) => { putLog((l) => l.filter((e) => e.id !== lid)); setEditing(null); };
-  const saveTaskLog = (lid, text) => {
-    if (!log.some((z) => z.id === lid)) return;
-    const tx = text.trim(); if (!tx) { E.toast("내용을 적어줘"); return; }
-    putLog((l) => l.map((e) => (e.id === lid ? { ...e, text: tx } : e))); setEditing(null);
-  };
-
-  // 산출물·정기 업무에는 기록이 없다: 산출물 탭이나 단계 정기 업무면 기록 칸을 숨김 (그 창들과 같은 모양: 칸들 | 메모)
-  const noLog = !id && (form.vals._type === "doc" || form.vals._step === "_recur");
+  // 산출물에는 채팅이 없다: 산출물 탭이면 채팅 칸을 숨김 (산출물 창과 같은 모양: 칸들 | 메모)
+  const noLog = !id && form.vals._type === "doc";
   const side = fields.filter((f) => f.side);
   // 다음 단계 버튼: "다음 →" 하나 (어디로 가는지는 마우스를 올리면)
-  const nextName = id && x.status !== DONE ? E.flowNextName("task", x) : "";
+  const toRecur = form.vals._step === RECUR;   // 정기 업무로 바꾸는 중: 저장만
+  const nextName = id && !toRecur && x.status !== DONE ? E.flowNextName("task", x) : "";
   const buttons = (back ? [{ l: "← WBS로", cls: "left", fn: E.closeModal }] : []).concat(id ? [{ l: "삭제", cls: "danger left", twice: true, fn: () => { E.closeModal(); E.delWork("task", id); } }] : [])
-    .concat(!id ? [] : form.vals._step === DONE
+    .concat(!id || toRecur ? [] : form.vals._step === DONE
       ? [{ l: "완료 취소", cls: "left", title: "끝내기 전 단계로 되돌려 저장", fn: () => saveAs(x.stage && x.stage !== DONE ? x.stage : "") }]
       : [{ l: "완료", cls: "left ok", title: "완료(제출)로 바꿔 저장", fn: () => saveAs(DONE) }])
     .concat([{ l: "취소", close: true }, { l: "저장", cls: "primary", fn: save }])
@@ -221,7 +200,7 @@ function TaskForm({ id, preset }) {
 
   return (
     <Modal pid={id ? x.projectId : null} title={id ? <>{x.riskId ? "이슈" : "업무·일정"}{x.createdBy ? <span className="made-by">{x.createdBy} · {E.shortD(x.createdAt ? E.fmtD(new Date(x.createdAt)) : "")} 등록</span> : null}</> : one ? (fresh._type === "issue" ? "이슈 추가" : x.kind === "req" ? "요구사항 추가" : fresh._recur ? "정기 업무 추가" : "업무 추가") : "추가"} wide buttons={buttons} bodyRef={bodyRef} dirty={!id && newLog.length > 0}>
-      <div className={`form-split log-split three${logFolded ? " folded" : ""}${noLog ? " no-log" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
+      <div className={`form-split log-split three${chat.folded ? " folded" : ""}${noLog ? " no-log" : ""}`} id="fForm" ref={splitRef} style={minH ? { minHeight: minH } : undefined}>
         <div className="fs-main">
           {id || one ? null : <div className="seg add-type">{[["task", "업무"], ["issue", "이슈"], ["doc", "산출물"]].map(([k, l]) => (
             <button key={k} type="button" className={(form.vals._type || "task") === k ? "on" : ""} onClick={() => { form.set("_type", k); if (k !== "task" && form.vals._step === "_recur") form.set("_step", ""); }}>{l}</button>
@@ -229,20 +208,46 @@ function TaskForm({ id, preset }) {
           <div className="form">{fields.filter((f) => !f.side).map((f) => form.cell(f))}</div>
         </div>
         <div className="fs-mid">{side.map((f) => form.cell(f, true))}</div>
-        <div className="fs-side log-side" style={noLog ? { display: "none" } : undefined}>
-          <div className="sec-t log-h"><span className="log-t">채팅</span><FoldIcon folded={logFolded} onClick={openLogPane} /></div>
-          <div className="msgs" id="taskLog" ref={listRef} role="log"><TaskLog x={{ ...x, log }} editing={editing} setEditing={setEditing} onDel={delTaskLog} onSave={saveTaskLog} /></div>
-          <div className="msg-in">
-            <textarea id="tlText" ref={newRef} rows={2} placeholder="메시지 입력" value={tlText} onChange={(e) => setTlText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); addTaskLog(); } }} />
-            <div className="msg-in-b">
-              <button type="button" className="btn sm primary icon msg-send" onClick={addTaskLog} title="보내기 (Enter)" aria-label="보내기"><Icon n="arrowUp" /></button>
-            </div>
-          </div>
-        </div>
+        {chat.pane(noLog)}
       </div>
     </Modal>
   );
+}
+
+// 오른쪽 채팅 칸 (업무·일정 창과 정기 업무 창이 같이 씀). log = 지금 메시지들, putLog(바꾸는 함수) = 저장하는 곳
+export function useChat(log, putLog) {
+  const [text, setText] = useState("");
+  const [editing, setEditing] = useState(null);
+  // 채팅 칸은 창을 열 때마다 펴져 있다 (접어 둔 것을 기억하지 않음). 제목 옆 아이콘으로 접었다 편다
+  const [open, setOpen] = useState(true);
+  const newRef = useRef(null), listRef = useRef(null);
+  const toggle = () => { setOpen((o) => !o); setTimeout(() => newRef.current?.focus(), 0); };
+  // 입력칸에 적어 둔 글까지 더한 메시지들 (날짜는 적은 날, 쓴 사람 by). 저장할 때 안 보낸 글도 같이 들어가게
+  const withPend = (l) => { const tx = text.trim(); if (!tx) return l; const tmp = { log: [...l] }; E.logTask(tmp, "comment", tx, E.today(), { by: E.myName() }); return tmp.log; };
+  // Enter·보내기: 바로 저장(putLog)
+  const add = () => { if (!text.trim()) return; putLog(withPend); setText(""); setEditing(null); };
+  const del = (lid) => { putLog((l) => l.filter((e) => e.id !== lid)); setEditing(null); };
+  const edit = (lid, t) => {
+    if (!log.some((z) => z.id === lid)) return;
+    const tx = t.trim(); if (!tx) { E.toast("내용을 적어줘"); return; }
+    putLog((l) => l.map((e) => (e.id === lid ? { ...e, text: tx } : e))); setEditing(null);
+  };
+  // 채팅처럼 오래된 것이 위·새 것이 아래: 열 때와 추가할 때 맨 아래로
+  useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [log.length, open]);
+  const pane = (hidden) => (
+    <div className="fs-side log-side" style={hidden ? { display: "none" } : undefined}>
+      <div className="sec-t log-h"><span className="log-t">채팅</span><FoldIcon folded={!open} onClick={toggle} /></div>
+      <div className="msgs" id="taskLog" ref={listRef} role="log"><TaskLog x={{ log }} editing={editing} setEditing={setEditing} onDel={del} onSave={edit} /></div>
+      <div className="msg-in">
+        <textarea id="tlText" ref={newRef} rows={2} placeholder="메시지 입력" value={text} onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !e.ctrlKey && !e.metaKey) { e.preventDefault(); add(); } }} />
+        <div className="msg-in-b">
+          <button type="button" className="btn sm primary icon msg-send" onClick={add} title="보내기 (Enter)" aria-label="보내기"><Icon n="arrowUp" /></button>
+        </div>
+      </div>
+    </div>
+  );
+  return { folded: !open, withPend, pane };
 }
 
 // 오른쪽 채팅 칸: 화면 이름 "채팅", 저장값은 log 그대로. 접기·펴기는 "채팅" 제목 옆 아이콘 하나 (접어도 좁은 줄로 남아 자리가 안 바뀜)

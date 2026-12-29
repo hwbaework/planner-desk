@@ -414,6 +414,8 @@ const TL_KIND = {
   doc: { l: "산출물 계획", list: () => S.docs, title: (x) => x.name, s: null, e: "plan", who: (x) => x.owner, st: (x) => x.status, done: (x) => ["완료", "해당없음"].includes(x.status) },
   risk: { l: "이슈", list: () => S.risks, title: (x) => `${x.code ? x.code + " " : ""}${x.title}`, s: "raisedAt", e: "due", who: (x) => x.owner, st: (x) => x.status, done: (x) => x.status === "완료", icon: (x) => (x.type === "이슈" ? "bug" : "risk") },
 };
+// 정기 업무는 관련 WBS 가 있을 때만 그 WBS 줄 아래에: 다음 회차(at, 계산한 값) 하나를 마름모로. 끌어 옮기지 않음 (날짜는 정기 업무 창·캘린더에서)
+const TL_RECUR = { l: "정기 업무", title: (x) => x.title, s: null, e: "at", who: (x) => x.owner, st: (x) => recurLabel(x), done: (x) => x.status === "완료" };
 const TL_ZOOM = { day: { l: "일", days: 21, px: 64 }, week: { l: "주", days: 42, px: 30 }, month: { l: "월", days: 120, px: 9 }, year: { l: "년" }, all: { l: "전체" } };
 const TL_COL = { wbs: "wbs", task: "tasks", doc: "docs", risk: "risks" };
 // 보이는 프로젝트들의 사업 기간 (시작 가장 빠른 것 ~ 종료 가장 늦은 것)
@@ -466,7 +468,8 @@ function tlRows(pid) {
   projects.forEach((p) => {
     const rows = [];
     // WBS 작업에 연결된 산출물은 그 작업 아래에 보여주고, 따로 '산출물 계획'에는 연결 안 된 것만
-    const nestTk = kinds.wbs && kinds.task, underW = new Set(), tkRows = (w, ind) => { if (!nestTk) return; wbsLinked(w).filter((x) => !underW.has(x.id)).filter(keep("task", TL_KIND.task)).forEach((x) => { underW.add(x.id); rows.push({ kind: "task", x, K: TL_KIND.task, indent: ind }); }); };
+    const nestTk = kinds.wbs && kinds.task, underW = new Set(), tkRows = (w, ind) => { if (!nestTk) return; wbsLinked(w).filter((x) => !underW.has(x.id)).filter(keep("task", TL_KIND.task)).forEach((x) => { underW.add(x.id); rows.push({ kind: "task", x, K: TL_KIND.task, indent: ind }); });
+      wbsRecurs(w).map((x) => ({ ...x, at: x.status === "완료" ? x.doneAt : recurNext(x) })).filter(keep("recur", TL_RECUR)).forEach((x) => rows.push({ kind: "recur", x, K: TL_RECUR, indent: ind })); };
     const nest = kinds.wbs && kinds.doc, linked = new Set();   // 화면에 나온 WBS 줄 아래로 간 산출물만 (걸러져 안 보이는 WBS 의 산출물은 "산출물 계획"에 그대로)
     const docRows = (w, ind) => { if (!nest) return []; const ds = wbsDocs(w).map((o) => o.doc).filter(Boolean).filter(keep("doc", TL_KIND.doc)).filter((dc) => !linked.has(dc.id)); ds.forEach((dc) => linked.add(dc.id)); return ds.map((dc) => ({ kind: "doc", x: dc, K: TL_KIND.doc, indent: ind })); };
     Object.entries(TL_KIND).forEach(([k, K]) => {
@@ -529,7 +532,7 @@ function delWbs(w) {
   const sub = w.code ? S.wbs.filter((x) => x.projectId === w.projectId && x.code && x.code.startsWith(w.code + ".")) : [];
   const ids = new Set([w.id, ...sub.map((x) => x.id)]);
   S.wbs = S.wbs.filter((x) => !ids.has(x.id));
-  S.tasks.forEach((t) => { if (ids.has(t.wbsId)) t.wbsId = ""; });
+  [...S.tasks, ...S.recurring].forEach((t) => { if (ids.has(t.wbsId)) t.wbsId = ""; });
   if (w.code) { wbsCloseGap(w.projectId, wbsParentCode(w.code)); wbsAutoIds(w.projectId); }
   commit(); toast(sub.length ? `하위 ${sub.length}개까지 삭제했어` : "삭제했어", true);
 }
@@ -540,7 +543,7 @@ function delAllWbs(pid) {
   if (!twice(`'${projName(pid)}' 의 WBS ${ws.length}개를 전부 삭제할까?`)) return;
   const ids = new Set(ws.map((w) => w.id));
   S.wbs = S.wbs.filter((w) => !ids.has(w.id));
-  S.tasks.forEach((t) => { if (ids.has(t.wbsId)) t.wbsId = ""; });
+  [...S.tasks, ...S.recurring].forEach((t) => { if (ids.has(t.wbsId)) t.wbsId = ""; });
   commit(); toast(`WBS ${ws.length}개를 삭제했어`, true);
 }
 
@@ -555,8 +558,8 @@ function calItems(from, to, pid, kinds = calViewKinds()) {
   // 업무 = 일정: 캘린더에는 마감일 하나에만 (기간이 있어도 매일 늘어놓지 않음), 마감이 없으면 시작일에
   if (kinds.task) S.tasks.filter(sc).forEach((t) => { if (inR(t.due || t.start)) add(t.due || t.start, "task", t.title, t, { done: t.status === "완료", icon: taskKind(t) === "bug" ? "bug" : undefined, noDue: !t.due }); });
   if (kinds.doc) S.docs.filter(sc).forEach((d) => { if (inR(d.plan) && d.status !== "해당없음") add(d.plan, "doc", d.name, d, { done: d.status === "완료" }); });
-  // 정기 업무: 그 회차 앞뒤(매주 ±3일, 매월 ±15일)에 한 기록(history)이 있으면 끝난 것 (주간보고를 쓰면 자동으로 남음)
-  const recDone = (r, d) => (r.history || []).some((h) => Math.abs(calDays(h, d)) <= (r.freq === "monthly" ? 15 : 3));
+  // 정기 업무: 그 회차 앞뒤(매주 ±3일, 격주 ±6일, 매월 ±15일)에 한 기록(history)이 있으면 끝난 것 (주간보고를 쓰면 자동으로 남음)
+  const recDone = (r, d) => (r.history || []).some((h) => Math.abs(calDays(h, d)) <= (r.freq === "monthly" ? 15 : r.freq === "biweekly" ? 6 : 3));
   if (kinds.recur) S.recurring.filter(sc).forEach((r) => recurDates(r, from, to).forEach((d) => add(d, "recur", r.title, r, { done: recDone(r, d) })));
   if (kinds.wbs) S.wbs.filter(sc).forEach((w) => {
     if (inR(w.start)) add(w.start, "wbs", "시작 " + w.title, w, { edge: "start" });
@@ -595,9 +598,10 @@ function calDrop(ev, to) {
     else x.start = to;
   } else if (kind === "doc") x.plan = to;
   else if (kind === "recur") {
-    // 정기 업무: 회차 하나가 아니라 정기 업무의 요일(매월은 날짜)을 놓은 날로 바꿈
+    // 정기 업무: 회차 하나가 아니라 정기 업무의 요일(매월은 날짜)을 놓은 날로 바꿈. 격주는 첫 날짜를 옮긴 만큼 밀어 모든 회차가 같이 움직임
     if (x.status === "완료") return;
-    x.day = x.freq === "monthly" ? parseD(to).getDate() : parseD(to).getDay(); x.nextDue = recurFirst(x);
+    if (x.freq === "biweekly") x.base = addDays(recurBase(x), calDays(from, to));
+    x.day = x.freq === "monthly" ? parseD(to).getDate() : parseD(x.freq === "biweekly" ? x.base : to).getDay(); x.nextDue = recurFirst(x);
     S.ui.calSel = to; commit(); toast(`${recurLabel(x)}(으)로 바꿨어`); return;
   }
   if ("updatedAt" in x || kind === "task") x.updatedAt = new Date().toISOString();
@@ -740,12 +744,19 @@ function logTask(x, type, text, at, extra) { if (!S.risks.includes(x) && (type =
 function setTask(id, k, v) { const x = S.tasks.find((t) => t.id === id); const prev = x.status; x[k] = v; x.updatedAt = new Date().toISOString(); if (k === "status") markDone(x, prev); commit(); if (k === "status" && v === "완료") toast("완료 처리"); }
 function editTask(...a) { if (noAdd(a[0])) return; return window.__reactModals.editTask(...a); }
 const ICO_EDIT = ico("edit");
-function recurLabel(r) { return r.freq === "monthly" ? `매월 ${r.day}일` : `매주 ${"일월화수목금토"[Number(r.day) || 0]}요일`; }
+// 주기: 매주(day = 요일) · 격주(base = 첫 날짜, 그날부터 14일마다) · 월 1회(day = 며칠)
+const RECUR_FREQ = [["weekly", "매주"], ["biweekly", "격주"], ["monthly", "월 1회"]];
+const recurBase = (r) => r.base || r.nextDue || today();
+function recurLabel(r) { return r.freq === "monthly" ? `매월 ${r.day}일` : `${r.freq === "biweekly" ? "격주" : "매주"} ${"일월화수목금토"[Number(r.day) || 0]}요일`; }
 function recurStep(r, d) {
   if (r.freq === "monthly") {
     const x = parseD(d), n = new Date(x.getFullYear(), x.getMonth() + 1, 1);
     n.setDate(Math.min(Number(r.day) || 1, new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate()));
     return fmtD(n);
+  }
+  if (r.freq === "biweekly") {   // 격주: d 뒤의 첫 회차 (첫 날짜보다 앞에는 없음)
+    const b = recurBase(r), n = calDays(b, d);
+    return n < 0 ? b : addDays(b, (Math.floor(n / 14) + 1) * 14);
   }
   // 매주: d 다음 날부터 설정한 요일이 되는 첫 날 (다음 예정일이 다른 요일로 들어가 있어도 요일을 맞춘다)
   const n = addDays(d, 1);
@@ -758,6 +769,7 @@ function recurFirst(r) {
     const d = fmtD(new Date(x.getFullYear(), x.getMonth(), Math.min(Number(r.day) || 1, last)));
     return d >= t ? d : recurStep(r, d);
   }
+  if (r.freq === "biweekly") return recurStep(r, addDays(t, -1));
   return addDays(t, ((Number(r.day) || 0) - parseD(t).getDay() + 7) % 7);
 }
 function recurDates(r, from, to) {
@@ -777,7 +789,7 @@ function editRecur(...a) { if (noAdd(a[0])) return; return window.__reactModals.
 // 업무 번호: 프로젝트 ID 키 + T + 세 자리 (KAN-T001). 개발로 넘어가도 이 번호를 그대로 씀
 function nextTaskCode(pid) {
   const key = wbsIdPrefix(pid), re = new RegExp(`^${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-T(\\d+)$`);
-  const n = S.tasks.filter((x) => x.projectId === pid).map((x) => Number((String(x.code || "").match(re) || [])[1]) || 0);
+  const n = [...S.tasks, ...S.recurring.map((r) => ({ projectId: r.projectId, code: r.task?.code }))].filter((x) => x.projectId === pid).map((x) => Number((String(x.code || "").match(re) || [])[1]) || 0);
   return `${key}-T${String((n.length ? Math.max(...n) : 0) + 1).padStart(3, "0")}`;
 }
 // 예전 개발 전달(handoffs)을 업무 하나로 합침 (한 번만, 저장됨). 개발로 넘긴 일은 따로 된 두 번째 항목이 아니라 같은 업무의 단계
@@ -962,6 +974,7 @@ const wbsCodeKey = (c) => String(c || "").split(".").map((n) => String(Number(n)
 const wbsParentCode = (c) => String(c || "").split(".").slice(0, -1).join(".");
 // WBS 줄에 붙은 업무 = 업무의 관련 WBS(wbsId). 같은 일을 WBS 와 업무에 따로 적지 않게, 진척·지연은 이 업무를 따라간다
 function wbsLinked(w) { return S.tasks.filter((t) => t.projectId === w.projectId && t.wbsId === w.id); }
+function wbsRecurs(w) { return S.recurring.filter((t) => t.projectId === w.projectId && t.wbsId === w.id); }
 // WBS = 기간·담당 + 완성률. 기간 지남(%) = 오늘이 기간의 어디쯤인지: 시작 전 0, 종료일이 지나면 100 (계산만)
 function wbsElapsed(start, end) {
   if (!start || !end) return 0;
@@ -1093,7 +1106,7 @@ const WBS_MAX_COLS = 5;
 function wbsTasksOf(w) {
   if (!wbsTasksOf._c || wbsTasksOf._c.at !== w.projectId) {
     const byW = {};
-    workItems(w.projectId).forEach((it) => { const wid = it.x.wbsId; if (wid) (byW[wid] = byW[wid] || []).push(it); });
+    [...workItems(w.projectId), ...S.recurring.filter((x) => x.projectId === w.projectId).map((x) => ({ kind: "recur", x, title: x.title }))].forEach((it) => { const wid = it.x.wbsId; if (wid) (byW[wid] = byW[wid] || []).push(it); });
     wbsTasksOf._c = { at: w.projectId, byW, T: wbsTree(w.projectId) };
   }
   const { byW, T } = wbsTasksOf._c;
@@ -1174,4 +1187,4 @@ setTimeout(() => checkNotify(), 3000);
 setInterval(tick, 30 * 60 * 1000);
 
 
-export { isAdmin, canEdit, isOwner, delAllWbs, taskKind, teamLead, canTeam, navGroups, viewTab, SPACES, spaces, kindOf, space, spaceName, selSpace, inAll, moveProject, pref, setPrefs, delWork, openHref, moveDoc, delWbs, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, projOpts, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goHome, persistUI, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, AUTO_LOG, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, editProject, openSettings, openHelp, toggleTheme, openReport, openItem, closeModal, lastTick, tick, boot, setStage, mergeHandoffs };
+export { RECUR_FREQ, isAdmin, canEdit, isOwner, delAllWbs, taskKind, teamLead, canTeam, navGroups, viewTab, SPACES, spaces, kindOf, space, spaceName, selSpace, inAll, moveProject, pref, setPrefs, delWork, openHref, moveDoc, delWbs, docFileName, setAccount, myName, flowNextTip, calUniq, reportWeekEnd, weekBasis, REPORT_WEEKS, setTopH, ACT_DOCS, PHASES, TABS, PROJ_COLORS, TASK_ST, isOpenTask, isFutureTask, EVENT_TYPES, REQ_ST, RISK_ST, CAL_KINDS, calViewKinds, CAL_TAG, S, TYPE_ICON, typeIcon, workDone, workDoneAt, stageIcon, $, uid, esc, pad, fmtD, today, parseD, addDays, calDays, HOLIDAYS, extraHolidays, holidayName, isOffDay, bizDays, wd, shortD, fileName, projShortNames, stamp, dday, toast, copyText, ICO_LINK, download, phase, writeLocal, undo, persist, commit, saveFile, toggleSide, importFile, importLegacy, legacyTask, legacyEvent, legacyRecur, proj, projName, projColor, activeProjects, projOpts, inScope, wbsDocs, computeAlerts, currentPhase, docStats, render, NAV_SHORT, NAV_GROUPS, NAV_ALERT, selProject, selTab, goHome, persistUI, missingDates, QUICK, quickCreate, NOTIFY_KINDS, enableNotify, notifiedLog, pendingNotifications, checkNotify, gSearchItems, TL_KIND, TL_ZOOM, TL_COL, tlPeriod, tlYearSpan, tlFold, tlFitPx, tlRange, tlRows, tlShift, tlDel, calItems, projSet, ICO_PREV, ICO_NEXT, calMove, calPick, CAL_SRC, calDrag, calDrop, calToIssue, FLOW_FIXED, FLOW_DEFAULT, flowSteps, flowIdx, flowLast, flowAdvance, flowNextName, flowNext, reqToDev, workAddIssue, workItems, flowMove, flowDropBefore, boardSort, markDone, AUTO_LOG, logTask, setTask, editTask, ICO_EDIT, recurLabel, recurStep, recurFirst, recurDates, recurNext, editRecur, nextTaskCode, syncCodes, setDocDate, setDocStatus, editDoc, riskScore, riskLevel, nextRiskCode, setRisk, editRisk, riskTask, riskTaskState, riskTaskDone, reqTasks, setReq, editReq, exportReqCsv, rowClick, wbsCodeKey, wbsParentCode, wbsLeafProg, wbsElapsed, wbsLinked, wbsTree, wbsSelectOpts, wbsSiblings, wbsNextChild, wbsMove, wbsCloseGap, wbsIdPrefix, wbsIdMap, wbsAutoIds, wbsDropBefore, wbsOutdent, wbsIndent, wbsCascade, wbsCols, WBS_MAX_COLS, wbsTasksOf, badPeriod, setWBS, WBS_MAX_DEPTH, editWBS, editProject, openSettings, openHelp, toggleTheme, openReport, openItem, closeModal, lastTick, tick, boot, setStage, mergeHandoffs };

@@ -165,7 +165,7 @@ function FlowBoard({ list, pid, rate, q }) {
                   onClick={() => E.editRecur(r.id)}>
                   {pid ? null : <div className="small"><ProjTag id={r.projectId} /></div>}
                   <div className="tt"><TypeIcon kind={r.status === "완료" ? "done" : "recur"} /> {r.title}{" "}</div>
-                  <div className="small muted">{E.recurLabel(r)}{r.status === "완료" ? ` · ${E.shortD(r.doneAt)} 완료` : nx ? ` · ${E.shortD(nx)}` : ""}</div>
+                  <div className="small muted">{E.recurLabel(r)}{r.status === "완료" ? ` · ${E.shortD(r.doneAt)} 완료` : nx ? ` · ${E.shortD(nx)}` : ""}{r.owner ? <>{" · "}<Avatar name={r.owner} size={20} /></> : null}</div>
                 </div>
               );
             })}
@@ -268,20 +268,22 @@ export default function Tasks() {
           {" "}
         </div>
         <div className="tbl-wrap"><table className="t tcards">
-          <thead><tr>{pid ? null : <th>프로젝트</th>}<th>정기 업무</th><th>주기</th><th>다음 예정</th></tr></thead>
+          <thead><tr>{pid ? null : <th>프로젝트</th>}<th>정기 업무</th><th>담당</th><th>주기</th><th>다음 예정</th></tr></thead>
           <tbody>
             {recs.length ? recs.map((r) => {
-              const nx = E.recurNext(r);
+              const nx = E.recurNext(r), wb = r.wbsId && E.S.wbs.find((z) => z.id === r.wbsId);
               return (
                 <tr key={r.id}>
                   {pid ? null : <td className="nowrap"><ProjTag id={r.projectId} /></td>}
                   <td className="tc-title">{" "}<span className="link" onClick={() => E.editRecur(r.id)}>{r.title}</span>
-                    {r.path ? <>{" "}<IconBtn icon="copy" title={"경로 복사: " + r.path} onClick={() => E.copyText(r.path, "경로 복사됨")} /></> : null}</td>
+                    {r.path ? <>{" "}<IconBtn icon="copy" title={"경로 복사: " + r.path} onClick={() => E.copyText(r.path, "경로 복사됨")} /></> : null}
+                    {wb ? <>{" "}<span className="chip-ref cursor-pointer" onClick={() => E.editWBS(wb.id)} title="관련 WBS">{wb.code} {wb.title}</span></> : null}</td>
+                  <td className="nowrap">{r.owner ? <Avatar name={r.owner} withName /> : null}</td>
                   <td className="nowrap">{" "}{E.recurLabel(r)}</td>
                   <td className="nowrap">{" "}{r.status === "완료" ? <span className="small muted">{E.shortD(r.doneAt)} 완료</span> : nx ? <>{E.shortD(nx)} <span className="small muted">{E.dday(nx)}</span></> : "-"}</td>
                 </tr>
               );
-            }) : <tr><td colSpan={4} className="empty">정기 업무 없음 (주간보고 등)</td></tr>}
+            }) : <tr><td colSpan={5} className="empty">정기 업무 없음 (주간보고 등)</td></tr>}
           </tbody>
         </table></div>
       </div>

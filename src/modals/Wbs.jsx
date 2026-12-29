@@ -11,16 +11,18 @@ const workOpen = (it) => E.openItem(it.kind, it.x.id);
 
 // 관련 업무: 일반 · 협의 · 기획 · 개발 · 테스트 · 완료 칸 (오프라인판 wbsTaskBoard)
 function TaskBoard({ w }) {
-  const list = E.wbsTasksOf(w), FL = E.flowSteps();
-  if (!list.length) return <span className="muted small">-</span>;
+  const all = E.wbsTasksOf(w), list = all.filter((it) => it.kind !== "recur"), recs = all.filter((it) => it.kind === "recur"), FL = E.flowSteps();
+  const isDone = (it) => (it.kind === "recur" ? it.x.status === "완료" : E.workDone(it));
+  if (!all.length) return <span className="muted small">-</span>;
   const cols = [["일반 업무", (it) => it.flow < 0 && !E.workDone(it)], ...FL.map((n, i) => [n, (it) => (E.workDone(it) ? i === FL.length - 1 : it.flow === i)])].filter(([n, f]) => n !== "일반 업무" || list.some(f));
+  if (recs.length) cols.unshift(["정기 업무", null]);
   return (
     <div className="wbs-tk-in" style={{ gridTemplateColumns: `repeat(${cols.length},minmax(160px,1fr))` }}>
-      {cols.map(([n, f]) => { const its = list.filter(f);
+      {cols.map(([n, f]) => { const its = f ? list.filter(f) : recs;
         return (
           <div key={n} className="wbs-tk-col"><div className="wbs-tk-h">{stageLabel(n)} <span className="muted">{its.length}</span></div>
             {its.map((it, i) => (
-              <div key={it.x.id || i} className={`wbs-tk-i ${E.workDone(it) ? "is-done" : ""}`}
+              <div key={it.x.id || i} className={`wbs-tk-i ${isDone(it) ? "is-done" : ""}`}
                 onClick={() => { E.closeModal(); window._modalBack = () => E.editWBS(w.id); workOpen(it); }}>
                 {it.code ? <span className="code-tag">{it.code}</span> : null} {it.title}
               </div>

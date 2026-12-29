@@ -117,7 +117,7 @@ function NameCell({ row }) {
         : kind === "wbs" && it.wid ? <><span className="gt-code">{it.wid}</span><span className="nm cursor-pointer" onClick={() => E.openItem(kind, it.id)} title={it.title}>{it.title}</span></>   /* WBS 줄은 항목 칸에 ID(KAN-…)를 기본으로 */
         : <span className="nm cursor-pointer" onClick={() => E.openItem(kind, it.id)} title={title}>{title}</span>}
       <LevelBtns w={w} />
-      <DelIcon gate={false} className="gt-act" onDel={() => E.tlDel(kind, it.id)} /></div>
+      {kind === "recur" ? null : <DelIcon gate={false} className="gt-act" onDel={() => E.tlDel(kind, it.id)} />}</div>
   );
 }
 
@@ -252,7 +252,7 @@ export default function GanttChart({ rows, r0, r1, zoom, cols = [], proj = null 
   const { scales, cellWidth } = scalesOf(zoom, r0, r1, boxW - GRID_W, today);
 
   const init = (api) => {
-    const item = (id) => { const r = ROWS[id]; return r && !r.grp && !r.epic ? r : null; };
+    const item = (id) => { const r = ROWS[id]; return r && !r.grp && !r.epic && r.kind !== "recur" ? r : null; };
     // 묶음 줄은 끌 수 없고, 선(연결)·기본 편집 창·간트 자체 삭제는 쓰지 않는다
     api.intercept("drag-task", (ev) => !!item(ev.id));
     api.intercept("add-link", () => false);

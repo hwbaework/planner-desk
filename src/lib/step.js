@@ -18,6 +18,9 @@ export const stepOpts = () => [
   [DONE, "완료(제출)"],
 ];
 
+// 업무·일정 창과 정기 업무 창의 "단계" 목록: 일반 업무 다음에 정기 업무 (서로 바꿀 수 있음, lib/recur.js)
+export const stepOptsRecur = () => [stepOpts()[0], ["_recur", "정기 업무"], ...stepOpts().slice(1)];
+
 // 흐름 단계 추가·삭제 (설정 창·업무 보드 공통, 관리자만 부름). 협의·기획·개발·완료는 고정
 // 추가: after 다음에(없으면 완료 바로 앞). 성공하면 true
 export function addFlowStep(name, after) {
